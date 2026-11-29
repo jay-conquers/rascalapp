@@ -1,16 +1,14 @@
 # Step 7: Actions and alerts
 
-This is a design proposal. It does not change the app, its dependencies, or its versions. Implementation waits until the owner accepts the decisions and the open questions below.
+**Status: accepted** on 29 November 2026. The owner accepted the decisions below. Implementation follows the phased plan, one slice at a time.
 
 The documents and API pages cited here were read on 29 November 2026. Where a vendor page and a second page disagree, both are quoted and the disagreement is left unresolved. Nothing in this document invents an event, a scope, a quota cost, or a transport that those pages did not describe.
 
-## Decisions to confirm
-
-These are the recommendations. The tradeoffs and the questions that are still open are in [Open questions](#open-questions).
+## Accepted decisions
 
 | Topic | Recommendation |
 |---|---|
-| Where actions run | The runner stays in the desk, and only while `actions.json` has `enabled: true`. The headless bot does not match events. |
+| Where actions run | Accepted. The runner stays in the desk, and only while `actions.json` has `enabled: true`. Routing chat through the bot does not move the matcher into the headless bot. |
 | Chat posting | Decided. Through `BotChat.say`, the same call commands, thank-yous, and timers use. Embedded: a direct method. Remote: `POST /api/action-say` with the admin token. Never `RuntimeChat.sendChat`. |
 | Twitch cheers | Decided. Add `bits:read` to the desk login and take cheers from `channel.cheer` version 1. IRC remains the source only until that scope is on the token. Do not subscribe to `channel.bits.use`. |
 | Default | Off. A missing `actions.json` is off. No new EventSub subscription, Kick subscription, socket, or poll starts while it is off. |
@@ -19,7 +17,7 @@ These are the recommendations. The tradeoffs and the questions that are still op
 | Chat text | A new interpolator with a fixed placeholder list. Do not pass action text through `expandTemplate`. |
 | Sounds | Local cue on a chosen output, separate from the message chime. The future overlay frame carries no filesystem path. |
 | Overlay | New loopback socket `/ws/events`. Leave `/ws/alerts` and `/ws/overlay-chat` alone. Do not design the overlay page. |
-| Donations | Ko-fi and Fourthwall enter through the existing relay, on new paths, verified there. StreamElements uses its documented WebSocket from the desk. Streamlabs v1 polls `GET /donations`. Rascal never handles a payment. |
+| Donations | Ko-fi and Fourthwall enter through the existing relay, on new paths, when those slices are reached. StreamElements and Streamlabs stay **not available yet**: the dashboard JWT's `tips:read` scope and a Streamlabs loopback redirect are still not stated in the official docs. No new dependency for either. Rascal never handles a payment. |
 | Duplicate platform events | Donation adapters emit tips only. They do not import follows, subs, cheers, or raids from StreamElements or Streamlabs. |
 | Panic | One switch sets `enabled` to false, drops the queue, and closes donation sockets. A rate breaker can trip the same switch. |
 
@@ -619,6 +617,12 @@ Amount: prefer the raw JSON text of `amounts.total.value` when extracting, so a 
 
 ### StreamElements
 
+**Not available yet.** Re-checked on 29 November 2026. [channel.tips](https://docs.streamelements.com/websockets/topics/channel-tips) requires scope `tips:read`. The [WebSocket authentication](https://docs.streamelements.com/websockets) page says to copy a dashboard JWT. It does not say that JWT includes `tips:read`. The adapter is not built, and no dependency is added, until an official page says the copied token can subscribe to `channel.tips`.
+
+The notes below stay as the plan for that later slice. They are not a license to implement it now.
+
+### StreamElements plan, when the token scope is verified
+
 Read 29 November 2026:
 
 - Gateway: <https://docs.streamelements.com/websockets>
@@ -636,13 +640,19 @@ Verified:
 - A private or unlisted YouTube stream does not produce YouTube activities, per their troubleshooting note. Tips are a separate topic. Whether a tip during a private YouTube stream still arrives was not verified.
 - The JWT is account-specific. The docs say to copy it while the dashboard is on the channel whose activity you want.
 
-v1 subscribes only to `channel.tips`. An event becomes a tip when `status` is `success` and `approved` is `allowed`. Any other combination is logged as skipped, without the message text. `email` and `geo` are dropped. Dedupe key is `data._id`. Amount uses the JSON-number rule. The sample amount `4.2` should be accepted as 420 minor units if the float check passes, and skipped if it does not. The fixture from the docs is the test.
+When that adapter is built, it subscribes only to `channel.tips`. An event becomes a tip when `status` is `success` and `approved` is `allowed`. Any other combination is logged as skipped, without the message text. `email` and `geo` are dropped. Dedupe key is `data._id`. Amount uses the JSON-number rule. The sample amount `4.2` should be accepted as 420 minor units if the float check passes, and skipped if it does not. The fixture from the docs is the test.
 
 Unverified: whether the JWT the bot importer already stores includes `tips:read`. A subscribe error `err_unauthorized` is shown in the action log as "StreamElements refused the token." Also unverified: whether connecting replays recent tips. The 15-second `createdAt` cutoff and the seen-file cover that either way.
 
 The legacy Socket.IO endpoint `realtime.streamelements.com` is not used.
 
 ### Streamlabs
+
+**Not available yet.** Re-checked on 29 November 2026. [Register your application](https://dev.streamlabs.com/docs/register-your-application) and [Connecting to an account](https://dev.streamlabs.com/docs/connecting-to-an-account) describe a `redirect_uri` and do not say a loopback address is accepted. A Streamlabs demo README uses `http://localhost:8080/auth`. That is not the API reference. The adapter is not built. No Socket.IO dependency is added.
+
+The notes below stay as the plan if an official page later allows a loopback redirect.
+
+### Streamlabs plan, if loopback OAuth is later documented
 
 Read 29 November 2026:
 
@@ -656,7 +666,7 @@ The socket is Socket.IO. Their sample loads `socket.io` 2.0.3 and connects to `h
 
 The same socket page disagrees with itself about donation filtering. The sample handler requires `!eventData.for` and the sample donation JSON has no `for` field. The table on that page lists `for` as `streamlabs`. The readme.io copy lists `''` or `streamlabs`. The socket also emits Twitch follows, subscriptions, bits, and raids, and YouTube follows, subscriptions, and superchats. Those must not enter this pipeline. Polling the donations list avoids the ambiguous filter and avoids the extra event types.
 
-`GET https://streamlabs.com/api/v2.0/donations` with scope `donations.read` returns donations newest first. Cursor parameters are `before` and `after` (a donation id) and `limit` (max 100). `verified=1` returns donations verified from PayPal, credit card, Skrill, and Unitpay. `verified=0` returns donations the streamer added by hand on the My Donations page. v1 sends `verified=1`, so a manually typed donation does not announce. The in-app test button is how a streamer tests.
+`GET https://streamlabs.com/api/v2.0/donations` with scope `donations.read` returns donations newest first. Cursor parameters are `before` and `after` (a donation id) and `limit` (max 100). `verified=1` returns donations verified from PayPal, credit card, Skrill, and Unitpay. `verified=0` returns donations the streamer added by hand on the My Donations page. If the adapter is built, it sends `verified=1`, so a manually typed donation does not announce. The in-app test button is how a streamer tests.
 
 Poll interval is 20 seconds while enabled and the desk is running. On HTTP 429, back off to at least 2 minutes. The vendor pages read did not state a donations rate limit. The interval is a guess and should move if a real 429 arrives. The first response sets the cursor and creates no events.
 
@@ -741,7 +751,7 @@ The Actions panel, matching the bot editors more than the settings form:
 - Alert step: title template and duration.
 - Webhook step: URL and a secret field that never round-trips the stored secret. It shows "Secret saved" or "No secret".
 - A note when a selected kind is also an enabled thank-you: "The bot thank-you for follows is on, so a follow can post twice." The same note when the command matches an enabled bot command. The note does not change either feature.
-- Donation section, off until the streamer opens it: four rows. Ko-fi and Fourthwall explain that the URL is the relay's `https://<host>/webhooks/kofi` or `/webhooks/fourthwall`, and that the secret is set on the relay, not in this window. StreamElements: token and room, saved as secrets, plus the last socket error. Streamlabs: connect, shown only after the OAuth redirect question is resolved; otherwise the row says it is not available yet.
+- Donation section, off until the streamer opens it: four rows. Ko-fi and Fourthwall explain that the URL is the relay's `https://<host>/webhooks/kofi` or `/webhooks/fourthwall`, and that the secret is set on the relay, not in this window. StreamElements and Streamlabs each say **not available yet**. They have no token field and no connect button.
 
 Settings → Tabs lists Actions only while the feature is enabled, so a disabled feature does not add a row.
 
@@ -894,7 +904,7 @@ Risk: high, because this process carries live chat. Ship behind unset env. Roll 
 
 ### PR 9. Desktop tip client
 
-Relay sources `kofi` and `fourthwall`, plus the StreamElements socket. Streamlabs waits on PR 10.
+Relay sources `kofi` and `fourthwall` only. StreamElements and Streamlabs are not in this PR.
 
 Acceptance: a relay event with `source: "kick"` still follows today's connection. A `kofi` event becomes one tip and a replayed id does not become a second. StreamElements sample fixture drops `email`. Reconnect honors `Retry-After`. No subscribe to `channel.activities`.
 
@@ -902,7 +912,7 @@ Risk: medium. A reconnect loop against Astro. Cap retries with backoff and stop 
 
 ### PR 10. Streamlabs poll
 
-Only if loopback OAuth is confirmed. Otherwise this PR is not opened, and the UI row stays "not available yet."
+Not opened. Official docs still do not say a loopback redirect is allowed. The UI row stays "not available yet."
 
 Acceptance: `verified=1` is present. The first page sets the cursor and sends nothing. A later new id sends one tip. 429 backs off. No Socket.IO dependency.
 
@@ -922,69 +932,31 @@ Risk: high for Kick, because a bad subscribe can error `ensureSubscriptions`. On
 
 2. **Cheers use `channel.cheer`.** Decided by the owner for v1. Add `bits:read` to the desk login. A saved token keeps working until the next login, and IRC cheers remain the source until `bits:read` is on that token. The subscription is `channel.cheer` version 1 with `broadcaster_user_id` only, on the existing notice socket. `channel.bits.use`, the Bits leaderboard, and custom Power-ups are not used. The review summary numbered this as question 6. In the list below it is question 8. Question 6 is still the command-overlap question.
 
-## Open questions
+## Accepted answers
 
-2. **Should actions run when the desk app is closed and only the headless bot is up?**
-   Recommendation: still no for v1. Routing chat through the bot does not change that. The runner, the sound device, the alert socket, and the donation sockets stay in the desk. The new say route can post a line the desk hands it, and nothing matches events inside the headless process. Moving the matcher into the bot would let a chat step run while the desk is quit, and it would split a single rule: the bot could speak, and the desk would still be required for the sound and the alert. One dedupe file would also be required so a desk that reconnects cannot post the line the bot already posted. That split is not clearly better than keeping the whole rule in the desk. Tradeoff, unchanged: a Ko-fi tip that arrives while the desk is quit is spooled at most 10 minutes in relay memory, then dropped. This stays open.
+The owner accepted these recommendations. Routing chat through the bot does not change answer 2.
 
-3. **Is a 60-step breaker right during a large raid or a gift bomb?**
-   Recommendation: ship the defaults (60 steps, 8 chats, per minute) and the per-actor cooldown, and expect the owner to pick the raid numbers before PR 3 merges. Tradeoff: a high ceiling protects a busy raid and weakens the runaway stop. A low ceiling pauses the whole feature, including sounds, because there is one switch.
-
-4. **Should gifted subs batch into one action the way thank-yous do?**
-   Recommendation: not in v1. One platform event, one action event, stopped by cooldown. Tradeoff: a 50-gift bomb can hit the breaker. Batching would hide individual giftees and would duplicate the bot's hold logic.
-
-5. **Thank-you overlap.**
-   Recommendation: warn in the editor, change nothing automatically. Tradeoff: two chats on a follow until the streamer disables one. Auto-disabling thank-yous would surprise anyone who already configured them.
-
-6. **Command overlap with bot commands.**
-   Recommendation: warn, and refuse action output that starts with `!`. Tradeoff: an action cannot call `!so` by posting it. A later allowlist of command names is safer than free text.
-
-7. **Prime upgrade as `sub`.**
-   Recommendation: keep one kind, matching the column. Tradeoff: a "new sub" action also runs when someone converts Prime to a paid sub. Splitting it is a new kind and a small mapper change.
-
-8. **`bits:read` and `channel.cheer`.** Decided. See [Recorded decisions](#recorded-decisions). IRC is the fallback only while the scope is missing or the subscribe failed. One cheer does not fire twice.
-
-9. **Kick follows, subs, gifts, and Kicks.**
-   Recommendation: a gated PR 11, follows and subs and gifts first, `kicks.gifted` only if the owner wants a `kicks` kind. Do not put Kick redeems into the Redeems panel in this step. Tradeoff: until that PR, Kick actions are chat commands, stream status, and tips only. Subscribing more events increases webhook volume on the relay the streamer already runs.
-
-10. **Minimum amounts across currencies.**
-    Recommendation: compare minor units only when the currency code matches. No exchange rates. Tradeoff: a rule set to USD ignores a EUR tip rather than converting it wrong.
-
-11. **Ko-fi subscriptions, commissions, and shop orders.**
-    Recommendation: first subscription payment only, plus donations. Shop orders often include shipping and email. Tradeoff: a shop sale stays silent. Adding `shop` as a kind later is a schema addition with a version bump.
-
-12. **Ko-fi's plain-text verification token.**
-    Recommendation: accept it as Ko-fi's documented check, on HTTPS, compared in constant time, never logged. Tradeoff: it is weaker than an HMAC. Anyone who can read the body can forge a POST until the token is rotated. There is no stronger Ko-fi mechanism in the docs that were read.
-
-13. **Fourthwall REST reconciliation.**
-    Recommendation: webhooks only in v1. Tradeoff: a missed webhook stays missed unless the in-memory spool still has it. The list API needs credentials that can read orders.
-
-14. **StreamElements token scope.**
-    Recommendation: a separate actions secret, not an automatic reuse of the import JWT, with a one-time copy button. Tradeoff: the streamer may paste the same token twice. Unverified whether that token includes `tips:read`.
-
-15. **Streamlabs manual donations and OAuth.**
-    Recommendation: `verified=1`, and do not start the OAuth slice until a loopback redirect is confirmed in Streamlabs' current docs. Tradeoff: the streamer cannot test with a fake donation typed into Streamlabs. They use Rascal's test button. If loopback OAuth is impossible, Streamlabs is not in v1.
-
-16. **Streamlabs poll interval.**
-    Recommendation: 20 seconds, back off on 429. The vendor pages read did not publish a limit for `GET /donations`. Tradeoff: a tip can show up to 20 seconds late. Faster polling is a guess with more risk of a ban.
-
-17. **Relay spool.**
-    Recommendation: 50 sanitized tips, 10 minutes, memory only. Tradeoff: a desk that is closed for longer misses the tip. Persisting the spool would write supporter names to the relay disk.
-
-18. **Anonymous actors.**
-    Recommendation: display name `someone`, empty id, and a shared cooldown bucket. Tradeoff: two anonymous tips inside the user cooldown collapse to one action.
-
-19. **Provider test notifications.**
-    Recommendation: mark `test` and skip unless `allowTest` is on. Tradeoff: Fourthwall's "Send test notification" will not exercise a live chat rule until the streamer opts in.
-
-20. **Where the enable checkbox sits.**
-    Recommendation: bottom of Settings → Alerts, with the Actions tab appearing only after it is on. Tradeoff: Alerts gains one control that is not the chime. A new settings section would add a nav row for every install even while the feature is off.
-
-21. **Sound device shared with the chime.**
-    Recommendation: separate saved id, falling back to the chime's device when blank. Tradeoff: two pickers. Sharing one field would make an action retarget the chime, or the chime retarget actions.
-
-22. **Future `feature` allowlist.**
-    Recommendation: leave it empty. A later candidate is a raid shoutout through the existing Helix shoutout, only for `raid`, only with `moderator:manage:shoutouts`. Not a donation feature. Tradeoff: v1 cannot "run a redeem" or "mark the stream live" from an action. Those stay in their own panels.
+2. **Actions run only in the desk.** The headless bot does not match events. A tip while the desk is quit lives in the relay memory spool for at most 10 minutes.
+3. **Breaker defaults are 60 steps and 8 chats per minute**, plus the per-actor cooldown. Crossing the budget pauses every action.
+4. **Gifted subs are one event each.** No gift-bomb batching in v1.
+5. **Thank-you overlap warns in the editor and changes nothing.**
+6. **Command overlap warns, and a chat step that starts with `!`, `/`, or `.` is refused.**
+7. **A Prime upgrade is a `sub`**, matching the column.
+8. **Cheers use `channel.cheer`.** Recorded above.
+9. **Kick follows, subs, and gifts wait for a later gated slice.** `kicks.gifted` waits until asked. Kick channel points stay out of the Redeems panel.
+10. **Minimum amounts compare one currency.** No conversion.
+11. **Ko-fi v1 is donations plus a first subscription payment.** Shop orders and commissions stay silent.
+12. **Ko-fi's plain-text verification token is accepted** on HTTPS, compared in constant time, and never logged.
+13. **Fourthwall v1 is the `DONATION` webhook only.** The order-reading list API stays out.
+14. **StreamElements is not available yet.** The websocket is documented. Official docs do not say the dashboard JWT includes `tips:read`. No adapter and no new dependency until they do. A later slice would keep a separate actions secret, with a one-time copy from the import token.
+15. **Streamlabs is not available yet.** Official docs do not say a loopback redirect is allowed. No adapter and no Socket.IO dependency. If that changes, polls use `verified=1`.
+16. **A future Streamlabs poll waits 20 seconds** and backs off on HTTP 429. It is not built while the adapter is unavailable.
+17. **The relay spool is 50 sanitized tips for 10 minutes, in memory only.**
+18. **Anonymous actors use the display name `someone`, an empty id, and one shared cooldown bucket.**
+19. **Provider test events are marked `test` and do not run rules unless `allowTest` is on.**
+20. **The enable checkbox sits at the bottom of Settings → Alerts.** The Actions tab appears only after it is on.
+21. **Sound output is a separate device id**, falling back to the chime's device when blank.
+22. **The `feature` allowlist stays empty.**
 
 ## Appendix: pages read on 29 November 2026
 
