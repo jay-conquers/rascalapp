@@ -23,6 +23,7 @@ import { confirmPlatformSelection, isPlatformEnabled, platformsNeedingLogin, typ
 import { twitchLoginMissesReadScopes } from "../shared/scopes";
 import { kickLink, twitchLink, youtubeLink, type SendTargets } from "../shared/send-targets";
 import { defaultChatAlert } from "../shared/chat-alert";
+import { playActionSound } from "./action-sound";
 import { playChatChime } from "./chat-sound";
 import { RascalMark, GearIcon, PinIcon } from "./components/icons";
 import { StatusPill } from "./components/StatusPill";
@@ -77,6 +78,19 @@ export function App() {
           outputDeviceId: alert.outputDeviceId,
           readFile: (filePath) => window.rascal?.readChatSound(filePath) ?? Promise.resolve(null),
         });
+      } else if (event.type === "action-sound") {
+        void playActionSound({
+          path: event.path,
+          volume: event.volume,
+          outputDeviceId: event.outputDeviceId,
+          readFile: async (filePath) => {
+            try {
+              return (await window.rascal?.readChatSound(filePath)) ?? null;
+            } catch {
+              return null;
+            }
+          },
+        }).catch(() => undefined);
       }
       else if (event.type === "mod-log") setModLog((current) => [...current, event.action].slice(-300));
       else if (event.type === "mod-log-clear") setModLog([]);

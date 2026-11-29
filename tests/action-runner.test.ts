@@ -146,4 +146,93 @@ describe("action runner", () => {
     await runner.settled();
     expect(posted).toEqual(["ace asked with ice", "Asking"]);
   });
+
+  it("plays a sound step on the action device and still chats if that play fails", async () => {
+    const dir = tempDir("rascal-actions-");
+    const played: { path: string; volume: number; outputDeviceId: string }[] = [];
+    fs.writeFileSync(path.join(dir, "actions.json"), JSON.stringify({
+      version: 1,
+      enabled: true,
+      sound: { volume: 1, outputDeviceId: "headphones" },
+      rules: [{
+        id: "beep",
+        name: "Beep",
+        enabled: true,
+        kinds: ["follow"],
+        cooldownMs: 0,
+        userCooldownMs: 0,
+        steps: [
+          { id: "bad", type: "sound", path: "https://example.com/beep.wav" },
+          { id: "beep", type: "sound", path: "/tmp/rascal-action.wav", volume: 0.25 },
+          { id: "say", type: "chat", text: "Hi {user}", platforms: ["twitch"] },
+        ],
+      }],
+    }));
+    const notes: string[] = [];
+    const posted: string[] = [];
+    const runner = new ActionRunner({
+      dir,
+      now: () => 1_000_000,
+      postingIds: () => [],
+      log: {
+        info: (message, fields) => notes.push(`${message} ${JSON.stringify(fields ?? {})}`),
+        error: (message, fields) => notes.push(`${message} ${JSON.stringify(fields ?? {})}`),
+      },
+      post: async (text) => {
+        posted.push(text);
+        return { results: [{ platform: "twitch", posted: true, reason: "", detail: "", sentText: text }] };
+      },
+      play: async (sound) => {
+        played.push(sound);
+        throw new Error("The output is unavailable.");
+      },
+    });
+    runner.offerChat(line({ id: "f1", noticeKind: "follow" }));
+    await runner.settled();
+    expect(played).toEqual([{ path: "/tmp/rascal-action.wav", volume: 0.25, outputDeviceId: "headphones" }]);
+    expect(posted).toEqual(["Hi Ada"]);
+    expect(notes.join("\n")).toContain("unsafe-path");
+    expect(notes.join("\n")).toContain("action failed");
+    expect(notes.join("\n")).not.toContain("/tmp/rascal-action.wav");
+  });
+
+  it("counts a sound toward the minute budget and does not post chat", async () => {
+    const dir = tempDir("rascal-actions-");
+    fs.writeFileSync(path.join(dir, "actions.json"), JSON.stringify({
+      version: 1,
+      enabled: true,
+      limits: { stepsPerMinute: 1, chatPerMinute: 8, queueCap: 20 },
+      rules: [{
+        id: "beep",
+        name: "Beep",
+        enabled: true,
+        kinds: ["follow"],
+        cooldownMs: 0,
+        userCooldownMs: 0,
+        steps: [{ id: "beep", type: "sound", path: "/tmp/rascal-action.wav" }],
+      }],
+    }));
+    const played: string[] = [];
+    const posted: string[] = [];
+    const runner = new ActionRunner({
+      dir,
+      now: () => 1_000_000,
+      postingIds: () => [],
+      log: { info: () => undefined, error: () => undefined },
+      post: async (text) => {
+        posted.push(text);
+        return { results: [{ platform: "twitch", posted: true, reason: "", detail: "", sentText: text }] };
+      },
+      play: async (sound) => {
+        played.push(sound.path);
+      },
+    });
+    runner.offerChat(line({ id: "f1", noticeKind: "follow" }));
+    await runner.settled();
+    runner.offerChat(line({ id: "f2", noticeKind: "follow", username: "bob", displayName: "Bob", authorId: "8" }));
+    await runner.settled();
+    expect(played).toEqual(["/tmp/rascal-action.wav"]);
+    expect(posted).toEqual([]);
+    expect(JSON.parse(fs.readFileSync(path.join(dir, "actions.json"), "utf8")).enabled).toBe(false);
+  });
 });

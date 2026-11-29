@@ -18,6 +18,9 @@ import { redactError } from "../shared/redact";
 import { applyStreamEdits, commitKickChannel, commitYoutubeTitle, planStreamEdits, type PlatformStreamDraft, type StreamEditRequest, type StreamEditResult } from "../shared/stream-edit";
 import type { CategoryHit, ChatMessage, ModAction, StreamInfo, StreamUpdate } from "../shared/types";
 import { stoppedActionSay, type ActionSayPlatform } from "../../packages/bot/src/action-say.ts";
+import { chooseActionOutputDevice } from "../shared/action-sound";
+import { sanitizeOutputDeviceId } from "../shared/audio-output";
+import { readChatSoundFile } from "./chat-sound-file";
 import { ActionRunner } from "./actions/runner";
 import { loadBotLink } from "./bot-link";
 import { RemoteBot } from "./bot-remote";
@@ -314,6 +317,7 @@ export class RuntimeChat extends RuntimeCore {
         log: this.log,
         postingIds: () => this.actionPostingIds(),
         post: (text, platforms) => this.postActionLine(text, platforms),
+        play: (sound) => this.playActionSound(sound),
       });
     }
     return this.actions;
@@ -323,6 +327,18 @@ export class RuntimeChat extends RuntimeCore {
     const posters = getBot()?.service.alertPosters();
     if (!posters) return [];
     return [...posters.botIds, ...posters.botNames, ...posters.selfIds, ...posters.selfNames];
+  }
+
+  private async playActionSound(sound: { path: string; volume: number; outputDeviceId: string }): Promise<void> {
+    try {
+      readChatSoundFile(sound.path);
+    } catch (err) {
+      this.log.info("action sound skipped", { reason: soundSkipReason(redactError(err)) });
+      return;
+    }
+    const chime = sanitizeOutputDeviceId(this.settings.load().chatAlert.outputDeviceId);
+    const outputDeviceId = chooseActionOutputDevice(sound.outputDeviceId, chime, { ok: false, choices: [], labelsHidden: false });
+    this.emit({ type: "action-sound", path: sound.path, volume: sound.volume, outputDeviceId });
   }
 
   private async postActionLine(text: string, platforms: ActionSayPlatform[]) {
@@ -741,4 +757,11 @@ export class RuntimeChat extends RuntimeCore {
     });
   }
 
+}
+
+function soundSkipReason(message: string): string {
+  if (/does not look like an audio file/i.test(message)) return "not-audio";
+  if (/local audio/i.test(message)) return "unsafe-path";
+  if (/empty or larger/i.test(message)) return "unreadable";
+  return "missing";
 }

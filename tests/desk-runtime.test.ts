@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildChimeWav } from "../src/shared/chat-alert";
 import { Runtime } from "../src/main/runtime";
 import type { AppEvent, ChatMessage, ModAction } from "../src/shared/types";
 import { bodyOf, fetchRouter, json, type FetchHandler } from "./helpers/fetch-router";
@@ -211,6 +212,58 @@ describe("desk chat intake", () => {
     expect(runtime.snapshot().messages.map((message) => message.id)).toEqual(["irc"]);
     expect(core.log.lines.filter((line) => line.includes("action chat skipped"))).toHaveLength(1);
     expect(core.log.lines.join("\n")).not.toContain("Thanks Ada");
+  });
+
+  it("plays an action sound on the chime device and refuses a file that is not audio", async () => {
+    const { dir, runtime, internals, calls, events, types } = desk({ settings: { chatAlert: { outputDeviceId: "desk-speakers" } } });
+    const sound = path.join(dir, "hello.wav");
+    fs.writeFileSync(sound, buildChimeWav());
+    fs.writeFileSync(path.join(dir, "notes.wav"), "not audio");
+    writeJson(dir, "actions.json", {
+      version: 1,
+      enabled: true,
+      rules: [{
+        id: "beep",
+        name: "Beep",
+        enabled: true,
+        kinds: ["follow"],
+        cooldownMs: 0,
+        userCooldownMs: 0,
+        steps: [{ id: "beep", type: "sound", path: sound }],
+      }],
+    });
+    internals.acceptChat(chat({ id: "follow", kind: "system", noticeKind: "follow", username: "ada", displayName: "Ada" }));
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    const sounds = types().filter((type) => type === "action-sound");
+    expect(sounds).toEqual(["action-sound"]);
+    expect(runtime.snapshot().messages.map((message) => message.id)).toEqual(["follow"]);
+    expect(runtime.snapshot().redeems.queue).toEqual({ current: null, pending: [] });
+    expect(types()).not.toContain("chat-alert");
+    expect(calls.filter((call) => call.where.includes("chat/messages"))).toEqual([]);
+    const played = events.find((event) => event.type === "action-sound");
+    expect(played).toMatchObject({ path: sound, volume: 0.7, outputDeviceId: "desk-speakers" });
+
+    writeJson(dir, "actions.json", {
+      version: 1,
+      enabled: true,
+      sound: { outputDeviceId: "headphones" },
+      rules: [{
+        id: "beep",
+        name: "Beep",
+        enabled: true,
+        kinds: ["follow"],
+        cooldownMs: 0,
+        userCooldownMs: 0,
+        steps: [{ id: "beep", type: "sound", path: path.join(dir, "notes.wav"), volume: 0.4 }],
+      }],
+    });
+    internals.acceptChat(chat({ id: "follow-2", kind: "system", noticeKind: "follow", username: "bea", displayName: "Bea", authorId: "8" }));
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    expect(types().filter((type) => type === "action-sound")).toEqual(["action-sound"]);
+    const log = (runtime as unknown as { log: { lines: string[] } }).log.lines.join("\n");
+    expect(log).toContain("not-audio");
+    expect(log).not.toContain("notes.wav");
+    expect(runtime.snapshot().redeems.queue).toEqual({ current: null, pending: [] });
   });
 
   it("keeps a private mod log, ignores repeats, and clears it when the log is switched off", async () => {
