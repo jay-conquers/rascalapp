@@ -357,6 +357,14 @@ export class RedeemEngine {
 
   private onRedemption(redemption: EventSubRedemption): void {
     const channel = this.ctx.settings.load().twitchChannel || this.ctx.auth.state().login || "";
+    this.ctx.offerRedeem?.({
+      redemptionId: redemption.redemptionId,
+      rewardTitle: redemption.rewardTitle,
+      userName: redemption.userName,
+      userLogin: redemption.userLogin,
+      userId: redemption.userId,
+      userInput: redemption.userInput,
+    });
     this.ctx.acceptChat?.(chatFromRedemption(redemption, channel));
     const reward = this.rewards.find((item) => item.id === redemption.rewardId);
     const mapping =

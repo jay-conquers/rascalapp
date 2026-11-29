@@ -234,7 +234,7 @@ describe("redemption socket", () => {
     const log = logSink();
     const client = new EventSubClient({
       subscribe,
-      onRedemption: (redemption) => redeemed.push(`${redemption.rewardTitle}:${redemption.userName}`),
+      onRedemption: (redemption) => redeemed.push(`${redemption.rewardTitle}:${redemption.userName}:${redemption.userLogin}:${redemption.userId}`),
       onStatus: (detail) => statuses.push(detail),
       log,
     });
@@ -250,10 +250,17 @@ describe("redemption socket", () => {
     expect(statuses).toEqual(["Listening for redemptions"]);
     expect(log.lines).toContain("info eventsub redemption subscription ready");
     FakeSocket.latest().receive(
-      notificationFrame("channel.channel_points_custom_reward_redemption.add", { id: "r-1", user_name: "Ace", user_input: "", reward: { id: "rw", title: "Hydrate", cost: 50 } }),
+      notificationFrame("channel.channel_points_custom_reward_redemption.add", {
+        id: "r-1",
+        user_id: "77",
+        user_login: "ace",
+        user_name: "Ace",
+        user_input: "please",
+        reward: { id: "rw", title: "Hydrate", cost: 50 },
+      }),
     );
     FakeSocket.latest().receive({ metadata: { message_type: "revocation" } });
-    expect(redeemed).toEqual(["Hydrate:Ace"]);
+    expect(redeemed).toEqual(["Hydrate:Ace:ace:77"]);
     expect(statuses.at(-1)).toBe("Twitch revoked channel point access. Log in again.");
     client.stop();
   });

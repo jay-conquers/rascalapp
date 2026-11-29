@@ -401,6 +401,14 @@ export class RuntimeCore {
       badgeImage: (badge: ChatBadge) => this.badges.imageFor(badge),
       youtubeAuthChanged: () => this.publishYoutubeSend(),
       acceptChat: (message: ChatMessage) => this.acceptChat(message),
+      offerRedeem: (redemption: {
+        redemptionId: string;
+        rewardTitle: string;
+        userName: string;
+        userLogin: string;
+        userId: string;
+        userInput: string;
+      }) => this.offerRedeem(redemption),
       emoteForOverlay: (url: string) => this.emoteImages.overlayUrl(url, this.server.port),
     };
   }
@@ -439,6 +447,15 @@ export class RuntimeCore {
   }
 
   protected acceptChat(_message: ChatMessage): void {}
+
+  protected offerRedeem(_redemption: {
+    redemptionId: string;
+    rewardTitle: string;
+    userName: string;
+    userLogin: string;
+    userId: string;
+    userInput: string;
+  }): void {}
   protected pushMod(_action: ModAction): void {}
   protected pushKickMod(line: KickModerationLine): void {
     this.pushMod(kickModAction(line));

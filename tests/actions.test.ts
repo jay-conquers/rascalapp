@@ -33,6 +33,7 @@ function event(patch: Partial<StreamEvent> = {}): StreamEvent {
     actor: { id: "7", login: "ada", displayName: "Ada" },
     amount: null,
     text: "",
+    title: "",
     count: 1,
     test: false,
     origin: "live",
@@ -249,14 +250,28 @@ describe("action matching and limits", () => {
   it("does not enqueue when the master switch is off", () => {
     expect(considerEvent(defaultActions(), event(), emptyActionMemory(), emptyQueue(), now).type).toBe("off");
   });
+
+  it("matches a redeem by its reward title, not the viewer's input", () => {
+    const config = ruleFile("Got {text}");
+    config.rules[0]!.kinds = ["redeem"];
+    config.rules[0]!.rewardTitle = "Hydrate";
+    const redeem = event({ kind: "redeem", title: "Hydrate", text: "with ice" });
+    const hit = considerEvent(config, redeem, emptyActionMemory(), emptyQueue(), now);
+    expect(hit.type).toBe("enqueue");
+    if (hit.type !== "enqueue") return;
+    expect(hit.jobs[0]?.steps[0]).toMatchObject({ type: "chat", run: true, text: "Got with ice" });
+    config.rules[0]!.rewardTitle = "with ice";
+    expect(considerEvent(config, redeem, emptyActionMemory(), emptyQueue(), now).type).toBe("none");
+  });
 });
 
-describe("actions stay unwired", () => {
-  it("nothing outside tests and the module imports it", () => {
+describe("actions wiring", () => {
+  it("only the desk runner imports the module", () => {
     const roots = ["src/main", "src/renderer", "src/preload", "src/shared", "packages/bot/src", "packages/relay/src"];
     for (const root of roots) {
       for (const file of walk(root)) {
         if (file.endsWith(`${path.sep}actions.ts`)) continue;
+        if (file.includes(`${path.sep}main${path.sep}actions${path.sep}`)) continue;
         const text = readFileSync(file, "utf8");
         expect(text, file).not.toMatch(/from ["'][^"']*\/actions["']/);
       }

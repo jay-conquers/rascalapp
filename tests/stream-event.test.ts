@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  eventFromDeskLine,
   eventFromIrcCheer,
   eventFromRedeem,
   eventFromTwitchFollow,
@@ -103,18 +104,44 @@ describe("youtube and redeem events", () => {
     expect(eventFromYoutubeNotice({ sourceId: "yt-4" }, now)).toBeNull();
   });
 
-  it("maps one redemption from its id", () => {
+  it("maps one redemption from its id, title, and viewer", () => {
     const event = eventFromRedeem(
-      { sourceId: "red-1", actor: { displayName: "Ace" }, text: "with ice", channel: "example", at: now },
+      {
+        sourceId: "red-1",
+        actor: { id: "77", login: "Ace", displayName: "Ace" },
+        title: "Hydrate",
+        text: "with ice",
+        channel: "example",
+        at: now,
+      },
       now,
     );
-    expect(event).toMatchObject({ kind: "redeem", platform: "twitch", sourceId: "red-1", id: "redeem:twitch::red-1" });
+    expect(event).toMatchObject({
+      kind: "redeem",
+      platform: "twitch",
+      sourceId: "red-1",
+      id: "redeem:twitch::red-1",
+      title: "Hydrate",
+      text: "with ice",
+      actor: { id: "77", login: "ace", displayName: "Ace" },
+    });
   });
 });
 
-describe("stream events stay unwired", () => {
-  it("the desk and the bot do not import the module", () => {
-    for (const file of [...walk("src/main"), ...walk("src/renderer"), ...walk("packages/bot/src"), ...walk("packages/relay/src")]) {
+describe("desk lines", () => {
+  it("maps a notice, a command, and skips a redeem copy and ordinary chat", () => {
+    expect(eventFromDeskLine({ platform: "twitch", noticeKind: "follow", sourceId: "f1", actor: { login: "ada" } })?.kind).toBe("follow");
+    expect(eventFromDeskLine({ platform: "twitch", noticeKind: "subgift", sourceId: "g1" })?.kind).toBe("gift");
+    expect(eventFromDeskLine({ platform: "youtube", noticeKind: "gifted-membership", sourceId: "m1" })?.kind).toBe("gift-membership");
+    expect(eventFromDeskLine({ platform: "twitch", text: "!ask please", sourceId: "c1" })?.kind).toBe("chat.command");
+    expect(eventFromDeskLine({ platform: "twitch", noticeKind: "redemption", text: "Hydrate", sourceId: "r1" })).toBeNull();
+    expect(eventFromDeskLine({ platform: "kick", text: "hello", sourceId: "h1" })).toBeNull();
+  });
+});
+
+describe("stream event callers", () => {
+  it("the renderer, the bot, and the relay do not import the module", () => {
+    for (const file of [...walk("src/renderer"), ...walk("src/preload"), ...walk("packages/bot/src"), ...walk("packages/relay/src")]) {
       expect(readFileSync(file, "utf8"), file).not.toContain("stream-event");
     }
   });

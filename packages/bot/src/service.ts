@@ -20,6 +20,7 @@ import {
   type TimerPhase,
 } from "./model.ts";
 import { safeError } from "./errors.ts";
+import { actionSaySkip, type ActionSayOne, type ActionSayPlatform, type ActionSayResult } from "./action-say.ts";
 import type { BotTokens, YoutubeBotTokens } from "./store.ts";
 import { portalRedirectUri, youtubePublicRedirect } from "./public-url.ts";
 import { BotChat } from "./bot-chat.ts";
@@ -309,6 +310,38 @@ export class BotService extends BotChat {
   }
 
 
+
+  /** Posts one action line through the bot account. Never uses the desk's signed-in chat. */
+  async postActionChat(text: string, platforms: readonly ActionSayPlatform[]): Promise<ActionSayResult> {
+    const results: ActionSayOne[] = [];
+    for (const platformId of platforms) {
+      results.push(await this.postActionOn(platformId, text));
+    }
+    return { results };
+  }
+
+  private async postActionOn(platformId: ActionSayPlatform, text: string): Promise<ActionSayOne> {
+    const blank = (reason: ActionSayOne["reason"], detail = ""): ActionSayOne => ({
+      platform: platformId, posted: false, reason, detail, sentText: "",
+    });
+    if (this.stopped) return blank("bot-stopped");
+    const platform = this.registry.get(platformId);
+    if (!this.platformAllowed(platformId)) return blank("platform-off");
+    if (!platform || !platform.capabilities.send) return blank("cannot-send");
+    if (!platform.postingIdentity()) return blank("no-account");
+    if (platformId === "twitch" && !this.file.broadcasterId) return blank("cannot-send");
+    const skip = actionSaySkip(platformId, text);
+    if (skip) return skip;
+    const line = text.replace(/\r/g, "").trim();
+    try {
+      await this.say(platform, line);
+      return { platform: platformId, posted: true, reason: "", detail: "", sentText: line };
+    } catch (err) {
+      const detail = safeError(err);
+      if (/not live/i.test(detail)) return blank("not-live", detail);
+      return blank("error", detail);
+    }
+  }
 
   protected platformSections(): PlatformSection[] {
     return this.registry.list().filter((platform) => this.platformAllowed(platform.id)).map((platform) => ({

@@ -306,8 +306,10 @@ describe("eventsub frames", () => {
         payload: {
           event: {
             id: "red-1",
+            user_id: "77",
+            user_login: "ace",
             user_name: "Ace",
-            user_input: "",
+            user_input: "please",
             reward: { id: "reward-1", title: "Rip", cost: 50 },
           },
         },
@@ -315,7 +317,7 @@ describe("eventsub frames", () => {
     );
     expect(frame).toMatchObject({
       type: "notification",
-      redemption: { redemptionId: "red-1", rewardId: "reward-1", rewardTitle: "Rip", userName: "Ace" },
+      redemption: { redemptionId: "red-1", rewardId: "reward-1", rewardTitle: "Rip", userName: "Ace", userLogin: "ace", userId: "77", userInput: "please" },
     });
     expect(parseEventSubFrame(JSON.stringify({ metadata: { message_type: "session_keepalive" } })).type).toBe("keepalive");
     expect(

@@ -8,6 +8,8 @@ export interface EventSubRedemption {
   rewardTitle: string;
   rewardCost: number;
   userName: string;
+  userLogin: string;
+  userId: string;
   userInput: string;
 }
 
@@ -43,6 +45,8 @@ export function parseEventSubFrame(raw: string): EventSubFrame {
       rewardTitle,
       rewardCost: typeof reward?.cost === "number" ? reward.cost : 0,
       userName: asString(event?.user_name) || asString(event?.user_login) || "someone",
+      userLogin: (asString(event?.user_login) || asString(event?.user_name) || "someone").toLowerCase(),
+      userId: asString(event?.user_id) || "",
       userInput: asString(event?.user_input) || "",
     },
   };

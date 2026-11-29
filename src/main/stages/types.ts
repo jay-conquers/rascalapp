@@ -26,6 +26,15 @@ export interface AppContext {
   youtubeAuthChanged?: () => void;
   /** Chat notices, including redeems. The runtime applies toggles and keeps desk-only lines off overlays. */
   acceptChat?: (message: import("../../shared/types").ChatMessage) => void;
+  /** A live channel-point redemption, separate from the chat-column copy. */
+  offerRedeem?: (redemption: {
+    redemptionId: string;
+    rewardTitle: string;
+    userName: string;
+    userLogin: string;
+    userId: string;
+    userInput: string;
+  }) => void;
   /** Cached emote URL for the loopback overlay, or null to keep the https CDN URL. */
   emoteForOverlay?: (url: string) => string | null;
 }
