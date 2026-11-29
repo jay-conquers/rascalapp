@@ -7,6 +7,7 @@ import type { AppContext, StageModule } from "./types";
 
 let handle: BotHandle | null = null;
 let ctxRef: AppContext | null = null;
+let removeAuth: (() => void) | null = null;
 
 export function getBot(): BotHandle | null {
   return handle;
@@ -54,7 +55,8 @@ export const botStage: StageModule = {
   async start(ctx: AppContext) {
     ctxRef = ctx;
     const link = loadBotLink(path.dirname(ctx.settings.file));
-    ctx.auth.addListener(() => {
+    removeAuth?.();
+    removeAuth = ctx.auth.addListener(() => {
       if (!handle) return;
       const state = ctx.auth.state();
       const userId = state.userId ?? "";
@@ -73,6 +75,8 @@ export const botStage: StageModule = {
     await startEmbeddedBot(ctx);
   },
   async stop() {
+    removeAuth?.();
+    removeAuth = null;
     await stopEmbeddedBot();
     ctxRef = null;
   },
