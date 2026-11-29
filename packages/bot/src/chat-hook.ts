@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { checkHookUrl as sharedCheckHookUrl, redactHookUrl } from "../../../src/shared/hook-url.ts";
 import { normalizeKeywords } from "./keywords.ts";
 import type { ChatLine, RuntimeMemory, UserLevel } from "./model.ts";
+import { commandName, levelAllows, splitCommand } from "./values.ts";
 import { normalizePlatformTarget, targetsPlatform, type PlatformTarget } from "../../../src/shared/platform/target.ts";
 
 export const HOOK_BACKFILL_MS = 12_000;
@@ -78,7 +79,7 @@ export function normalizeHook(value: unknown): ChatHook | null {
   const row = value && typeof value === "object" ? (value as Record<string, unknown>) : null;
   if (!row) return null;
   const name = cleanName(typeof row.name === "string" ? row.name : "");
-  const trigger = triggerName(typeof row.trigger === "string" ? row.trigger : typeof row.command === "string" ? row.command : name);
+  const trigger = commandName(typeof row.trigger === "string" ? row.trigger : typeof row.command === "string" ? row.command : name);
   const url = checkHookUrl(typeof row.url === "string" ? row.url : "");
   if (!name || !trigger || !url) return null;
   const id = slug(typeof row.id === "string" ? row.id : name);
@@ -142,7 +143,7 @@ export function decideChatHook(hooks: readonly ChatHook[], line: ChatLine, now: 
   const found = findHook(hooks, line, gate.platform);
   if (!found) return { action: "skip", reason: "none" };
   if (isBroadcasterMessage(line, gate) && !found.hook.allowBroadcaster) return { action: "skip", reason: "own" };
-  if (!roleAllows(found.hook.level, line.roles)) return { action: "skip", reason: "role" };
+  if (!levelAllows(found.hook.level, line.roles)) return { action: "skip", reason: "role" };
   const globalKey = `hook:${gate.platform}:${found.hook.id}`;
   const userKey = `${globalKey}:${line.userId}`;
   if ((memory.globalCooldown.get(globalKey) ?? 0) > now || (memory.userCooldown.get(userKey) ?? 0) > now) {
@@ -201,7 +202,7 @@ export function sampleHookPayload(hook: ChatHook): HookPayload {
 }
 
 function findHook(hooks: readonly ChatHook[], line: ChatLine, platform: string): { hook: ChatHook; text: string } | null {
-  const command = splitTrigger(line.text);
+  const command = splitCommand(line.text);
   if (command) {
     const hook = hooks.find((item) => item.enabled && item.trigger === command.name && targetsPlatform(item.platforms, platform));
     return hook ? { hook, text: command.args } : null;
@@ -226,15 +227,6 @@ function textAfterKeyword(message: string, keyword: string): string | null {
   if (!match || match.index === undefined) return null;
   const start = match.index + match[0].length;
   return message.slice(start).trim();
-}
-
-function splitTrigger(text: string): { name: string; args: string } | null {
-  const trimmed = text.trim();
-  if (!trimmed.startsWith("!")) return null;
-  const space = trimmed.search(/\s/);
-  const name = triggerName(space === -1 ? trimmed : trimmed.slice(0, space));
-  if (!name) return null;
-  return { name, args: space === -1 ? "" : trimmed.slice(space + 1).trim() };
 }
 
 function payloadRoles(line: ChatLine, gate: HookGate): string[] {
@@ -267,14 +259,6 @@ function isSeparateBot(line: ChatLine, gate: HookGate): boolean {
   return true;
 }
 
-function roleAllows(required: UserLevel, roles: readonly UserLevel[]): boolean {
-  if (required === "everyone") return true;
-  if (roles.includes("broadcaster")) return true;
-  if (required === "mod") return roles.includes("mod");
-  if (required === "vip") return roles.includes("vip") || roles.includes("mod");
-  return roles.includes("sub") || roles.includes("vip") || roles.includes("mod");
-}
-
 function hookLevel(value: unknown): UserLevel {
   const text = typeof value === "string" ? value.trim().toLowerCase() : "";
   if (text === "mod" || text === "mods" || text === "moderator") return "mod";
@@ -286,10 +270,6 @@ function hookLevel(value: unknown): UserLevel {
 
 function cleanName(value: string): string {
   return value.trim().replace(/\s+/g, " ").slice(0, 40);
-}
-
-function triggerName(value: string): string {
-  return value.trim().replace(/^!+/, "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 40);
 }
 
 function slug(value: string): string {

@@ -2,9 +2,8 @@ import { keywordHits } from "./keywords.ts";
 import { handleQuote } from "./quotes.ts";
 import { targetsPlatform, type PlatformTarget } from "../../../src/shared/platform/target.ts";
 import { expandTemplate } from "./template.ts";
-import { clampInt } from "./values.ts";
+import { clampInt, commandName, levelAllows, splitCommand } from "./values.ts";
 import {
-  commandName,
   type BotCommand,
   type BotDecision,
   type BotFile,
@@ -13,8 +12,9 @@ import {
   type ChatLine,
   type FilterAction,
   type TimerPhase,
-  type UserLevel,
 } from "./config.ts";
+
+export { levelAllows };
 
 export function timerMessage(timer: BotTimer): string {
   const messages = timer.messages.length > 0 ? timer.messages : timer.message ? [timer.message] : [];
@@ -135,14 +135,6 @@ export function dueTimers(file: BotFile, now: number, live: boolean | null = nul
   });
 }
 
-export function levelAllows(required: UserLevel, roles: readonly UserLevel[]): boolean {
-  if (required === "everyone") return true;
-  if (roles.includes("broadcaster")) return true;
-  if (required === "mod") return roles.includes("mod");
-  if (required === "vip") return roles.includes("vip") || roles.includes("mod");
-  return roles.includes("sub") || roles.includes("vip") || roles.includes("mod");
-}
-
 function builtInCommand(file: BotFile, memory: RuntimeMemory, line: ChatLine, now: number, platform: string, rng?: () => number): BotDecision | null {
   const parsed = splitCommand(line.text);
   if (!parsed) return null;
@@ -259,15 +251,6 @@ function matchKeyword(file: BotFile, text: string, platform: string): BotCommand
 function mentionLogin(value: string, fallback: string): string {
   const name = commandName(value.replace(/^@/, ""));
   return name || fallback;
-}
-
-function splitCommand(text: string): { name: string; args: string } | null {
-  const trimmed = text.trim();
-  if (!trimmed.startsWith("!")) return null;
-  const space = trimmed.search(/\s/);
-  const name = commandName(space === -1 ? trimmed : trimmed.slice(0, space));
-  if (!name) return null;
-  return { name, args: space === -1 ? "" : trimmed.slice(space + 1).trim() };
 }
 
 function commandArgs(text: string): string {

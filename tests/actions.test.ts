@@ -9,6 +9,8 @@ import {
   emptyActionMemory,
   emptyQueue,
   featureAllowed,
+  ACTION_WEBHOOK_BODY_MAX,
+  fillActionPlaceholders,
   interpolateActionChat,
   normalizeActions,
   rememberSent,
@@ -124,6 +126,14 @@ describe("action chat text", () => {
     expect(interpolateActionChat(".timeout", event())).toEqual({ ok: false, reason: "refused" });
     expect(interpolateActionChat("   ", event())).toEqual({ ok: false, reason: "empty" });
     expect(interpolateActionChat("{text}", event({ text: "!so" }))).toEqual({ ok: false, reason: "refused" });
+  });
+
+  it("keeps unknown braces and stops a webhook body at 2000 code points", () => {
+    expect(fillActionPlaceholders("Hi {nope} {user}", event())).toBe("Hi {nope} Ada");
+    expect(fillActionPlaceholders("", event())).toBe("");
+    const capped = fillActionPlaceholders(`${"x".repeat(ACTION_WEBHOOK_BODY_MAX)}{user}`, event());
+    expect([...capped].length).toBe(ACTION_WEBHOOK_BODY_MAX);
+    expect(capped.endsWith("x")).toBe(true);
   });
 
   it("leaves the feature allowlist empty", () => {
