@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildChimeWav } from "../src/shared/chat-alert";
 import { Runtime } from "../src/main/runtime";
 import type { AppEvent, ChatMessage, ModAction } from "../src/shared/types";
 import { bodyOf, fetchRouter, json, type FetchHandler } from "./helpers/fetch-router";
@@ -211,6 +212,70 @@ describe("desk chat intake", () => {
     expect(runtime.snapshot().messages.map((message) => message.id)).toEqual(["irc"]);
     expect(core.log.lines.filter((line) => line.includes("action chat skipped"))).toHaveLength(1);
     expect(core.log.lines.join("\n")).not.toContain("Thanks Ada");
+  });
+
+  it("sends an action sound to the alert overlay and refuses a file that is not audio", async () => {
+    const { dir, runtime, internals, calls, types } = desk({ settings: { chatAlert: { outputDeviceId: "desk-speakers" } } });
+    const server = (runtime as unknown as { server: { broadcast: (event: unknown, path?: string) => void } }).server;
+    const frames: { event: unknown; path?: string }[] = [];
+    const original = server.broadcast.bind(server);
+    server.broadcast = (event, path) => {
+      frames.push({ event, path });
+      original(event, path);
+    };
+    const sound = path.join(dir, "hello.wav");
+    fs.writeFileSync(sound, buildChimeWav());
+    fs.writeFileSync(path.join(dir, "notes.wav"), "not audio");
+    writeJson(dir, "actions.json", {
+      version: 1,
+      enabled: true,
+      sound: { outputDeviceId: "headphones" },
+      rules: [{
+        id: "beep",
+        name: "Beep",
+        enabled: true,
+        kinds: ["follow"],
+        cooldownMs: 0,
+        userCooldownMs: 0,
+        steps: [{ id: "beep", type: "sound", path: sound }],
+      }],
+    });
+    internals.acceptChat(chat({ id: "follow", kind: "system", noticeKind: "follow", username: "ada", displayName: "Ada" }));
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    const sounds = frames.filter((frame) => (frame.event as { type?: string }).type === "action-sound");
+    expect(sounds).toHaveLength(1);
+    expect(sounds[0]?.path).toBe("/ws/alerts");
+    expect(sounds[0]?.event).toMatchObject({ type: "action-sound", volume: 0.7 });
+    expect(JSON.stringify(sounds[0]?.event)).not.toContain(sound);
+    expect(JSON.stringify(sounds[0]?.event)).not.toContain("headphones");
+    expect(JSON.stringify(sounds[0]?.event)).not.toContain("desk-speakers");
+    expect(runtime.snapshot().messages.map((message) => message.id)).toEqual(["follow"]);
+    expect(runtime.snapshot().redeems.queue).toEqual({ current: null, pending: [] });
+    expect(types()).not.toContain("chat-alert");
+    expect(types()).not.toContain("action-sound");
+    expect(calls.filter((call) => call.where.includes("chat/messages"))).toEqual([]);
+
+    writeJson(dir, "actions.json", {
+      version: 1,
+      enabled: true,
+      sound: { outputDeviceId: "headphones" },
+      rules: [{
+        id: "beep",
+        name: "Beep",
+        enabled: true,
+        kinds: ["follow"],
+        cooldownMs: 0,
+        userCooldownMs: 0,
+        steps: [{ id: "beep", type: "sound", path: path.join(dir, "notes.wav"), volume: 0.4 }],
+      }],
+    });
+    internals.acceptChat(chat({ id: "follow-2", kind: "system", noticeKind: "follow", username: "bea", displayName: "Bea", authorId: "8" }));
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    expect(frames.filter((frame) => (frame.event as { type?: string }).type === "action-sound")).toHaveLength(1);
+    const log = (runtime as unknown as { log: { lines: string[] } }).log.lines.join("\n");
+    expect(log).toContain("not-audio");
+    expect(log).not.toContain("notes.wav");
+    expect(runtime.snapshot().redeems.queue).toEqual({ current: null, pending: [] });
   });
 
   it("keeps a private mod log, ignores repeats, and clears it when the log is switched off", async () => {

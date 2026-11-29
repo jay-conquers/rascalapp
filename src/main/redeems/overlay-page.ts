@@ -50,7 +50,8 @@ const pageTemplate = `<!doctype html>
     image.alt = "";
     image.style.objectFit = "contain";
     const audio = document.createElement("audio");
-    document.body.append(video, image, audio);
+    const actionAudio = document.createElement("audio");
+    document.body.append(video, image, audio, actionAudio);
     let jobId = "";
     let cutoff = 0;
     let reloading = false;
@@ -138,6 +139,15 @@ const pageTemplate = `<!doctype html>
       if (limit) cutoff = setTimeout(finish, limit);
     }
 
+    function playActionSound(message) {
+      if (!message || typeof message.id !== "string" || !/^[a-f0-9]{32}$/.test(message.id)) return;
+      const volume = Math.max(0, Math.min(1, Number(message.volume) || 0));
+      actionAudio.pause();
+      actionAudio.src = "/overlay/action-sound/" + message.id;
+      actionAudio.volume = volume;
+      actionAudio.play().catch(function () {});
+    }
+
     function connect() {
       const socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/alerts");
       socket.onmessage = function (event) {
@@ -155,6 +165,7 @@ const pageTemplate = `<!doctype html>
         }
         if (message.type === "alert-stop") hide();
         if (message.type === "alert-play" && message.job) play(message.job);
+        if (message.type === "action-sound") playActionSound(message);
       };
       socket.onclose = function () { if (!reloading) setTimeout(connect, 1000); };
     }

@@ -18,6 +18,8 @@ import { redactError } from "../shared/redact";
 import { applyStreamEdits, commitKickChannel, commitYoutubeTitle, planStreamEdits, type PlatformStreamDraft, type StreamEditRequest, type StreamEditResult } from "../shared/stream-edit";
 import type { CategoryHit, ChatMessage, ModAction, StreamInfo, StreamUpdate } from "../shared/types";
 import { stoppedActionSay, type ActionSayPlatform } from "../../packages/bot/src/action-say.ts";
+import { actionSoundFrame, holdActionSound, registerActionSoundRoute } from "./actions/overlay-sound";
+import { readChatSoundFile } from "./chat-sound-file";
 import { ActionRunner } from "./actions/runner";
 import { loadBotLink } from "./bot-link";
 import { RemoteBot } from "./bot-remote";
@@ -28,6 +30,7 @@ import { RuntimeCore } from "./runtime-core";
 
 export class RuntimeChat extends RuntimeCore {
   private actions: ActionRunner | null = null;
+  private actionSoundRoute = false;
   private actionCheerAt: { key: string; at: number }[] = [];
 
   async sendChat(text: string, destinations?: { twitch?: boolean; youtube?: boolean; kick?: boolean }): Promise<void> {
@@ -314,6 +317,7 @@ export class RuntimeChat extends RuntimeCore {
         log: this.log,
         postingIds: () => this.actionPostingIds(),
         post: (text, platforms) => this.postActionLine(text, platforms),
+        play: (sound) => this.playActionSound(sound),
       });
     }
     return this.actions;
@@ -323,6 +327,22 @@ export class RuntimeChat extends RuntimeCore {
     const posters = getBot()?.service.alertPosters();
     if (!posters) return [];
     return [...posters.botIds, ...posters.botNames, ...posters.selfIds, ...posters.selfNames];
+  }
+
+  private async playActionSound(sound: { path: string; volume: number }): Promise<void> {
+    let file: { mime: string; bytes: Buffer };
+    try {
+      file = readChatSoundFile(sound.path);
+    } catch (err) {
+      this.log.info("action sound skipped", { reason: soundSkipReason(redactError(err)) });
+      return;
+    }
+    if (!this.actionSoundRoute) {
+      this.actionSoundRoute = true;
+      registerActionSoundRoute(this.server);
+    }
+    const id = holdActionSound(file.bytes, file.mime);
+    this.server.broadcast(actionSoundFrame(id, sound.volume), "/ws/alerts");
   }
 
   private async postActionLine(text: string, platforms: ActionSayPlatform[]) {
@@ -741,4 +761,11 @@ export class RuntimeChat extends RuntimeCore {
     });
   }
 
+}
+
+function soundSkipReason(message: string): string {
+  if (/does not look like an audio file/i.test(message)) return "not-audio";
+  if (/local audio/i.test(message)) return "unsafe-path";
+  if (/empty or larger/i.test(message)) return "unreadable";
+  return "missing";
 }

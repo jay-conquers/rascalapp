@@ -365,7 +365,7 @@ export interface ActionJob {
 export type PlannedStep =
   | { id: string; type: "chat"; run: true; text: string; platforms: ChatPlatform[] }
   | { id: string; type: "chat"; run: false; reason: "empty" | "refused" | "no-platform" }
-  | { id: string; type: "sound"; run: true; path: string; volume: number }
+  | { id: string; type: "sound"; run: true; path: string; volume: number; outputDeviceId: string }
   | { id: string; type: "sound"; run: false; reason: "unsafe-path" }
   | { id: string; type: "alert"; run: true; title: string; durationMs: number }
   | { id: string; type: "webhook"; run: true; url: string }
@@ -411,7 +411,7 @@ export function considerEvent(config: ActionsFile, event: StreamEvent, memory: A
   const dropped: string[] = [];
   for (const rule of config.rules) {
     if (!ruleMatches(rule, event, nextMemory, now) || !cooldownOpen(rule, event, nextMemory, now)) continue;
-    const steps = planSteps(rule, event, config.sound.volume);
+    const steps = planSteps(rule, event, config.sound);
     const chats = steps.filter((step) => step.type === "chat").length;
     const stepAt = nextMemory.stepAt.filter((at) => now - at < MINUTE_MS && now - at >= 0);
     const chatAt = nextMemory.chatAt.filter((at) => now - at < MINUTE_MS && now - at >= 0);
@@ -439,7 +439,7 @@ export function considerEvent(config: ActionsFile, event: StreamEvent, memory: A
   return { type: "enqueue", memory: nextMemory, queue: nextQueue, jobs, dropped };
 }
 
-function planSteps(rule: ActionRule, event: StreamEvent, soundVolume: number): PlannedStep[] {
+function planSteps(rule: ActionRule, event: StreamEvent, sound: { volume: number; outputDeviceId: string }): PlannedStep[] {
   return rule.steps.map((step) => {
     if (step.type === "chat" && !("preserved" in step)) {
       const platforms = chatPlatforms(step.platforms, event);
@@ -450,7 +450,14 @@ function planSteps(rule: ActionRule, event: StreamEvent, soundVolume: number): P
     }
     if (step.type === "sound" && !("preserved" in step)) {
       if (!isSafeSoundPath(step.path)) return { id: step.id, type: "sound", run: false, reason: "unsafe-path" };
-      return { id: step.id, type: "sound", run: true, path: step.path, volume: step.volume ?? soundVolume };
+      return {
+        id: step.id,
+        type: "sound",
+        run: true,
+        path: step.path,
+        volume: step.volume ?? sound.volume,
+        outputDeviceId: sound.outputDeviceId,
+      };
     }
     if (step.type === "alert" && !("preserved" in step)) {
       const title = interpolateActionChat(step.title, event);

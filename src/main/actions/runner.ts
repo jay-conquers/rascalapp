@@ -28,7 +28,8 @@ export interface RedeemOffer {
 }
 
 /**
- * Matches stream events against actions.json and posts chat steps through the bot.
+ * Matches stream events against actions.json.
+ * Chat steps post through the bot. Sound steps play on the desk.
  * A missing file, a refused file, and `enabled: false` do nothing and write nothing.
  */
 export class ActionRunner {
@@ -43,6 +44,7 @@ export class ActionRunner {
       error: (message: string, fields?: Record<string, unknown>) => void;
     };
     post: (text: string, platforms: ActionSayPlatform[]) => Promise<ActionSayResult>;
+    play?: (sound: { path: string; volume: number }) => Promise<void>;
     postingIds: () => string[];
     now?: () => number;
   }) {}
@@ -151,17 +153,37 @@ export class ActionRunner {
   private async runJob(job: ActionJob): Promise<void> {
     try {
       for (const step of job.steps) {
-        if (step.type !== "chat" || step.run !== true) continue;
-        const result = await this.deps.post(step.text, step.platforms);
-        const at = this.now();
-        for (const one of result.results) {
-          if (one.posted && one.sentText) this.memory = rememberSent(this.memory, one.platform, one.sentText, at);
-          else if (one.reason) this.deps.log.info("action chat skipped", { platform: one.platform, reason: one.reason });
+        try {
+          await this.runStep(step);
+        } catch (err) {
+          this.deps.log.error("action failed", { message: redactError(err) });
         }
       }
     } finally {
       this.finish(job.id);
     }
+  }
+
+  private async runStep(step: ActionJob["steps"][number]): Promise<void> {
+    if (step.type === "chat" && step.run === true) {
+      const result = await this.deps.post(step.text, step.platforms);
+      const at = this.now();
+      for (const one of result.results) {
+        if (one.posted && one.sentText) this.memory = rememberSent(this.memory, one.platform, one.sentText, at);
+        else if (one.reason) this.deps.log.info("action chat skipped", { platform: one.platform, reason: one.reason });
+      }
+      return;
+    }
+    if (step.type !== "sound") return;
+    if (step.run !== true) {
+      this.deps.log.info("action sound skipped", { reason: "reason" in step ? step.reason : "skipped" });
+      return;
+    }
+    if (!this.deps.play) {
+      this.deps.log.info("action sound skipped", { reason: "unavailable" });
+      return;
+    }
+    await this.deps.play({ path: step.path, volume: step.volume });
   }
 
   private finish(id: string): void {

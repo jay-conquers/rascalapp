@@ -77,8 +77,7 @@ export function App() {
           outputDeviceId: alert.outputDeviceId,
           readFile: (filePath) => window.rascal?.readChatSound(filePath) ?? Promise.resolve(null),
         });
-      }
-      else if (event.type === "mod-log") setModLog((current) => [...current, event.action].slice(-300));
+      } else if (event.type === "mod-log") setModLog((current) => [...current, event.action].slice(-300));
       else if (event.type === "mod-log-clear") setModLog([]);
       else if (event.type === "chat-delete") {
         setMessages((current) => current.map((message) => (message.id === event.id ? { ...message, deleted: true } : message)));
