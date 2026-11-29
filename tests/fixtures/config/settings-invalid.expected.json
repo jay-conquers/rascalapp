@@ -5,6 +5,7 @@
   "kickRelayUrl": "",
   "overlayPort": 4777,
   "alwaysOnTop": false,
+  "appearance": "dark",
   "autoImportFirebot": true,
   "feed": {
     "emotes": {

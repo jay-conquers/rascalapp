@@ -309,8 +309,14 @@ describe("youtube alerts and viewers", () => {
     expect(parsed.modActions.map((action) => action.action)).toEqual(["delete", "ban"]);
     expect(parsed.modActions[0]?.actor).toBe("");
     expect(parsed.modActions[1]?.summary).toContain("banned");
-    expect(readConcurrentViewers({ videoDetails: { isLive: true, viewCount: "1234" } })).toBe(1234);
-    expect(readConcurrentViewers({ videoDetails: { isLive: true, viewCount: "1,234" } })).toBe(1234);
+    expect(readConcurrentViewers({ videoDetails: { isLive: true, viewCount: "1234" } })).toBeNull();
+    expect(readConcurrentViewers({ videoDetails: { isLive: true, viewCount: "1,234" } })).toBeNull();
+    expect(
+      readConcurrentViewers({
+        videoDetails: { isLive: true, viewCount: "99999" },
+        microformat: { playerMicroformatRenderer: { liveBroadcastDetails: { concurrentViewers: "22" } } },
+      }),
+    ).toBe(22);
     expect(readConcurrentViewers({ videoDetails: { isLive: false, viewCount: "99999" } })).toBeNull();
   });
 });

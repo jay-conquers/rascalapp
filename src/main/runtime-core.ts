@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { Appearance } from "../shared/appearance";
 import { brand, readBrandEnv } from "../shared/brand";
 import { chatFeedConnected, SessionChatters, type ChatterName } from "../shared/mentions";
 import { filterEnabled, isPlatformEnabled } from "../shared/platform/selection";
@@ -71,7 +72,7 @@ export class RuntimeCore {
   protected chatterTimer: NodeJS.Timeout | null = null;
   protected broadcasterCache: { login: string; id: string } | null = null;
   protected sender: ((event: AppEvent) => void) | null = null;
-  protected hooks: { alwaysOnTop?: (value: boolean) => void } = {};
+  protected hooks: { alwaysOnTop?: (value: boolean) => void; appearance?: (value: Appearance) => void } = {};
   protected status: ConnectionStatus;
 
   constructor(deps: {
@@ -203,6 +204,7 @@ export class RuntimeCore {
         if (!this.youtubeOn()) return;
         this.setYoutubeViewers(count);
       },
+      liveViewers: (videoId) => this.youtubeSend.concurrentViewers(videoId),
       onHealth: (health) => {
         if (!this.youtubeOn()) return;
         getBot()?.service.noteYoutubeReader(health.ok);
@@ -211,7 +213,18 @@ export class RuntimeCore {
         if (!this.youtubeOn()) return;
         const desk = this.youtubeSend.state();
         const ready = this.youtubeSend.sendReadiness();
-        this.status = { ...this.status, youtube: { ...youtube, canSend: ready.canSend, sendAccount: desk.account, sendHint: ready.hint } };
+        const clearViewers = youtube.state === "offline" || youtube.state === "idle";
+        this.status = {
+          ...this.status,
+          youtube: {
+            ...this.status.youtube,
+            ...youtube,
+            viewers: clearViewers ? null : this.status.youtube.viewers,
+            canSend: ready.canSend,
+            sendAccount: desk.account,
+            sendHint: ready.hint,
+          },
+        };
         this.emit({ type: "status", status: this.status });
         getBot()?.service.setYoutubeLive({
           live: youtube.state === "live",
@@ -328,7 +341,7 @@ export class RuntimeCore {
     this.sender = sender;
   }
 
-  setHooks(hooks: { alwaysOnTop?: (value: boolean) => void }): void {
+  setHooks(hooks: { alwaysOnTop?: (value: boolean) => void; appearance?: (value: Appearance) => void }): void {
     this.hooks = hooks;
   }
 

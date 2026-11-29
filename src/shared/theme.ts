@@ -8,6 +8,32 @@ export const theme = {
   onAccent: "#1C120A",
 } as const;
 
+/**
+ * Light desk. Same caramel buttons and brown chips as `theme`.
+ * Text, links, and status colors are darker so they stay readable on warm paper.
+ */
+export const lightTheme = {
+  bg: "#f6f0e6",
+  bgRaise: "#fffaf4",
+  bgHot: "#efe4d4",
+  line: "#d8cbb8",
+  text: "#1c120a",
+  muted: "#5c4634",
+  faint: "#6b5342",
+  accent: "#c98e59",
+  accentDeep: "#b57c4a",
+  chocolate: "#4e3928",
+  cream: "#efe6da",
+  onAccent: "#1c120a",
+  link: "#7a431c",
+  okInk: "#146b3a",
+  dangerInk: "#a31d2b",
+  platformTwitch: "#6941b5",
+  platformYoutube: "#c23030",
+  privateTag: "#7a4e0e",
+  goldDot: "#7a5410",
+} as const;
+
 export function relativeLuminance(hex: string): number {
   const value = hex.replace("#", "");
   const channels = [0, 2, 4].map((index) => {

@@ -3,6 +3,22 @@ import { brand } from "../shared/brand";
 import type { RascalApi } from "../shared/api";
 import type { AppEvent } from "../shared/types";
 
+/** Paint before the page script so a saved light theme does not flash charcoal. */
+function paintSavedTheme(): void {
+  try {
+    const theme = ipcRenderer.sendSync("app:resolved-theme");
+    if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+  } catch {
+    // The desk applies the saved appearance once settings load.
+  }
+}
+
+paintSavedTheme();
+
+ipcRenderer.on("app:theme", (_event, theme: unknown) => {
+  if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+});
+
 const api: RascalApi = {
   getSnapshot: () => ipcRenderer.invoke("app:snapshot"),
   onEvent: (listener) => {

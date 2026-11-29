@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { contrastRatio, theme } from "../src/shared/theme";
+import { contrastRatio, lightTheme, theme } from "../src/shared/theme";
 import { streamInfoPlatforms } from "../src/shared/stream-platforms";
 
 describe("tabby theme", () => {
@@ -26,6 +26,40 @@ describe("tabby theme", () => {
     expect(css).not.toMatch(/--ember\b/);
     expect(css).not.toContain("#ff7a3c");
     expect(css).not.toContain("#ff8a4a");
+    const lightAt = css.indexOf('[data-theme="light"]');
+    expect(lightAt).toBeGreaterThan(0);
+    const dark = css.slice(0, lightAt);
+    const light = css.slice(lightAt);
+    expect(dark.toLowerCase()).toContain(theme.bg.toLowerCase());
+    expect(dark.toLowerCase()).toContain(theme.accent.toLowerCase());
+    for (const hex of [
+      lightTheme.bg,
+      lightTheme.text,
+      lightTheme.muted,
+      lightTheme.faint,
+      lightTheme.link,
+      lightTheme.okInk,
+      lightTheme.dangerInk,
+      lightTheme.platformTwitch,
+      lightTheme.platformYoutube,
+      lightTheme.privateTag,
+      lightTheme.goldDot,
+    ]) {
+      expect(light.toLowerCase()).toContain(hex.toLowerCase());
+    }
+    expect(contrastRatio(lightTheme.text, lightTheme.bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lightTheme.muted, lightTheme.bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lightTheme.faint, lightTheme.bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lightTheme.link, lightTheme.bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lightTheme.onAccent, lightTheme.accent)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lightTheme.onAccent, lightTheme.accentDeep)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lightTheme.cream, lightTheme.chocolate)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lightTheme.okInk, lightTheme.bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lightTheme.dangerInk, lightTheme.bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lightTheme.platformTwitch, lightTheme.bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lightTheme.platformYoutube, lightTheme.bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lightTheme.privateTag, lightTheme.bgRaise)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lightTheme.goldDot, lightTheme.bg)).toBeGreaterThanOrEqual(3);
   });
 });
 

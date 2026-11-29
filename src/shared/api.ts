@@ -9,6 +9,7 @@ import type { FeedToggles } from "./feed-toggles";
 import type { SendTargets } from "./send-targets";
 import type { ChatAlertSettings } from "./chat-alert";
 import type { TabSettings } from "./desk-tabs";
+import type { Appearance } from "./appearance";
 import type { PlatformSelection } from "./platform/selection";
 import type { MentionRoster } from "./mentions";
 import type { ModerationCommand } from "./moderation";
@@ -36,6 +37,7 @@ export interface SettingsPatch {
   chatAlert?: ChatAlertSettings;
   platforms?: PlatformSelection;
   tabs?: TabSettings;
+  appearance?: Appearance;
 }
 
 export interface RascalApi {

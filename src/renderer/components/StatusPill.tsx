@@ -10,7 +10,8 @@ export function StatusPill({
   detail: string;
   viewers?: number | null;
 }) {
-  const count = typeof viewers === "number" ? viewers.toLocaleString("en-US") : "";
+  const count =
+    typeof viewers === "number" && state !== "offline" && state !== "idle" ? viewers.toLocaleString("en-US") : "";
   const watching = count ? `${count} watching` : "";
   const title = [detail, watching].filter(Boolean).join(" · ");
   return (

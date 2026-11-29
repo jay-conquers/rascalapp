@@ -10,6 +10,7 @@ import {
   type YoutubeEditableBroadcast,
 } from "./youtube-broadcast";
 import { YOUTUBE_QUOTA_COSTS, type YoutubeQuotaMeter } from "./youtube-quota";
+import { readLiveStreamingViewers, type LiveStreamingViewers } from "../parsers/youtube";
 import { asRecord } from "../record";
 
 const API = "https://www.googleapis.com/youtube/v3";
@@ -127,6 +128,22 @@ export class YoutubeDataApi {
       maxResults: "10",
     });
     return pickLiveBroadcast(arrayOf(json.items), preferredVideoId);
+  }
+
+  /**
+   * Concurrent viewers for a live video. One `videos.list` call (1 quota unit).
+   * `ended` is set when the broadcast has `actualEndTime`. A missing count is not zero.
+   */
+  async concurrentViewers(videoId: string): Promise<LiveStreamingViewers> {
+    const id = videoId.trim();
+    if (!id) return { count: null, ended: true };
+    const json = await this.request("GET", "/videos", YOUTUBE_QUOTA_COSTS.videosList, {
+      part: "liveStreamingDetails",
+      id,
+    });
+    const row = arrayOf(json.items)[0];
+    if (!row) return { count: null, ended: false };
+    return readLiveStreamingViewers(row);
   }
 
   async liveChatForVideo(videoId: string): Promise<YoutubeBroadcast | null> {

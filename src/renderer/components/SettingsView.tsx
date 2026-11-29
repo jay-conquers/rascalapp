@@ -15,6 +15,8 @@ import { AlertOutputPicker } from "./AlertOutputPicker";
 import { CheckRow } from "./CheckRow";
 import { TabPicker } from "./DeskTabs";
 import { PlatformPicker } from "./PlatformPicker";
+import { applyDocumentTheme } from "../appearance";
+import type { Appearance } from "../../shared/appearance";
 import type { AuthState, ConnectionStatus, Settings } from "../../shared/types";
 
 function blockEnter(event: KeyboardEvent<HTMLInputElement | HTMLSelectElement>): void {
@@ -176,6 +178,22 @@ export function SettingsView({
   function setNotice(key: NoticeKind, checked: boolean): void {
     setFeed((current) => ({ ...current, notices: { ...current.notices, [key]: checked } }));
     setSaved(false);
+  }
+
+  function prefersDark(): boolean {
+    return window.matchMedia("(prefers-color-scheme: dark)").matches;
+  }
+
+  async function chooseAppearance(value: Appearance): Promise<void> {
+    if (value === (settings.appearance ?? "dark")) return;
+    applyDocumentTheme(value, prefersDark(), document.documentElement);
+    setError(null);
+    try {
+      await onSave({ appearance: value });
+    } catch (err) {
+      applyDocumentTheme(settings.appearance ?? "dark", prefersDark(), document.documentElement);
+      setError(err instanceof Error ? err.message : "Could not save the appearance.");
+    }
   }
 
   const twitchOn = isPlatformEnabled(settings.platforms, "twitch");
@@ -673,6 +691,33 @@ export function SettingsView({
             </SettingsSection>
 
             <SettingsSection id="app">
+              <fieldset className="appearance-picker">
+                <legend>Appearance</legend>
+                {(
+                  [
+                    ["dark", "Dark"],
+                    ["light", "Light"],
+                    ["system", "Match system"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <label key={value} className="check-row">
+                    <input
+                      type="radio"
+                      name="appearance"
+                      value={value}
+                      data-setting="appearance"
+                      checked={(settings.appearance ?? "dark") === value}
+                      onChange={() => {
+                        void chooseAppearance(value);
+                      }}
+                    />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </fieldset>
+              <p className="count">
+                Dark is the warm charcoal desk. Light uses the same caramel and brown on warm paper. Match system follows this computer and updates when the computer does.
+              </p>
               <p>
                 Version <span data-testid="settings-version">{version}</span>
               </p>
@@ -742,7 +787,7 @@ export function SettingsView({
                     ))}
                   </ul>
                   <p className="count">
-                    A login from before 0.8.0 is missing the moderator read scopes, user:read:chat, and moderator:read:followers. Log in again and approve the new prompt. Chat keeps working before you do. Twitch only lets an app manage rewards it created.
+                    An older login can be missing the moderator read scopes, user:read:chat, and moderator:read:followers. Log in again and approve the new prompt. Chat keeps working before you do. Twitch only lets an app manage rewards it created.
                   </p>
                 </div>
               ) : null}

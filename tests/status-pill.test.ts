@@ -23,6 +23,27 @@ describe("status pills", () => {
     expect(html).toContain(`aria-label="${detail} · 8 watching"`);
   });
 
+  it("drops a missing count, a count after the stream ends, and still shows zero", () => {
+    const missing = renderToStaticMarkup(
+      createElement(StatusPill, { label: "YouTube", state: "live", detail: "Live", viewers: null }),
+    );
+    expect(missing).not.toContain("viewer-count");
+    const offline = renderToStaticMarkup(
+      createElement(StatusPill, { label: "YouTube", state: "offline", detail: "Stream ended", viewers: 22 }),
+    );
+    expect(offline).not.toContain("viewer-count");
+    expect(offline).not.toContain(">22<");
+    const idle = renderToStaticMarkup(
+      createElement(StatusPill, { label: "YouTube", state: "idle", detail: "YouTube is off.", viewers: 22 }),
+    );
+    expect(idle).not.toContain(">22<");
+    const zero = renderToStaticMarkup(
+      createElement(StatusPill, { label: "YouTube", state: "live", detail: "Live", viewers: 0 }),
+    );
+    expect(zero).toContain(">0<");
+    expect(zero).toContain(" watching");
+  });
+
   it("stays on one line, ellipsizes, and drops watching when the chip is narrow", () => {
     const css = readFileSync(new URL("../src/renderer/styles.css", import.meta.url), "utf8");
     expect(css).toMatch(/\.pill \{[^}]*white-space:\s*nowrap/s);

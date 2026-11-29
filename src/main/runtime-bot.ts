@@ -48,6 +48,7 @@ export class RuntimeBot extends RuntimeChat {
       if (redeems) this.emit({ type: "redeems", redeems });
     }
     if (next.alwaysOnTop !== prev.alwaysOnTop) this.hooks.alwaysOnTop?.(next.alwaysOnTop);
+    if (next.appearance !== prev.appearance) this.hooks.appearance?.(next.appearance);
     this.emotes.setFlags(next.feed.emotes);
     if (!next.feed.modLog && prev.feed.modLog) {
       this.modLog.splice(0, this.modLog.length);

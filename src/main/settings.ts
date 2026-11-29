@@ -15,6 +15,7 @@ import {
   resolvePlatformSelection,
   selectionFromPatch,
 } from "../shared/platform/selection";
+import { appearanceFrom } from "../shared/appearance";
 import type { Settings } from "../shared/types";
 import { readPlatformSetup } from "./platform-setup";
 import { readJson, tightenFile, writePrivateJson } from "../shared/private-file";
@@ -32,6 +33,7 @@ export const DEFAULT_SETTINGS: Settings = {
   chatAlert: defaultChatAlert(),
   platforms: defaultPlatformSelection(),
   tabs: defaultTabs(),
+  appearance: "dark",
 };
 
 export class SettingsStore {
@@ -99,6 +101,7 @@ export function mergeSettings(current: Settings, patch: Partial<Settings>): Sett
     chatAlert: mergeChatAlert(current.chatAlert, patch.chatAlert),
     platforms: selectionFromPatch(current.platforms ?? defaultPlatformSelection(), patch.platforms),
     tabs: tabsFromPatch(current.tabs ?? defaultTabs(), patch.tabs),
+    appearance: appearanceFrom(patch.appearance !== undefined ? patch.appearance : current.appearance),
     windowBounds: patch.windowBounds !== undefined ? patch.windowBounds : current.windowBounds,
   };
   if (next.twitchClientId && !/^[a-zA-Z0-9]{10,80}$/.test(next.twitchClientId)) {

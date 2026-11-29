@@ -63,6 +63,13 @@ function htmlFor(settings: Settings, auth: AuthState = AUTH): string {
   );
 }
 
+function inputWithValue(html: string, value: string): string {
+  const marker = `value="${value}"`;
+  const at = html.indexOf(marker);
+  const start = html.lastIndexOf("<input", at);
+  return html.slice(start, html.indexOf(">", at) + 1);
+}
+
 function section(html: string, id: string): string {
   const marker = `data-testid="settings-section-${id}"`;
   const start = html.indexOf(marker);
@@ -212,7 +219,20 @@ describe("settings screen sections", () => {
     expect(advanced).toContain("Open Twitch developer console");
     expect(advanced).toContain("Permissions on the consent screen");
     expect(advanced).toContain("device code flow");
-    expect(advanced).toContain("before 0.8.0");
+    expect(advanced).toContain("An older login can be missing the moderator read scopes");
+    expect(advanced).not.toMatch(/before 0\.\d+/);
+    expect(advanced).not.toContain("0.8.0");
+    expect(app).toContain("Match system");
+    expect(app).toContain('data-setting="appearance"');
+    expect(app).toContain('value="light"');
+    expect(app).toContain('value="system"');
+    expect(app).toContain("warm charcoal desk");
+    const darkChoice = inputWithValue(app, "dark");
+    const lightChoice = inputWithValue(app, "light");
+    const systemChoice = inputWithValue(app, "system");
+    expect(darkChoice).toContain("checked");
+    expect(lightChoice).not.toContain("checked");
+    expect(systemChoice).not.toContain("checked");
     for (const [scope, reason] of TWITCH_SCOPE_REASONS) {
       expect(advanced).toContain(scope);
       expect(advanced).toContain(reason);
@@ -240,6 +260,11 @@ describe("settings screen sections", () => {
     expect(saveTag).not.toContain("is-dirty");
     expect(html).toContain("Save settings");
     expect(html).not.toContain("Log in with Twitch");
+    const settingsSource = fs.readFileSync("src/renderer/components/SettingsView.tsx", "utf8");
+    const appSource = fs.readFileSync("src/renderer/App.tsx", "utf8");
+    expect(settingsSource).not.toMatch(/before 0\.\d+/);
+    expect(settingsSource).not.toMatch(/\b0\.8\.0\b/);
+    expect(appSource).not.toContain("0.11.0");
     expect(html).not.toContain("Log in with Kick");
     expect(html).not.toContain("Log out of Kick");
   });
