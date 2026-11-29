@@ -58,6 +58,9 @@ export function SettingsView({
   onLogin,
   onLogout,
   onOpenConsole,
+  actionsEnabled = false,
+  actionsPaused = false,
+  onActions,
 }: {
   settings: Settings;
   auth: AuthState;
@@ -67,6 +70,9 @@ export function SettingsView({
   onLogin: () => void;
   onLogout: () => void;
   onOpenConsole: () => void;
+  actionsEnabled?: boolean;
+  actionsPaused?: boolean;
+  onActions?: (enabled: boolean) => void;
 }) {
   const [clientId, setClientId] = useState(settings.twitchClientId);
   const [channel, setChannel] = useState(settings.twitchChannel);
@@ -578,7 +584,7 @@ export function SettingsView({
               <p className="count">{TABS_SUMMARY}</p>
               <p className="count">{tabsPlatformSummary()}</p>
               <div data-setting="tabs">
-                <TabPicker tabs={settings.tabs} platforms={settings.platforms} onToggle={(id, shown) => void changeTab(id, shown)} />
+                <TabPicker tabs={settings.tabs} platforms={settings.platforms} actionsEnabled={actionsEnabled} onToggle={(id, shown) => void changeTab(id, shown)} />
               </div>
             </SettingsSection>
 
@@ -686,6 +692,14 @@ export function SettingsView({
                   </button>
                 ) : null}
               </div>
+              <h4>Actions</h4>
+              <p className="count">
+                Follows, cheers, redeems, and commands can post in chat or play on the alert overlay. This stays off until you turn it on.
+              </p>
+              <CheckRow id="settings-actions-enabled" checked={actionsEnabled} onChange={(checked) => onActions?.(checked)}>
+                Enable actions
+              </CheckRow>
+              {actionsPaused ? <p className="count">Actions paused because too many ran in one minute. Turn them on again when you are ready.</p> : null}
             </SettingsSection>
 
             <SettingsSection id="moderation">

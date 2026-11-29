@@ -200,6 +200,11 @@ describe("settings screen sections", () => {
     expect(alerts).toContain("Use built-in chime");
     expect(alerts).toContain("Custom sound selected.");
     expect(alerts).not.toContain("/tmp/rascal-chime.wav");
+    expect(alerts).toContain('id="settings-actions-enabled"');
+    expect(alerts).toContain("Enable actions");
+    const actionsToggle = alerts.match(/id="settings-actions-enabled"[^>]*/)?.[0] ?? "";
+    expect(actionsToggle).not.toContain("data-setting");
+    expect(tabs).not.toContain('id="tab-actions"');
 
     expect(moderation).toContain('data-setting="feed.modLog"');
     expect(moderation).toContain("Private mod log");

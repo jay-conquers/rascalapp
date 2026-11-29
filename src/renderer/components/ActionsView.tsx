@@ -1,0 +1,472 @@
+import { useEffect, useState } from "react";
+import {
+  ACTION_KIND_LABELS,
+  ACTION_KIND_NOTE,
+  ACTION_KINDS,
+  ACTION_PLACEHOLDERS,
+  actionNotices,
+  plainIpcError,
+  clipKindOf,
+  emptyRule,
+  emptyStep,
+  validateRules,
+  type ActionBotFacts,
+  type EditorRule,
+  type EditorStep,
+} from "../../shared/actions-form";
+import type { ActionsScreen, BotSnapshot } from "../../shared/api";
+import { CheckRow } from "./CheckRow";
+import { PlacementControls } from "./RedeemsView";
+
+export function ActionsView({
+  state,
+  overlayCount,
+  overlayUrl,
+  onChange,
+}: {
+  state: ActionsScreen;
+  overlayCount: number;
+  overlayUrl: string;
+  onChange: (next: ActionsScreen) => void;
+}) {
+  const [rules, setRules] = useState(state.rules);
+  const [selected, setSelected] = useState(state.rules[0]?.id ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [log, setLog] = useState(state.log);
+  const [paused, setPaused] = useState(state.paused);
+  const [bot, setBot] = useState<ActionBotFacts | null>(null);
+  const rule = rules.find((item) => item.id === selected) ?? rules[0] ?? null;
+
+  useEffect(() => {
+    setRules(state.rules);
+    setLog(state.log);
+    setPaused(state.paused);
+    setSelected((current) => (state.rules.some((item) => item.id === current) ? current : state.rules[0]?.id ?? ""));
+  }, [state.rules, state.log, state.paused]);
+
+  useEffect(() => {
+    void window.rascal?.botState().then((snap) => setBot(botFacts(snap))).catch(() => {
+      setBot({ linked: false, platforms: [], thanks: {}, commands: [] });
+    });
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void window.rascal?.actionsState().then((next) => {
+        setLog(next.log);
+        setPaused(next.paused);
+        if (!next.enabled || next.refused) onChange(next);
+      }).catch(() => undefined);
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [onChange]);
+
+  async function save(next: EditorRule[], rollback?: EditorRule[]): Promise<void> {
+    const problems = validateRules(next);
+    if (problems[0]) {
+      setNotice(null);
+      setError(problems[0]);
+      if (rollback) setRules(rollback);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      onChange(await window.rascal!.actionsSave(next));
+      setNotice("Saved.");
+    } catch (err) {
+      if (rollback) setRules(rollback);
+      setNotice(null);
+      setError(plainIpcError(err, "Could not save actions."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function update(next: EditorRule): void {
+    setNotice(null);
+    setRules((current) => current.map((item) => (item.id === next.id ? next : item)));
+  }
+
+  const status = state.refused
+    ? state.message
+    : paused
+      ? "Actions paused because too many ran in one minute."
+      : state.enabled
+        ? "Actions are on."
+        : "Actions are off.";
+
+  return (
+    <section className="redeems" data-testid="actions">
+      <header className="redeem-bar">
+        <div>
+          <h2>Actions</h2>
+          <p>{status}</p>
+          <p className="count">Chat, sound, and alerts run only while this is on. Turning it off stops them at once. Hiding this tab does not stop them.</p>
+        </div>
+        <div className="form-actions">
+          <button type="button" className="ghost" disabled={busy} onClick={() => void window.rascal?.actionsSkip()}>
+            Skip current
+          </button>
+          <button type="button" className="ghost" disabled={busy} onClick={() => void window.rascal?.actionsClear()}>
+            Clear queue
+          </button>
+          <button
+            type="button"
+            className="ghost"
+            disabled={busy || state.refused}
+            onClick={() => {
+              void window.rascal?.actionsPanic().then(onChange).catch((err: unknown) => {
+                setError(plainIpcError(err, "Could not turn actions off."));
+              });
+            }}
+          >
+            Turn actions off
+          </button>
+        </div>
+      </header>
+      {overlayCount === 0 && (
+        <div className="banner" data-testid="actions-overlay-banner">
+          <p>No overlay connected - add the OBS browser source{overlayUrl ? ` (${overlayUrl})` : ""}. Skip and Clear only affect an overlay that is already open. A test is not kept for later.</p>
+        </div>
+      )}
+      {log.length > 0 && (
+        <ul className="count" data-testid="actions-log">
+          {log.slice(-8).map((line) => (
+            <li key={`${line.at}-${line.step}-${line.result}`}>{line.kind || "event"} · {line.step || "rule"} · {line.result}</li>
+          ))}
+        </ul>
+      )}
+      <div className="redeem-grid">
+        <div className="reward-column">
+          <button
+            type="button"
+            className="ghost"
+            disabled={state.refused}
+            onClick={() => {
+              const created = emptyRule();
+              setNotice(null);
+              setRules((current) => [...current, created]);
+              setSelected(created.id);
+            }}
+          >
+            Add action
+          </button>
+          <ul className="reward-list">
+            {rules.length === 0 && <li className="count">No actions yet.</li>}
+            {rules.map((item, index) => (
+              <li key={item.id}>
+                <button type="button" className={rule?.id === item.id ? "reward on" : "reward"} onClick={() => setSelected(item.id)}>
+                  <strong>{item.name || "Untitled"}</strong>
+                  <span>{item.enabled ? "On" : "Off"} · {item.kinds.map((kind) => ACTION_KIND_LABELS[kind as keyof typeof ACTION_KIND_LABELS] ?? kind).join(", ") || "No event"}</span>
+                </button>
+                <div className="form-actions">
+                  <button type="button" className="ghost" disabled={index === 0} onClick={() => { setNotice(null); setRules(move(rules, index, -1)); }}>Up</button>
+                  <button type="button" className="ghost" disabled={index === rules.length - 1} onClick={() => { setNotice(null); setRules(move(rules, index, 1)); }}>Down</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="count">Save writes the order. A new action stays off until you enable it and save.</p>
+        </div>
+        {rule ? (
+          <RuleEditor
+            key={rule.id}
+            rule={rule}
+            error={error}
+            busy={busy || state.refused}
+            notices={actionNotices(rule, bot)}
+            notice={notice}
+            onChange={update}
+            onSave={() => void save(rules.map((item) => (item.id === rule.id ? rule : item)))}
+            onDelete={() => {
+              const next = rules.filter((item) => item.id !== rule.id);
+              setRules(next);
+              setSelected(next[0]?.id ?? "");
+              void save(next, rules);
+            }}
+            onTest={() => {
+              const problems = validateRules([rule]);
+              if (problems[0]) {
+                setNotice(null);
+                setError(problems[0]);
+                return;
+              }
+              if (overlayCount === 0 && rule.steps.some((step) => step.type === "sound" || (step.type === "alert" && step.path))) {
+                window.alert(`No overlay connected - add the OBS browser source${overlayUrl ? ` (${overlayUrl})` : ""}. This test is not kept for later.`);
+              }
+              setError(null);
+              setNotice(null);
+              void window.rascal?.actionsTest(rule).then(() => {
+                if (overlayCount > 0) setNotice("Test sent to the overlay.");
+              }).catch((err: unknown) => {
+                setNotice(null);
+                setError(plainIpcError(err, "The test could not run."));
+              });
+            }}
+          />
+        ) : (
+          <p className="count">Add an action to choose when it runs and what it does.</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function RuleEditor({
+  rule,
+  error,
+  busy,
+  notices,
+  notice,
+  onChange,
+  onSave,
+  onDelete,
+  onTest,
+}: {
+  rule: EditorRule;
+  error: string | null;
+  busy: boolean;
+  notices: string[];
+  notice: string | null;
+  onChange: (rule: EditorRule) => void;
+  onSave: () => void;
+  onDelete: () => void;
+  onTest: () => void;
+}) {
+  return (
+    <form className="reward-editor" onSubmit={(event) => { event.preventDefault(); onSave(); }}>
+      <h3>{rule.name || "Action"}</h3>
+      <label>
+        Name
+        <input value={rule.name} maxLength={80} onChange={(event) => onChange({ ...rule, name: event.target.value })} />
+      </label>
+      <CheckRow checked={rule.enabled} onChange={(enabled) => onChange({ ...rule, enabled })}>Enabled</CheckRow>
+      <fieldset>
+        <legend>When</legend>
+        {ACTION_KINDS.map((kind) => (
+          <CheckRow
+            key={kind}
+            checked={rule.kinds.includes(kind)}
+            onChange={(checked) => onChange({
+              ...rule,
+              kinds: checked ? [...rule.kinds, kind] : rule.kinds.filter((item) => item !== kind),
+            })}
+          >
+            {ACTION_KIND_LABELS[kind]}
+          </CheckRow>
+        ))}
+        <p className="count">{ACTION_KIND_NOTE}</p>
+      </fieldset>
+      <fieldset>
+        <legend>Platforms</legend>
+        <p className="count">Leave these off to run on every platform.</p>
+        {(["twitch", "youtube", "kick"] as const).map((id) => (
+          <CheckRow
+            key={id}
+            checked={rule.platforms.includes(id)}
+            onChange={(checked) => onChange({
+              ...rule,
+              platforms: checked ? [...rule.platforms, id] : rule.platforms.filter((item) => item !== id),
+            })}
+          >
+            {id === "twitch" ? "Twitch" : id === "youtube" ? "YouTube" : "Kick"}
+          </CheckRow>
+        ))}
+      </fieldset>
+      <label>
+        Command
+        <input value={rule.command} placeholder="ask" onChange={(event) => onChange({ ...rule, command: event.target.value })} />
+        <span className="count">Used for chat commands. Leave blank for other events. A chat command does not run until this is filled in.</span>
+      </label>
+      <label>
+        Reward title
+        <input value={rule.rewardTitle} placeholder="Hydrate" onChange={(event) => onChange({ ...rule, rewardTitle: event.target.value })} />
+        <span className="count">Used for channel points. Leave blank to match every reward. Filling this in means the action runs only for that reward.</span>
+      </label>
+      <label>
+        Minimum amount
+        <input value={rule.minAmount} inputMode="numeric" placeholder="Blank for any amount" onChange={(event) => onChange({ ...rule, minAmount: event.target.value.replace(/[^\d]/g, "") })} />
+        <span className="count">Whole number in the smallest unit. 350 USD is $3.50. 100 BITS is 100 bits. Blank matches any amount.</span>
+      </label>
+      <label>
+        Currency
+        <input value={rule.currency} placeholder="USD or BITS" onChange={(event) => onChange({ ...rule, currency: event.target.value.toUpperCase() })} />
+      </label>
+      <label>
+        Cooldown (seconds)
+        <input value={rule.cooldownSeconds} inputMode="numeric" onChange={(event) => onChange({ ...rule, cooldownSeconds: event.target.value.replace(/[^\d]/g, "") })} />
+        <span className="count">0 means no wait. The longest wait is 24 hours.</span>
+      </label>
+      <label>
+        Per person (seconds)
+        <input value={rule.userCooldownSeconds} inputMode="numeric" onChange={(event) => onChange({ ...rule, userCooldownSeconds: event.target.value.replace(/[^\d]/g, "") })} />
+        <span className="count">0 means no extra wait for the same person.</span>
+      </label>
+      <CheckRow checked={rule.allowTest} onChange={(allowTest) => onChange({ ...rule, allowTest })}>
+        Allow test to post in chat
+      </CheckRow>
+      <p className="count">Placeholders: {ACTION_PLACEHOLDERS}</p>
+      {notices.map((note) => <p className="count" key={note}>{note}</p>)}
+      {rule.steps.map((step, index) => (
+        <StepEditor
+          key={step.id}
+          step={step}
+          onChange={(next) => onChange({ ...rule, steps: rule.steps.map((item) => (item.id === step.id ? next : item)) })}
+          onDelete={() => onChange({ ...rule, steps: rule.steps.filter((item) => item.id !== step.id) })}
+          onUp={() => onChange({ ...rule, steps: move(rule.steps, index, -1) })}
+          onDown={() => onChange({ ...rule, steps: move(rule.steps, index, 1) })}
+          first={index === 0}
+          last={index === rule.steps.length - 1}
+        />
+      ))}
+      {rule.steps.length < 5 && (
+        <div className="form-actions">
+          <button type="button" className="ghost" onClick={() => onChange({ ...rule, steps: [...rule.steps, emptyStep("chat")] })}>Add chat</button>
+          <button type="button" className="ghost" onClick={() => onChange({ ...rule, steps: [...rule.steps, emptyStep("sound")] })}>Add sound</button>
+          <button type="button" className="ghost" onClick={() => onChange({ ...rule, steps: [...rule.steps, emptyStep("alert")] })}>Add alert</button>
+        </div>
+      )}
+      <p className={error ? "form-error" : "count"} aria-live="polite">{error || notice || "\u00a0"}</p>
+      <div className="form-actions">
+        <button className="primary" type="submit" disabled={busy}>Save</button>
+        <button className="ghost" type="button" disabled={busy} onClick={onTest}>Test</button>
+        <button className="ghost" type="button" disabled={busy} onClick={onDelete}>Delete</button>
+      </div>
+      <p className="count">Test plays the sound and the alert on the overlay now, with the name Test. Chat is a real post, and only when Allow test is on. Delete saves the list. Save also writes the order.</p>
+    </form>
+  );
+}
+
+function StepEditor({
+  step,
+  onChange,
+  onDelete,
+  onUp,
+  onDown,
+  first,
+  last,
+}: {
+  step: EditorStep;
+  onChange: (step: EditorStep) => void;
+  onDelete: () => void;
+  onUp: () => void;
+  onDown: () => void;
+  first: boolean;
+  last: boolean;
+}) {
+  if (step.type === "preserved") {
+    return (
+      <fieldset>
+        <legend>Kept step</legend>
+        <p className="count">A step from this file is kept and is not edited here.</p>
+        <button type="button" className="ghost" onClick={onDelete}>Remove step</button>
+      </fieldset>
+    );
+  }
+  const kind = clipKindOf(step.path);
+  return (
+    <fieldset>
+      <legend>{step.type === "chat" ? "Chat" : step.type === "sound" ? "Sound" : "Alert"}</legend>
+      {step.type === "chat" && (
+        <label>
+          Text
+          <input value={step.text} onChange={(event) => onChange({ ...step, text: event.target.value })} />
+        </label>
+      )}
+      {step.type === "chat" && (
+        <fieldset>
+          <legend>Post on</legend>
+          <p className="count">Leave these off to post on the platform the event came from.</p>
+          {(["twitch", "youtube", "kick"] as const).map((id) => (
+            <CheckRow
+              key={id}
+              checked={step.platforms.includes(id)}
+              onChange={(checked) => onChange({
+                ...step,
+                platforms: checked ? [...step.platforms, id] : step.platforms.filter((item) => item !== id),
+              })}
+            >
+              {id === "twitch" ? "Twitch" : id === "youtube" ? "YouTube" : "Kick"}
+            </CheckRow>
+          ))}
+        </fieldset>
+      )}
+      {step.type === "alert" && (
+        <label>
+          Title
+          <input value={step.title} onChange={(event) => onChange({ ...step, title: event.target.value })} />
+        </label>
+      )}
+      {(step.type === "sound" || step.type === "alert") && (
+        <label>
+          File
+          <span className="file-row">
+            <input value={step.path} placeholder={step.type === "sound" ? "Choose a sound" : "Choose a file"} onChange={(event) => onChange({ ...step, path: event.target.value })} />
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                void window.rascal?.pickMediaFile(step.type === "sound" ? "sound" : "clip").then((file) => {
+                  if (file) onChange({ ...step, path: file });
+                }).catch((err: unknown) => {
+                  window.alert(plainIpcError(err, "Could not open a file."));
+                });
+              }}
+            >
+              Browse
+            </button>
+          </span>
+          {step.type === "sound" ? (
+            <span className="count">Plays on the alert overlay. The message sound is separate and is not used.</span>
+          ) : (
+            <span className="count">Audio, image, or video. Leave this blank for a title only. Images stay centered. Position controls are for video.</span>
+          )}
+        </label>
+      )}
+      {(step.type === "sound" || (step.type === "alert" && kind !== "image" && Boolean(step.path))) && (
+        <label>
+          Volume {step.volume}
+          <input type="range" min={0} max={100} value={step.volume} onChange={(event) => onChange({ ...step, volume: Number(event.target.value) })} />
+        </label>
+      )}
+      {step.type === "alert" && (
+        <label>
+          Max seconds
+          <input value={step.seconds} inputMode="numeric" placeholder="5" onChange={(event) => onChange({ ...step, seconds: event.target.value.replace(/[^\d]/g, "") })} />
+          <span className="count">Whole seconds from 1 to 30. Blank uses 5.</span>
+        </label>
+      )}
+      {step.type === "alert" && kind === "video" && (
+        <PlacementControls placement={step.placement} onChange={(placement) => onChange({ ...step, placement })} />
+      )}
+      <div className="form-actions">
+        <button type="button" className="ghost" disabled={first} onClick={onUp}>Up</button>
+        <button type="button" className="ghost" disabled={last} onClick={onDown}>Down</button>
+        <button type="button" className="ghost" onClick={onDelete}>Remove step</button>
+      </div>
+    </fieldset>
+  );
+}
+
+function move<T>(items: T[], index: number, delta: number): T[] {
+  const next = items.slice();
+  const target = index + delta;
+  const current = next[index];
+  const swap = next[target];
+  if (!current || !swap || target < 0 || target >= next.length) return items;
+  next[index] = swap;
+  next[target] = current;
+  return next;
+}
+
+function botFacts(snap: BotSnapshot): ActionBotFacts {
+  return {
+    linked: true,
+    platforms: snap.platforms.map((item) => ({ id: item.id, account: item.account, accountMode: item.accountMode })),
+    thanks: snap.thanks,
+    commands: snap.commands.map((item) => ({ name: item.name, enabled: item.enabled, aliases: item.aliases })),
+  };
+}

@@ -294,7 +294,7 @@ const PRESET_LABELS: Record<PlacementPreset, string> = {
   custom: "Custom",
 };
 
-function PlacementControls({
+export function PlacementControls({
   placement,
   onChange,
 }: {

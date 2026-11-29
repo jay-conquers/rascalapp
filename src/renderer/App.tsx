@@ -5,12 +5,15 @@ import { defaultChatOverlayFile } from "../shared/chat-overlay";
 import type { RedeemSnapshot } from "../shared/redeems";
 import type { KickDeskState } from "../shared/kick/desk-state";
 import type { YoutubeDeskState } from "../shared/youtube/desk-state";
+import type { ActionsScreen } from "../shared/api";
 import type { AppEvent, AuthState, ChatMessage, ConnectionStatus, LoginPrompt, ModAction, Settings, StreamInfo } from "../shared/types";
 import { ChatFeed } from "./components/ChatFeed";
 import { ModLogPanel } from "./components/ModLogPanel";
 import { ChatOverlayView } from "./components/ChatOverlayView";
 import { Composer } from "./components/Composer";
 import { LoginDialog } from "./components/LoginDialog";
+import { ActionsView } from "./components/ActionsView";
+import { plainIpcError } from "../shared/actions-form";
 import { RedeemsView } from "./components/RedeemsView";
 import { SettingsView } from "./components/SettingsView";
 import { StreamInfoView } from "./components/StreamInfoView";
@@ -43,6 +46,7 @@ export function App() {
   const [chatOverlay, setChatOverlay] = useState<ChatOverlayFile>(defaultChatOverlayFile());
   const [toast, setToast] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
   const [version, setVersion] = useState("");
+  const [actions, setActions] = useState<ActionsScreen | null>(null);
   const [modLog, setModLog] = useState<ModAction[]>([]);
   const [modOpen, setModOpen] = useState(false);
   const sendSeq = useRef(0);
@@ -118,6 +122,7 @@ export function App() {
         setChatOverlay(snap.chatOverlay);
         setVersion(snap.version);
         setReady(true);
+        void bridge.actionsState?.().then(setActions).catch(() => undefined);
         live = true;
         for (const event of queued) {
           if (event.seq > seq) {
@@ -131,6 +136,11 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (view !== "settings") return;
+    void window.rascal?.actionsState?.().then(setActions).catch(() => undefined);
+  }, [view]);
+
+  useEffect(() => {
     if (!settings) return;
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => applyDocumentTheme(settings.appearance, media.matches, document.documentElement);
@@ -141,9 +151,9 @@ export function App() {
 
   useEffect(() => {
     if (!settings) return;
-    const next = resolveDeskView(view, settings.tabs, settings.platforms);
+    const next = resolveDeskView(view, settings.tabs, settings.platforms, { actions: actions?.enabled === true });
     if (next !== view) setView(next);
-  }, [view, settings]);
+  }, [view, settings, actions?.enabled]);
 
   useEffect(() => {
     if (!toast) return;
@@ -265,7 +275,7 @@ export function App() {
     );
   }
 
-  const shownView = resolveDeskView(view, settings.tabs, settings.platforms);
+  const shownView = resolveDeskView(view, settings.tabs, settings.platforms, { actions: actions?.enabled === true });
   const twitchOn = isPlatformEnabled(settings.platforms, "twitch");
   const youtubeOn = isPlatformEnabled(settings.platforms, "youtube");
   const kickOn = isPlatformEnabled(settings.platforms, "kick");
@@ -329,6 +339,7 @@ export function App() {
             view={shownView}
             tabs={settings.tabs}
             platforms={settings.platforms}
+            actionsEnabled={actions?.enabled === true}
             onOpen={setView}
             onHide={(id) => void saveTabs(setTabShown(settings.tabs, id, false))}
           />
@@ -409,6 +420,8 @@ export function App() {
             setKickPreview(await window.rascal!.kickStream());
           }}
         />
+      ) : shownView === "actions" && actions ? (
+        <ActionsView state={actions} overlayCount={redeems?.overlayCount ?? 0} overlayUrl={redeems?.overlayUrl ?? ""} onChange={setActions} />
       ) : shownView === "redeems" && redeems ? (
         <RedeemsView state={redeems} onLogin={() => void loginFlow()} />
       ) : shownView === "settings" ? (
@@ -428,6 +441,16 @@ export function App() {
             void window.rascal?.logout().then(setAuth);
           }}
           onOpenConsole={() => void window.rascal?.openExternal("https://dev.twitch.tv/console/apps")}
+          actionsEnabled={actions?.enabled === true}
+          actionsPaused={actions?.paused === true && actions.enabled !== true}
+          onActions={(enabled) => {
+            void window.rascal?.actionsSetEnabled(enabled).then((next) => {
+              setActions(next);
+              if (!enabled) setView("desk");
+            }).catch((err: unknown) => {
+              setToast({ tone: "error", text: plainIpcError(err, "Could not change actions.") });
+            });
+          }}
         />
       ) : (
         <div className="workspace">

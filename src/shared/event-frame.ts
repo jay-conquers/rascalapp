@@ -44,6 +44,7 @@ export interface OverlayAlertMessage {
   user: string;
   amount: string;
   text: string;
+  box: { left: number; top: number; width: number; height: number } | null;
 }
 
 /** Page message for one action alert. `clip` is a loopback id, never a path. */
@@ -56,6 +57,7 @@ export function overlayAlertMessage(input: {
   user: string;
   amount: string;
   text: string;
+  box?: { left: number; top: number; width: number; height: number } | null;
 }): OverlayAlertMessage {
   const clip = /^[a-f0-9]{32}$/.test(input.clip) ? input.clip : "";
   const media = clip ? input.media : "";
@@ -71,6 +73,7 @@ export function overlayAlertMessage(input: {
     user: scrubPublicText(input.user, 40),
     amount: scrubPublicText(input.amount, 40),
     text: scrubPublicText(input.text, 200),
+    box: input.box ?? null,
   };
 }
 

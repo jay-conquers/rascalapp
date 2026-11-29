@@ -47,7 +47,9 @@ function sourceFiles(dir: string): string[] {
 
 describe("desk tab rules", () => {
   it("lists Chat first and locks it, then the panels that can be hidden", () => {
-    expect(DESK_TABS.map((tab) => tab.id)).toEqual(["chat", "redeems", "stream", "overlay", "tts", "bot"]);
+    expect(DESK_TABS.map((tab) => tab.id)).toEqual(["chat", "redeems", "stream", "overlay", "tts", "bot", "actions"]);
+    expect(tabInBar(defaultTabs(), BOTH, "actions")).toBe(false);
+    expect(tabInBar(defaultTabs(), BOTH, "actions", { actions: true })).toBe(true);
     expect(DESK_TABS[0]).toMatchObject({ label: "Chat", view: "desk", locked: true });
     expect(DESK_TABS.find((tab) => tab.id === "redeems")).toMatchObject({ label: "Redeems", view: "redeems", platform: "twitch" });
     expect(DESK_TABS.find((tab) => tab.id === "overlay")).toMatchObject({ label: "Chat overlay", view: "chat" });
@@ -256,6 +258,7 @@ describe("desk tab window", () => {
     expect(html).toContain('id="tab-overlay"');
     expect(html).toContain('id="tab-tts"');
     expect(html).toContain('id="tab-bot"');
+    expect(html).not.toContain('id="tab-actions"');
     const bot = html.match(/id="tab-bot"[^>]*/)?.[0] ?? "";
     expect(bot).not.toContain("checked");
     expect(bot).not.toContain("disabled");
@@ -272,6 +275,18 @@ describe("desk tab window", () => {
     const redeems = gated.match(/id="tab-redeems"[^>]*/)?.[0] ?? "";
     expect(redeems).toContain("checked");
     expect(redeems).not.toContain("disabled");
+    expect(gated).not.toContain('id="tab-actions"');
+
+    const shown = renderToStaticMarkup(
+      createElement(TabPicker, {
+        tabs: defaultTabs(),
+        platforms: BOTH,
+        actionsEnabled: true,
+        onToggle: () => undefined,
+      }),
+    );
+    expect(shown).toContain('id="tab-actions"');
+    expect(shown).toContain("Hiding this leaves actions running.");
   });
 });
 

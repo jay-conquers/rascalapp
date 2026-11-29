@@ -260,6 +260,13 @@ function registerIpc(runtime: Runtime): void {
   ipcMain.handle("app:always-on-top", (_event, value: unknown) =>
     guard(async () => runtime.setAlwaysOnTop(Boolean(value))),
   );
+  on("app:actions-state", () => runtime.actionsState());
+  ipcMain.handle("app:actions-enabled", (_event, enabled: unknown) => guard(() => runtime.actionsSetEnabled(enabled === true)));
+  ipcMain.handle("app:actions-save", (_event, rules: unknown) => guard(() => runtime.actionsSave(rules)));
+  on("app:actions-panic", () => runtime.actionsPanic());
+  ipcMain.handle("app:actions-test", (_event, rule: unknown) => guard(() => runtime.actionsTest(rule)));
+  on("app:actions-skip", () => runtime.actionsSkip());
+  on("app:actions-clear", () => runtime.actionsClear());
   on("app:redeems-refresh", () => runtime.refreshRedeems());
   ipcMain.handle("app:redeems-save", (_event, mapping: unknown) =>
     guard(() => runtime.saveRedeem(asMapping(mapping))),
@@ -391,19 +398,31 @@ function registerIpc(runtime: Runtime): void {
   );
   ipcMain.handle("app:pick-media", (_event, kind: unknown) =>
     guard(async () => {
-      const video = kind !== "sound";
+      const clip = kind === "clip";
+      const video = kind === "video";
+      const image = kind === "image";
       const result = await dialog.showOpenDialog({
-        title: video ? "Choose a video" : "Choose a sound",
+        title: clip ? "Choose an alert clip" : image ? "Choose an image" : video ? "Choose a video" : "Choose a sound",
         properties: ["openFile"],
-        filters: video
+        filters: clip
           ? [
-              { name: "Video", extensions: ["mp4", "webm", "mov", "mkv", "m4v", "gif"] },
+              { name: "Alert clip", extensions: ["png", "jpg", "jpeg", "gif", "webp", "mp4", "webm", "mov", "m4v", "mp3", "wav", "ogg", "flac", "m4a", "aac"] },
               { name: "All files", extensions: ["*"] },
             ]
-          : [
-              { name: "Audio", extensions: ["mp3", "wav", "ogg", "flac", "m4a"] },
+          : image
+          ? [
+              { name: "Image", extensions: ["png", "jpg", "jpeg", "gif", "webp"] },
               { name: "All files", extensions: ["*"] },
-            ],
+            ]
+          : video
+            ? [
+                { name: "Video", extensions: ["mp4", "webm", "mov", "mkv", "m4v", "gif"] },
+                { name: "All files", extensions: ["*"] },
+              ]
+            : [
+                { name: "Audio", extensions: ["mp3", "wav", "ogg", "flac", "m4a"] },
+                { name: "All files", extensions: ["*"] },
+              ],
       });
       if (result.canceled) return null;
       return result.filePaths[0] ?? null;

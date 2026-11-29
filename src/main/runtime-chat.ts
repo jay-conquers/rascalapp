@@ -18,10 +18,14 @@ import { redactError } from "../shared/redact";
 import { applyStreamEdits, commitKickChannel, commitYoutubeTitle, planStreamEdits, type PlatformStreamDraft, type StreamEditRequest, type StreamEditResult } from "../shared/stream-edit";
 import type { CategoryHit, ChatMessage, ModAction, StreamInfo, StreamUpdate } from "../shared/types";
 import { stoppedActionSay, type ActionSayPlatform } from "../../packages/bot/src/action-say.ts";
+import { readActionsDisk, writeActionsEnabled, writeActionsRules } from "./actions/file";
 import { readAlertClip } from "./actions/alert-clip";
 import { actionSoundFrame, holdActionSound, registerActionSoundRoute } from "./actions/overlay-sound";
 import { readChatSoundFile } from "./chat-sound-file";
 import { overlayAlertMessage } from "../shared/event-frame";
+import { editorRule, planEditorTest } from "../shared/actions-form";
+import { alertClipKind } from "../shared/alert-media";
+import { placementBox, type VideoPlacement } from "../shared/redeems";
 import { ActionRunner } from "./actions/runner";
 import { loadBotLink } from "./bot-link";
 import { RemoteBot } from "./bot-remote";
@@ -334,28 +338,51 @@ export class RuntimeChat extends RuntimeCore {
   }
 
   private async playActionSound(sound: { path: string; volume: number }): Promise<void> {
-    let file: { mime: string; bytes: Buffer };
     try {
-      file = readChatSoundFile(sound.path);
+      await this.mustPlayActionSound(sound);
     } catch (err) {
       this.log.info("action sound skipped", { reason: soundSkipReason(redactError(err)) });
-      return;
     }
+  }
+
+  private async mustPlayActionSound(sound: { path: string; volume: number }): Promise<void> {
+    const file = readChatSoundFile(sound.path);
     this.ensureActionClipRoute();
     const id = holdActionSound(file.bytes, file.mime);
     this.server.broadcast(actionSoundFrame(id, sound.volume), "/ws/alerts");
   }
 
-  private async showAlertClip(clip: { path: string; volume: number; durationMs: number; title: string; user: string; amount: string; text: string }): Promise<void> {
-    let file: { kind: "audio" | "image" | "video"; mime: string; bytes: Buffer };
+  private async showAlertClip(clip: {
+    path: string;
+    volume: number;
+    durationMs: number;
+    title: string;
+    user: string;
+    amount: string;
+    text: string;
+    placement?: VideoPlacement;
+  }): Promise<void> {
     try {
-      file = readAlertClip(clip.path);
+      await this.mustShowAlertClip(clip);
     } catch (err) {
       this.log.info("action alert skipped", { reason: alertClipSkipReason(redactError(err)) });
-      return;
     }
+  }
+
+  private async mustShowAlertClip(clip: {
+    path: string;
+    volume: number;
+    durationMs: number;
+    title: string;
+    user: string;
+    amount: string;
+    text: string;
+    placement?: VideoPlacement;
+  }): Promise<void> {
+    const file = readAlertClip(clip.path);
     this.ensureActionClipRoute();
     const id = holdActionSound(file.bytes, file.mime);
+    const box = file.kind === "video" && clip.placement ? placementBox(clip.placement) : null;
     this.server.broadcast(overlayAlertMessage({
       media: file.kind,
       clip: id,
@@ -365,6 +392,7 @@ export class RuntimeChat extends RuntimeCore {
       user: clip.user,
       amount: clip.amount,
       text: clip.text,
+      box,
     }), "/ws/alerts");
   }
 
@@ -790,6 +818,86 @@ export class RuntimeChat extends RuntimeCore {
     });
   }
 
+  actionsState() {
+    const disk = readActionsDisk(path.dirname(this.settings.file));
+    const activity = this.actionRunner().activity();
+    return { ...disk, paused: activity.paused, log: activity.log };
+  }
+
+  actionsSetEnabled(enabled: boolean) {
+    writeActionsEnabled(path.dirname(this.settings.file), enabled);
+    if (enabled) this.actionRunner().clearBreaker();
+    return this.actionsState();
+  }
+
+  actionsSave(rules: unknown) {
+    if (!Array.isArray(rules)) throw new Error("Could not save actions.");
+    writeActionsRules(path.dirname(this.settings.file), rules);
+    return this.actionsState();
+  }
+
+  actionsPanic() {
+    return this.actionsSetEnabled(false);
+  }
+
+  actionsSkip() {
+    this.server.broadcast({ type: "overlay-alert-skip" }, "/ws/alerts");
+  }
+
+  actionsClear() {
+    this.server.broadcast({ type: "overlay-alert-clear" }, "/ws/alerts");
+  }
+
+  async actionsTest(rule: unknown): Promise<void> {
+    const plan = planEditorTest(editorRule(rule));
+    if (plan.error) throw new Error(plan.error);
+    for (const step of plan.ops) {
+      if (step.type === "sound") {
+        try {
+          await this.mustPlayActionSound({ path: step.path, volume: step.volume });
+        } catch (err) {
+          throw plainFileError(err);
+        }
+      }
+      if (step.type === "alert") {
+        if (step.path) {
+          try {
+            await this.mustShowAlertClip({
+            path: step.path,
+            volume: step.volume,
+            durationMs: step.durationMs,
+            title: step.title,
+            user: "Test",
+            amount: "",
+            text: "",
+            placement: alertClipKind(step.path) === "video" ? step.placement : undefined,
+          });
+          } catch (err) {
+            throw plainFileError(err);
+          }
+        } else {
+          this.server.broadcast(overlayAlertMessage({
+            media: "",
+            clip: "",
+            volume: 0,
+            durationMs: step.durationMs,
+            title: step.title,
+            user: "Test",
+            amount: "",
+            text: "",
+          }), "/ws/alerts");
+        }
+      }
+      if (step.type === "chat") await this.postActionLine(step.text, step.platforms);
+    }
+  }
+
+}
+
+function plainFileError(err: unknown): Error {
+  const message = err instanceof Error ? err.message : "";
+  if (message && !message.includes("/") && !message.includes("\\") && message.length < 160) return new Error(message);
+  return new Error("That file could not be played.");
 }
 
 function alertClipSkipReason(message: string): string {
