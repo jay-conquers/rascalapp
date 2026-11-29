@@ -6,6 +6,7 @@ import { redact } from "../../../src/shared/redact.ts";
 import { classifyIp } from "./hook-guard.ts";
 import { PORTAL_SCOPES } from "./model.ts";
 import { portalPage } from "./portal-page.ts";
+import { actionSayPlatforms } from "./action-say.ts";
 import type { BotService } from "./service.ts";
 
 interface Session {
@@ -314,6 +315,15 @@ export async function startHttp(service: BotService, options: HttpOptions): Prom
       const enabled = Array.isArray(body.enabled) ? body.enabled.filter((id): id is string => typeof id === "string") : [];
       await service.setEnabledPlatforms(enabled);
       sendJson(res, 200, service.snapshot(port));
+      return;
+    }
+    if (method === "POST" && url.pathname === "/api/action-say") {
+      const platforms = actionSayPlatforms(body.platforms);
+      if (!platforms || typeof body.text !== "string") {
+        sendJson(res, 400, { error: "Say which platforms, and give the line as text." });
+        return;
+      }
+      sendJson(res, 200, await service.postActionChat(body.text, platforms));
       return;
     }
     sendJson(res, 404, { error: "Not found" });

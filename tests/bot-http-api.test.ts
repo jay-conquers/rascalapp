@@ -251,6 +251,7 @@ describe("mod portal", () => {
     expect((await call(port, { method: "POST", path: "/portal/api/commands", headers: session, body: { name: "modcmd", response: "x" } })).json.commands[0].name).toBe("modcmd");
     expect((await call(port, { path: "/portal/api/export", headers: session })).json.commands[0].name).toBe("modcmd");
     expect((await call(port, { method: "POST", path: "/portal/api/import/config", headers: session, body: {} })).status).toBe(404);
+    expect((await call(port, { method: "POST", path: "/portal/api/action-say", headers: session, body: { text: "hi", platforms: ["twitch"] } })).status).toBe(404);
     expect((await call(port, { path: "/api/state", headers: session })).status).toBe(401);
     expect((await call(port, { path: "/portal/api/state", headers: { Cookie: `${session.Cookie}x` } })).status).toBe(401);
     const out = await call(port, { method: "POST", path: "/portal/logout", headers: session });

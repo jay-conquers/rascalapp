@@ -1,6 +1,6 @@
 /**
  * Action rules, matching, cooldowns, and the queue policy.
- * Nothing in the desk or the bot imports this. A later slice reads actions.json.
+ * The desk runner is the only runtime caller. It posts chat through the bot.
  */
 
 import { sanitizeOutputDeviceId } from "./audio-output";
@@ -333,7 +333,7 @@ export function ruleMatches(rule: ActionRule, event: StreamEvent, memory: Action
   }
   if (rule.rewardTitle) {
     if (event.kind !== "redeem") return false;
-    if (event.text.trim().toLowerCase() !== rule.rewardTitle.trim().toLowerCase()) return false;
+    if (event.title.trim().toLowerCase() !== rule.rewardTitle.trim().toLowerCase()) return false;
   }
   if (rule.minMinor !== null) {
     if (!event.amount || event.amount.currency !== rule.currency || event.amount.minor < rule.minMinor) return false;

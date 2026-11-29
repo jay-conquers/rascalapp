@@ -1,3 +1,4 @@
+import type { ActionSayPlatform, ActionSayResult } from "../../packages/bot/src/action-say.ts";
 import type { BotSnapshot } from "../../packages/bot/src/service.ts";
 
 /** Talks to a bot process on Fly (or any HTTPS host) with the admin token. */
@@ -103,6 +104,12 @@ export class RemoteBot {
     return this.send("POST", "/api/platforms", { enabled: [...enabled] });
   }
 
+  async postActionChat(text: string, platforms: readonly ActionSayPlatform[]): Promise<ActionSayResult> {
+    const json: unknown = await this.send("POST", "/api/action-say", { text, platforms: [...platforms] });
+    if (!isActionSayResult(json)) throw new Error("The bot did not say whether the line posted.");
+    return json;
+  }
+
   private async send(method: string, pathname: string, body?: unknown): Promise<BotSnapshot> {
     let response: Response;
     try {
@@ -116,7 +123,18 @@ export class RemoteBot {
     }
     const json = (await response.json().catch(() => ({}))) as { error?: string };
     if (response.status === 401) throw new Error("The bot server rejected the admin token.");
+    if (response.status === 429 && pathname === "/api/action-say") throw new Error("rate");
     if (!response.ok) throw new Error(typeof json.error === "string" ? json.error : `The bot server returned HTTP ${response.status}.`);
     return json as BotSnapshot;
   }
+}
+
+function isActionSayResult(value: unknown): value is ActionSayResult {
+  if (!value || typeof value !== "object" || !("results" in value)) return false;
+  const results = (value as { results?: unknown }).results;
+  return Array.isArray(results) && results.every((row) => {
+    if (!row || typeof row !== "object") return false;
+    const item = row as { platform?: unknown; posted?: unknown };
+    return (item.platform === "twitch" || item.platform === "youtube" || item.platform === "kick") && typeof item.posted === "boolean";
+  });
 }

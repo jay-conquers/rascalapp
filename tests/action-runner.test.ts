@@ -1,0 +1,149 @@
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import type { ActionSayResult } from "../packages/bot/src/action-say";
+import { ActionRunner } from "../src/main/actions/runner";
+import type { ChatMessage } from "../src/shared/types";
+import { tempDir } from "./helpers/bot";
+
+function line(patch: Partial<ChatMessage> = {}): ChatMessage {
+  return {
+    id: patch.id ?? "m1",
+    platform: "twitch",
+    channel: "example",
+    username: patch.username ?? "ada",
+    displayName: patch.displayName ?? "Ada",
+    authorId: patch.authorId ?? "7",
+    color: "",
+    badges: [],
+    segments: [],
+    plainText: patch.plainText ?? "hello",
+    timestamp: 1_000,
+    kind: patch.kind ?? "system",
+    noticeKind: patch.noticeKind,
+    amount: patch.amount,
+  };
+}
+
+function followFile(extra: Record<string, unknown> = {}) {
+  return {
+    version: 1,
+    enabled: true,
+    limits: { stepsPerMinute: 60, chatPerMinute: 1, queueCap: 20 },
+    rules: [
+      {
+        id: "thanks",
+        name: "Thanks",
+        enabled: true,
+        kinds: ["follow"],
+        cooldownMs: 0,
+        userCooldownMs: 0,
+        steps: [
+          { id: "say", type: "chat", text: "Hi {user}", platforms: ["twitch"] },
+          { id: "widget", type: "future-widget", secret: "keep-me" },
+        ],
+      },
+    ],
+    ...extra,
+  };
+}
+
+function harness(dir: string, postingIds: () => string[] = () => []) {
+  const posted: string[] = [];
+  const notes: string[] = [];
+  const runner = new ActionRunner({
+    dir,
+    now: () => 1_000_000,
+    postingIds,
+    log: {
+      info: (message, fields) => notes.push(`${message} ${JSON.stringify(fields ?? {})}`),
+      error: (message, fields) => notes.push(`${message} ${JSON.stringify(fields ?? {})}`),
+    },
+    post: async (text): Promise<ActionSayResult> => {
+      posted.push(text);
+      return { results: [{ platform: "twitch", posted: true, reason: "", detail: "", sentText: text }] };
+    },
+  });
+  return { posted, notes, runner };
+}
+
+describe("action runner", () => {
+  it("does nothing when the file is missing, disabled, or newer", async () => {
+    const dir = tempDir("rascal-actions-");
+    const { posted, runner } = harness(dir);
+    runner.offerChat(line({ id: "f1", noticeKind: "follow" }));
+    await runner.settled();
+    expect(posted).toEqual([]);
+    expect(fs.existsSync(path.join(dir, "actions.json"))).toBe(false);
+
+    fs.writeFileSync(path.join(dir, "actions.json"), JSON.stringify({ ...followFile(), enabled: false, note: "stay" }));
+    runner.offerChat(line({ id: "f2", noticeKind: "follow" }));
+    await runner.settled();
+    expect(posted).toEqual([]);
+    expect(JSON.parse(fs.readFileSync(path.join(dir, "actions.json"), "utf8")).note).toBe("stay");
+
+    fs.writeFileSync(path.join(dir, "actions.json"), JSON.stringify({ version: 99, enabled: true, rules: [] }));
+    runner.offerChat(line({ id: "f3", noticeKind: "follow" }));
+    await runner.settled();
+    expect(posted).toEqual([]);
+    expect(JSON.parse(fs.readFileSync(path.join(dir, "actions.json"), "utf8")).enabled).toBe(true);
+  });
+
+  it("posts a follow through the bot and pauses without rewriting the rules", async () => {
+    const dir = tempDir("rascal-actions-");
+    fs.writeFileSync(path.join(dir, "actions.json"), JSON.stringify(followFile()));
+    const { posted, notes, runner } = harness(dir);
+    runner.offerChat(line({ id: "f1", noticeKind: "follow", displayName: "Ada" }));
+    await runner.settled();
+    expect(posted).toEqual(["Hi Ada"]);
+
+    runner.offerChat(line({ id: "f2", noticeKind: "follow", username: "bob", displayName: "Bob", authorId: "8" }));
+    await runner.settled();
+    expect(posted).toEqual(["Hi Ada"]);
+    const saved = JSON.parse(fs.readFileSync(path.join(dir, "actions.json"), "utf8"));
+    expect(saved.enabled).toBe(false);
+    expect(saved.rules[0].steps[1]).toEqual({ id: "widget", type: "future-widget", secret: "keep-me" });
+    expect(notes.join("\n")).toContain("actions paused");
+    expect(notes.join("\n")).not.toContain("Hi Ada");
+  });
+
+  it("matches a redeem by title and skips the bot's own command", async () => {
+    const dir = tempDir("rascal-actions-");
+    fs.writeFileSync(path.join(dir, "actions.json"), JSON.stringify({
+      version: 1,
+      enabled: true,
+      rules: [
+        {
+          id: "hydrate",
+          name: "Hydrate",
+          enabled: true,
+          kinds: ["redeem"],
+          rewardTitle: "Hydrate",
+          steps: [{ id: "say", type: "chat", text: "{login} asked {text}", platforms: ["twitch"] }],
+        },
+        {
+          id: "ask",
+          name: "Ask",
+          enabled: true,
+          kinds: ["chat.command"],
+          command: "ask",
+          steps: [{ id: "say", type: "chat", text: "Asking", platforms: ["twitch"] }],
+        },
+      ],
+    }));
+    const { posted, runner } = harness(dir, () => ["77"]);
+    runner.offerRedeem({
+      redemptionId: "r1",
+      rewardTitle: "Hydrate",
+      userName: "Ace",
+      userLogin: "ace",
+      userId: "9",
+      userInput: "with ice",
+      channel: "example",
+    });
+    runner.offerChat(line({ id: "cmd", kind: "chat", plainText: "!ask water", authorId: "77", username: "rascalbot" }));
+    runner.offerChat(line({ id: "viewer", kind: "chat", plainText: "!ask water", authorId: "3", username: "viewer", displayName: "Viewer" }));
+    await runner.settled();
+    expect(posted).toEqual(["ace asked with ice", "Asking"]);
+  });
+});

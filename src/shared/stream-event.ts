@@ -1,7 +1,6 @@
 /**
- * Platform-neutral stream events for a later actions runner.
- * Nothing in the desk or the bot calls this yet. The feature stays off
- * until a later slice reads actions.json, which defaults to disabled.
+ * Platform-neutral stream events. The desk runner is the only caller.
+ * A missing or disabled actions.json still means nothing is posted.
  */
 
 export const STREAM_EVENT_VERSION = 1 as const;
@@ -56,6 +55,8 @@ export interface StreamEvent {
   actor: StreamActor;
   amount: StreamAmount | null;
   text: string;
+  /** Reward title for a redeem. Empty for every other kind. */
+  title: string;
   count: number;
   test: boolean;
   origin: "live" | "shared" | "replay";
@@ -89,6 +90,7 @@ interface BaseInput {
   at?: unknown;
   actor?: ActorInput;
   text?: unknown;
+  title?: unknown;
   count?: unknown;
   test?: unknown;
 }
@@ -132,6 +134,7 @@ function build(
     actor: actorFrom(input.actor, extra.anonymous === true),
     amount: extra.amount ?? null,
     text: sanitizeEventText(input.text, TEXT_MAX),
+    title: sanitizeEventText(input.title, 80),
     count: countFrom(input.count),
     test: input.test === true,
     origin: "live",
@@ -208,7 +211,40 @@ export function eventFromYoutubeNotice(
   return build(kind, "youtube", input, { now });
 }
 
-/** One channel-point redemption. The chat-column copy is not a second source. */
+/** One channel-point redemption. `title` is the reward title. `text` is the viewer's input. */
 export function eventFromRedeem(input: BaseInput, now = Date.now()): StreamEvent | null {
   return build("redeem", "twitch", input, { now });
+}
+
+const DESK_KIND: Record<string, StreamEventKind> = {
+  follow: "follow",
+  sub: "sub",
+  resub: "resub",
+  subgift: "gift",
+  cheer: "cheer",
+  raid: "raid",
+  superchat: "superchat",
+  supersticker: "supersticker",
+  membership: "membership",
+  "gifted-membership": "gift-membership",
+  milestone: "milestone",
+};
+
+/** A chat-column line. Redeems are omitted here; the redeem socket fills those. */
+export function eventFromDeskLine(input: BaseInput & { noticeKind?: unknown; platform?: unknown }): StreamEvent | null {
+  const platform = input.platform === "youtube" || input.platform === "kick" || input.platform === "twitch" ? input.platform : null;
+  if (!platform) return null;
+  const noticeKind = sanitizeEventText(input.noticeKind, 40);
+  if (noticeKind === "redemption") return null;
+  const mapped = DESK_KIND[noticeKind];
+  if (mapped) return build(mapped, platform, input);
+  const command = commandToken(sanitizeEventText(input.text, TEXT_MAX));
+  if (!command) return null;
+  return build("chat.command", platform, input);
+}
+
+function commandToken(text: string): string {
+  const token = text.trim().split(/\s+/)[0] ?? "";
+  if (!token.startsWith("!")) return "";
+  return token.slice(1).replace(/[^A-Za-z0-9_].*$/, "");
 }

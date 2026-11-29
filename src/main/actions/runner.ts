@@ -1,0 +1,175 @@
+import path from "node:path";
+import type { ActionSayPlatform, ActionSayResult } from "../../../packages/bot/src/action-say.ts";
+import {
+  ACTIONS_VERSION,
+  considerEvent,
+  emptyActionMemory,
+  emptyQueue,
+  normalizeActions,
+  rememberSent,
+  type ActionJob,
+  type ActionMemory,
+  type ActionQueue,
+} from "../../shared/actions";
+import { cheerBits } from "../../shared/feed-toggles";
+import { readJson, writePrivateJson } from "../../shared/private-file";
+import { redactError } from "../../shared/redact";
+import { eventFromDeskLine, eventFromIrcCheer, eventFromRedeem, type StreamEvent } from "../../shared/stream-event";
+import type { ChatMessage } from "../../shared/types";
+
+export interface RedeemOffer {
+  redemptionId: string;
+  rewardTitle: string;
+  userName: string;
+  userLogin: string;
+  userId: string;
+  userInput: string;
+  channel: string;
+}
+
+/**
+ * Matches stream events against actions.json and posts chat steps through the bot.
+ * A missing file, a refused file, and `enabled: false` do nothing and write nothing.
+ */
+export class ActionRunner {
+  private memory: ActionMemory = emptyActionMemory();
+  private queue: ActionQueue = emptyQueue();
+  private chain: Promise<void> = Promise.resolve();
+
+  constructor(private readonly deps: {
+    dir: string;
+    log: {
+      info: (message: string, fields?: Record<string, unknown>) => void;
+      error: (message: string, fields?: Record<string, unknown>) => void;
+    };
+    post: (text: string, platforms: ActionSayPlatform[]) => Promise<ActionSayResult>;
+    postingIds: () => string[];
+    now?: () => number;
+  }) {}
+
+  offerChat(message: ChatMessage): void {
+    if (message.noticeKind === "redemption") return;
+    const event = this.eventFromChat(message);
+    if (event) this.offer(event);
+  }
+
+  offerRedeem(redemption: RedeemOffer): void {
+    const event = eventFromRedeem({
+      sourceId: redemption.redemptionId,
+      channel: redemption.channel,
+      title: redemption.rewardTitle,
+      text: redemption.userInput,
+      actor: { id: redemption.userId, login: redemption.userLogin, displayName: redemption.userName },
+    });
+    if (event) this.offer(event);
+  }
+
+  settled(): Promise<void> {
+    return this.chain;
+  }
+
+  private eventFromChat(message: ChatMessage): StreamEvent | null {
+    const base = {
+      sourceId: message.id,
+      channel: message.channel,
+      text: message.plainText,
+      at: message.timestamp,
+      actor: { id: message.authorId, login: message.username, displayName: message.displayName },
+    };
+    if (message.noticeKind === "cheer" && message.platform === "twitch") {
+      const bits = cheerBits(message);
+      if (bits) return eventFromIrcCheer({ ...base, bits, anonymous: !message.authorId });
+    }
+    if (message.noticeKind === "raid") {
+      const viewers = /^(\d+) viewers$/.exec(message.amount ?? "");
+      return eventFromDeskLine({
+        ...base,
+        platform: message.platform,
+        noticeKind: "raid",
+        count: viewers ? Number(viewers[1]) : undefined,
+      });
+    }
+    if (message.noticeKind === "subgift") {
+      const gifts = /^(\d+)/.exec(message.amount ?? "");
+      return eventFromDeskLine({
+        ...base,
+        platform: message.platform,
+        noticeKind: "subgift",
+        count: gifts ? Number(gifts[1]) : undefined,
+      });
+    }
+    return eventFromDeskLine({ ...base, platform: message.platform, noticeKind: message.noticeKind });
+  }
+
+  private now(): number {
+    return this.deps.now ? this.deps.now() : performance.now();
+  }
+
+  private offer(event: StreamEvent): void {
+    const file = path.join(this.deps.dir, "actions.json");
+    const raw = readJson(file);
+    const read = normalizeActions(raw);
+    if (read.status !== "ready" || !read.config.enabled) return;
+    this.memory = { ...this.memory, postingIds: this.safePostingIds() };
+    const decision = considerEvent(read.config, event, this.memory, this.queue, this.now());
+    if (decision.type === "off") return;
+    this.memory = decision.memory;
+    this.queue = decision.queue;
+    if (decision.type === "none") return;
+    if (decision.type === "trip") {
+      this.disable(raw, file);
+      this.deps.log.info("actions paused", { reason: "rate" });
+      return;
+    }
+    for (const job of decision.jobs) {
+      this.chain = this.chain.then(() => this.runJob(job)).catch((err) => {
+        this.deps.log.error("action failed", { message: redactError(err) });
+      });
+    }
+  }
+
+  private safePostingIds(): string[] {
+    try {
+      return this.deps.postingIds().filter((item) => item.length > 0);
+    } catch (err) {
+      this.deps.log.error("action posters failed", { message: redactError(err) });
+      return this.memory.postingIds;
+    }
+  }
+
+  private disable(raw: unknown, file: string): void {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return;
+    const row = raw as { version?: unknown };
+    if (typeof row.version === "number" && (!Number.isInteger(row.version) || row.version > ACTIONS_VERSION)) return;
+    try {
+      writePrivateJson(file, { ...row, enabled: false });
+    } catch (err) {
+      this.deps.log.error("action pause failed", { message: redactError(err) });
+    }
+  }
+
+  private async runJob(job: ActionJob): Promise<void> {
+    try {
+      for (const step of job.steps) {
+        if (step.type !== "chat" || step.run !== true) continue;
+        const result = await this.deps.post(step.text, step.platforms);
+        const at = this.now();
+        for (const one of result.results) {
+          if (one.posted && one.sentText) this.memory = rememberSent(this.memory, one.platform, one.sentText, at);
+          else if (one.reason) this.deps.log.info("action chat skipped", { platform: one.platform, reason: one.reason });
+        }
+      }
+    } finally {
+      this.finish(job.id);
+    }
+  }
+
+  private finish(id: string): void {
+    if (this.queue.running?.id === id) {
+      const [next, ...rest] = this.queue.waiting;
+      this.queue = { running: next ?? null, waiting: rest };
+      return;
+    }
+    this.queue = { running: this.queue.running, waiting: this.queue.waiting.filter((job) => job.id !== id) };
+  }
+}

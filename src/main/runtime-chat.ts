@@ -1,3 +1,4 @@
+import path from "node:path";
 import { TWITCH_MESSAGE_MAX } from "../shared/defaults";
 import { KICK_CHAT_MAX } from "../shared/kick/events";
 import { CHEER_DEDUPE_MS, cheerDedupeKey, noticeEnabled, placeNotice, shouldThankNotice } from "../shared/feed-toggles";
@@ -16,12 +17,19 @@ import {
 import { redactError } from "../shared/redact";
 import { applyStreamEdits, commitKickChannel, commitYoutubeTitle, planStreamEdits, type PlatformStreamDraft, type StreamEditRequest, type StreamEditResult } from "../shared/stream-edit";
 import type { CategoryHit, ChatMessage, ModAction, StreamInfo, StreamUpdate } from "../shared/types";
+import { stoppedActionSay, type ActionSayPlatform } from "../../packages/bot/src/action-say.ts";
+import { ActionRunner } from "./actions/runner";
+import { loadBotLink } from "./bot-link";
+import { RemoteBot } from "./bot-remote";
 import { getBot } from "./stages/bot";
 import { getChatOverlay } from "./stages/chat";
 import { getRedeemEngine } from "./stages/redemptions";
 import { RuntimeCore } from "./runtime-core";
 
 export class RuntimeChat extends RuntimeCore {
+  private actions: ActionRunner | null = null;
+  private actionCheerAt: { key: string; at: number }[] = [];
+
   async sendChat(text: string, destinations?: { twitch?: boolean; youtube?: boolean; kick?: boolean }): Promise<void> {
     const message = text.replace(/\r/g, "").trim();
     if (!message) throw new Error("Message is empty.");
@@ -236,9 +244,13 @@ export class RuntimeChat extends RuntimeCore {
     if (!isPlatformEnabled(this.settings.load().platforms, message.platform)) return;
     this.rememberChatter(message);
     const feed = this.settings.load().feed;
-    if (message.noticeKind && !noticeEnabled(feed, message.noticeKind)) return;
+    if (message.noticeKind && !noticeEnabled(feed, message.noticeKind)) {
+      this.offerAction(message);
+      return;
+    }
     const placed = placeNotice(this.bus.messages, message);
     if (placed.action === "drop") return;
+    this.offerAction(placed.message);
     for (const segment of placed.message.segments) {
       if (segment.type === "emote") this.emoteImages.prefetch(segment.url);
     }
@@ -252,6 +264,84 @@ export class RuntimeChat extends RuntimeCore {
     this.bus.push(placed.message);
   }
 
+
+  protected offerRedeem(redemption: {
+    redemptionId: string;
+    rewardTitle: string;
+    userName: string;
+    userLogin: string;
+    userId: string;
+    userInput: string;
+  }): void {
+    try {
+      const channel = this.settings.load().twitchChannel || this.auth.state().login || "";
+      this.actionRunner().offerRedeem({ ...redemption, channel });
+    } catch (err) {
+      this.log.error("action offer failed", { message: redactError(err) });
+    }
+  }
+
+  private offerAction(message: ChatMessage): void {
+    if (!this.cheerActionOpen(message)) return;
+    try {
+      this.actionRunner().offerChat(message);
+    } catch (err) {
+      this.log.error("action offer failed", { message: redactError(err) });
+    }
+  }
+
+  /** One action per cheer. EventSub wins once that subscription is up, without changing thank-yous. */
+  private cheerActionOpen(message: ChatMessage): boolean {
+    if (message.noticeKind !== "cheer") return true;
+    const at = message.timestamp;
+    this.actionCheerAt = this.actionCheerAt.filter((item) => at - item.at < CHEER_DEDUPE_MS && at - item.at >= 0);
+    const key = cheerDedupeKey(message);
+    const already = key ? this.actionCheerAt.some((item) => item.key === key) : false;
+    if (!shouldThankNotice({
+      noticeKind: message.noticeKind,
+      cheerVia: message.cheerVia,
+      cheerEvents: this.cheerEvents,
+      alreadyThanked: already,
+    })) return false;
+    if (key) this.actionCheerAt.push({ key, at });
+    return true;
+  }
+
+  private actionRunner(): ActionRunner {
+    if (!this.actions) {
+      this.actions = new ActionRunner({
+        dir: path.dirname(this.settings.file),
+        log: this.log,
+        postingIds: () => this.actionPostingIds(),
+        post: (text, platforms) => this.postActionLine(text, platforms),
+      });
+    }
+    return this.actions;
+  }
+
+  private actionPostingIds(): string[] {
+    const posters = getBot()?.service.alertPosters();
+    if (!posters) return [];
+    return [...posters.botIds, ...posters.botNames, ...posters.selfIds, ...posters.selfNames];
+  }
+
+  private async postActionLine(text: string, platforms: ActionSayPlatform[]) {
+    const link = loadBotLink(path.dirname(this.settings.file));
+    if (link.mode === "server") {
+      if (!link.serverUrl || link.adminToken.length < 16) return stoppedActionSay(platforms, "bot-stopped");
+      try {
+        return await new RemoteBot(link.serverUrl, link.adminToken).postActionChat(text, platforms);
+      } catch (err) {
+        const message = redactError(err);
+        if (message === "rate") return stoppedActionSay(platforms, "rate");
+        this.log.error("action chat failed", { message });
+        return stoppedActionSay(platforms, "unreachable");
+      }
+    }
+    const bot = getBot();
+    if (!bot) return stoppedActionSay(platforms, "bot-stopped");
+    return bot.service.postActionChat(text, platforms);
+  }
 
   /** One thank-you per notice. A cheer thanks from EventSub once that subscription is up. */
   private thankNotice(message: ChatMessage): void {

@@ -147,6 +147,72 @@ describe("desk chat intake", () => {
     expect(types()).toEqual(["chat", "chat", "chat-alert", "chat", "chat"]);
   });
 
+  it("offers a hidden notice to actions and leaves the desk chat path alone", async () => {
+    const { dir, runtime, internals, calls } = desk({ settings: { feed: { notices: { cheer: false } } } });
+    writeJson(dir, "actions.json", {
+      version: 1,
+      enabled: true,
+      rules: [{
+        id: "thanks",
+        name: "Thanks",
+        enabled: true,
+        kinds: ["cheer", "follow", "chat.command"],
+        command: "ask",
+        steps: [{ id: "say", type: "chat", text: "Thanks {user}", platforms: ["twitch"] }],
+      }],
+    });
+    internals.acceptChat(chat({
+      id: "cheer",
+      kind: "system",
+      noticeKind: "cheer",
+      plainText: "hype",
+      amount: "100 bits",
+      username: "ada",
+      displayName: "Ada",
+    }));
+    internals.acceptChat(chat({ id: "follow", kind: "system", noticeKind: "follow", username: "bea", displayName: "Bea" }));
+    internals.acceptChat(chat({ id: "ask", kind: "chat", plainText: "!ask water", username: "cara", displayName: "Cara" }));
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    expect(runtime.snapshot().messages.map((message) => message.id)).toEqual(["follow", "ask"]);
+    const log = (runtime as unknown as { log: { lines: string[] } }).log.lines.join("\n");
+    expect(log).toContain("action chat skipped");
+    expect(log).toContain("bot-stopped");
+    expect(log).not.toContain("Thanks Ada");
+    expect(calls.filter((call) => call.where.includes("chat/messages"))).toEqual([]);
+  });
+
+  it("acts on one cheer when IRC and EventSub describe the same bits", async () => {
+    const { dir, runtime, internals } = desk();
+    writeJson(dir, "actions.json", {
+      version: 1,
+      enabled: true,
+      rules: [{
+        id: "thanks",
+        name: "Thanks",
+        enabled: true,
+        kinds: ["cheer"],
+        steps: [{ id: "say", type: "chat", text: "Thanks {user}", platforms: ["twitch"] }],
+      }],
+    });
+    const core = runtime as unknown as { cheerEvents: boolean; log: { lines: string[] } };
+    core.cheerEvents = true;
+    const bits = {
+      kind: "system" as const,
+      noticeKind: "cheer" as const,
+      plainText: "hype",
+      amount: "100 bits",
+      username: "ada",
+      displayName: "Ada",
+      authorId: "7",
+    };
+    internals.acceptChat(chat({ id: "irc", ...bits, cheerVia: "irc" }));
+    internals.acceptChat(chat({ id: "es", ...bits, cheerVia: "eventsub" }));
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    expect(runtime.snapshot().messages.map((message) => message.id)).toEqual(["irc"]);
+    expect(core.log.lines.filter((line) => line.includes("action chat skipped"))).toHaveLength(1);
+    expect(core.log.lines.join("\n")).not.toContain("Thanks Ada");
+  });
+
   it("keeps a private mod log, ignores repeats, and clears it when the log is switched off", async () => {
     const { runtime, internals, types } = desk();
     const action: ModAction = { id: "mod-1", platform: "twitch", channel: "examplechannel", timestamp: 1, action: "timeout", actor: "Mod", target: "Troll", durationSeconds: 60, reason: "", summary: "Mod timed out Troll." };
