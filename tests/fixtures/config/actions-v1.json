@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "enabled": true,
+  "extra": "drop me",
+  "sound": { "volume": 2, "outputDeviceId": "speakers", "extra": true },
+  "limits": { "stepsPerMinute": 500, "chatPerMinute": 0, "queueCap": 20 },
+  "rules": [
+    {
+      "id": "Thanks",
+      "name": "Thanks",
+      "enabled": true,
+      "kinds": ["follow", "nope"],
+      "platforms": [],
+      "providers": [],
+      "command": "",
+      "rewardTitle": "",
+      "minMinor": null,
+      "currency": "",
+      "cooldownMs": 1000,
+      "userCooldownMs": 5000,
+      "allowTest": false,
+      "unknown": 1,
+      "steps": [
+        { "id": "say", "type": "chat", "text": "Hi {user}", "platforms": ["twitch"] },
+        { "id": "shell", "type": "feature", "feature": "shell" },
+        { "id": "widget", "type": "future-widget", "secret": "nope" }
+      ]
+    }
+  ]
+}
