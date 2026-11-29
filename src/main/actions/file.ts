@@ -68,7 +68,7 @@ export function writeActionsEnabled(dir: string, enabled: boolean): ActionsDisk 
 
 export function writeActionsRules(dir: string, rules: readonly unknown[]): ActionsDisk {
   const editors = rules.map((rule) => editorRule(rule));
-  const errors = validateRules(editors);
+  const errors = validateRules(editors, { allowPrivateHttp: process.env.RASCAL_HOOK_PRIVATE_HTTP === "1" });
   if (errors.length > 0) throw new Error(errors[0]);
   const file = actionsFile(dir);
   const row = editable(file) ?? { version: 1, enabled: false };

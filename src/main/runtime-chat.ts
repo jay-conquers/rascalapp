@@ -27,6 +27,7 @@ import { editorRule, planEditorTest } from "../shared/actions-form";
 import { alertClipKind } from "../shared/alert-media";
 import { placementBox, type VideoPlacement } from "../shared/redeems";
 import { ActionRunner } from "./actions/runner";
+import { sendActionWebhook } from "./actions/webhook";
 import { loadBotLink } from "./bot-link";
 import { RemoteBot } from "./bot-remote";
 import { getBot } from "./stages/bot";
@@ -325,6 +326,7 @@ export class RuntimeChat extends RuntimeCore {
         post: (text, platforms) => this.postActionLine(text, platforms),
         play: (sound) => this.playActionSound(sound),
         show: (clip) => this.showAlertClip(clip),
+        hook: (call) => sendActionWebhook(call, fetch, { allowPrivateHttp: process.env.RASCAL_HOOK_PRIVATE_HTTP === "1" }).then((result) => ({ code: result.code })),
         publish: (frame) => this.server.broadcast(frame, "/ws/events"),
       });
     }
@@ -821,7 +823,7 @@ export class RuntimeChat extends RuntimeCore {
   actionsState() {
     const disk = readActionsDisk(path.dirname(this.settings.file));
     const activity = this.actionRunner().activity();
-    return { ...disk, paused: activity.paused, log: activity.log };
+    return { ...disk, paused: activity.paused, log: activity.log, allowPrivateHttp: process.env.RASCAL_HOOK_PRIVATE_HTTP === "1" };
   }
 
   actionsSetEnabled(enabled: boolean) {
@@ -848,9 +850,10 @@ export class RuntimeChat extends RuntimeCore {
     this.server.broadcast({ type: "overlay-alert-clear" }, "/ws/alerts");
   }
 
-  async actionsTest(rule: unknown): Promise<void> {
+  async actionsTest(rule: unknown): Promise<string> {
     const plan = planEditorTest(editorRule(rule));
     if (plan.error) throw new Error(plan.error);
+    let note = "";
     for (const step of plan.ops) {
       if (step.type === "sound") {
         try {
@@ -889,7 +892,17 @@ export class RuntimeChat extends RuntimeCore {
         }
       }
       if (step.type === "chat") await this.postActionLine(step.text, step.platforms);
+      if (step.type === "webhook") {
+        const result = await sendActionWebhook(
+          { url: step.url, method: step.method, body: step.text },
+          fetch,
+          { allowPrivateHttp: process.env.RASCAL_HOOK_PRIVATE_HTTP === "1" },
+        );
+        if (!result.ok) throw new Error(result.message);
+        note = result.message;
+      }
     }
+    return note;
   }
 
 }

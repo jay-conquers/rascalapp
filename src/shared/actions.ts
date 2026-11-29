@@ -3,6 +3,7 @@
  * The desk runner is the only runtime caller. It posts chat through the bot.
  */
 
+import { checkHookUrl } from "./hook-url";
 import { sanitizeOutputDeviceId } from "./audio-output";
 import { alertClipKind } from "./alert-media";
 import { isSafeSoundPath } from "./chat-alert";
@@ -30,6 +31,9 @@ const CHAT_PLATFORMS = ["twitch", "youtube", "kick"] as const;
 const PLATFORMS = ["twitch", "youtube", "kick", "donation"] as const;
 const PROVIDERS = ["kofi", "fourthwall", "streamelements", "streamlabs"] as const;
 const PLACEHOLDERS = ["user", "login", "amount", "currency", "text", "count", "platform", "kind"] as const;
+export const ACTION_WEBHOOK_METHODS = ["GET", "POST", "PUT", "PATCH"] as const;
+export type ActionWebhookMethod = (typeof ACTION_WEBHOOK_METHODS)[number];
+export const ACTION_WEBHOOK_BODY_MAX = 2_000;
 
 export type ChatPlatform = (typeof CHAT_PLATFORMS)[number];
 export type ActionProvider = (typeof PROVIDERS)[number];
@@ -74,6 +78,9 @@ export interface ActionWebhookStep {
   id: string;
   type: "webhook";
   url: string;
+  method: ActionWebhookMethod;
+  /** Empty sends the event fields. GET never sends a body. */
+  body: string;
 }
 
 export interface ActionFeatureStep {
@@ -244,7 +251,14 @@ function normalizeStep(value: unknown): ActionStep | null {
     };
   }
   if (row.type === "webhook") {
-    return { id, type: "webhook", url: sanitizeEventText(row.url, 300) };
+    const method = ACTION_WEBHOOK_METHODS.includes(row.method as ActionWebhookMethod) ? (row.method as ActionWebhookMethod) : "POST";
+    return {
+      id,
+      type: "webhook",
+      url: sanitizeEventText(row.url, 300),
+      method,
+      body: typeof row.body === "string" ? [...row.body].slice(0, ACTION_WEBHOOK_BODY_MAX).join("") : "",
+    };
   }
   if (row.type === "feature") {
     return { id, type: "feature", feature: sanitizeEventText(row.feature, NAME_MAX) };
@@ -256,16 +270,7 @@ export type ChatInterpolation = { ok: true; text: string } | { ok: false; reason
 
 /** Insert the fixed placeholders once. Viewer text is not scanned again. */
 export function interpolateActionChat(template: string, event: StreamEvent): ChatInterpolation {
-  const values: Record<(typeof PLACEHOLDERS)[number], string> = {
-    user: sanitizeEventText(event.actor.displayName, 40),
-    login: sanitizeEventText(event.actor.login, 40),
-    amount: sanitizeEventText(event.amount?.display ?? "", 40),
-    currency: sanitizeEventText(event.amount?.currency ?? "", 16),
-    text: sanitizeEventText(event.text, 200),
-    count: String(event.count),
-    platform: event.platform,
-    kind: event.kind,
-  };
+  const values = placeholderValues(event);
   let out = "";
   for (let i = 0; i < template.length; ) {
     if (template[i] !== "{") {
@@ -293,6 +298,75 @@ export function interpolateActionChat(template: string, event: StreamEvent): Cha
   const first = [...text][0];
   if (first === "!" || first === "/" || first === ".") return { ok: false, reason: "refused" };
   return { ok: true, text };
+}
+
+/** Expand the fixed placeholders. Unknown braces stay as written. An empty template stays empty. */
+export function fillActionPlaceholders(template: string, event: StreamEvent): string {
+  const values = placeholderValues(event);
+  let out = "";
+  for (let i = 0; i < template.length && [...out].length < ACTION_WEBHOOK_BODY_MAX; ) {
+    if (template[i] !== "{") {
+      out += template[i];
+      i += 1;
+      continue;
+    }
+    const end = template.indexOf("}", i + 1);
+    if (end === -1) {
+      out += template[i];
+      i += 1;
+      continue;
+    }
+    const name = template.slice(i + 1, end);
+    if (PLACEHOLDERS.includes(name as (typeof PLACEHOLDERS)[number])) {
+      out += values[name as (typeof PLACEHOLDERS)[number]];
+      i = end + 1;
+      continue;
+    }
+    out += template.slice(i, end + 1);
+    i = end + 1;
+  }
+  return [...out].slice(0, ACTION_WEBHOOK_BODY_MAX).join("");
+}
+
+export function unknownActionPlaceholder(template: string): string {
+  const names = template.match(/\{[A-Za-z0-9_.-]+\}/g) ?? [];
+  const unknown = names.find((token) => !PLACEHOLDERS.includes(token.slice(1, -1) as (typeof PLACEHOLDERS)[number]));
+  return unknown ? `Use only these placeholders: ${PLACEHOLDERS.map((name) => `{${name}}`).join(" ")}.` : "";
+}
+
+/** Event fields a webhook may send. No address, email, or file path. */
+export function actionWebhookPayload(event: StreamEvent): string {
+  const values = placeholderValues(event);
+  return JSON.stringify({
+    v: 1,
+    kind: values.kind,
+    platform: values.platform,
+    user: values.user,
+    login: values.login,
+    amount: values.amount,
+    currency: values.currency,
+    text: values.text,
+    title: sanitizeEventText(event.title, 80),
+    count: event.count,
+    test: event.test === true,
+  });
+}
+
+function placeholderValues(event: StreamEvent): Record<(typeof PLACEHOLDERS)[number], string> {
+  return {
+    user: sanitizeEventText(event.actor.displayName, 40),
+    login: sanitizeEventText(event.actor.login, 40),
+    amount: sanitizeEventText(event.amount?.display ?? "", 40),
+    currency: sanitizeEventText(event.amount?.currency ?? "", 16),
+    text: sanitizeEventText(event.text, 200),
+    count: String(event.count),
+    platform: event.platform,
+    kind: event.kind,
+  };
+}
+
+function privateHookHttp(): boolean {
+  return typeof process !== "undefined" && process.env.RASCAL_HOOK_PRIVATE_HTTP === "1";
 }
 
 export function actorKey(event: StreamEvent): string {
@@ -380,7 +454,8 @@ export type PlannedStep =
   | { id: string; type: "sound"; run: true; path: string; volume: number; outputDeviceId: string }
   | { id: string; type: "sound"; run: false; reason: "unsafe-path" }
   | { id: string; type: "alert"; run: true; title: string; durationMs: number; path: string; volume: number; placement?: VideoPlacement }
-  | { id: string; type: "webhook"; run: true; url: string }
+  | { id: string; type: "webhook"; run: true; url: string; method: ActionWebhookMethod; body: string }
+  | { id: string; type: "webhook"; run: false; reason: "bad-url" }
   | { id: string; type: "feature"; run: false; feature: string }
   | { id: string; type: string; run: false };
 
@@ -485,7 +560,10 @@ function planSteps(rule: ActionRule, event: StreamEvent, sound: { volume: number
       };
     }
     if (step.type === "webhook" && !("preserved" in step)) {
-      return { id: step.id, type: "webhook", run: true, url: step.url };
+      const url = checkHookUrl(step.url, privateHookHttp());
+      if (!url) return { id: step.id, type: "webhook", run: false, reason: "bad-url" };
+      const body = step.method === "GET" ? "" : step.body.trim() ? fillActionPlaceholders(step.body, event) : actionWebhookPayload(event);
+      return { id: step.id, type: "webhook", run: true, url, method: step.method, body };
     }
     if (step.type === "feature" && !("preserved" in step)) {
       return { id: step.id, type: "feature", run: false, feature: step.feature };

@@ -64,7 +64,7 @@ export function ActionsView({
   }, [onChange]);
 
   async function save(next: EditorRule[], rollback?: EditorRule[]): Promise<void> {
-    const problems = validateRules(next);
+    const problems = validateRules(next, { allowPrivateHttp: state.allowPrivateHttp === true });
     if (problems[0]) {
       setNotice(null);
       setError(problems[0]);
@@ -87,6 +87,7 @@ export function ActionsView({
 
   function update(next: EditorRule): void {
     setNotice(null);
+    setError(null);
     setRules((current) => current.map((item) => (item.id === next.id ? next : item)));
   }
 
@@ -188,7 +189,7 @@ export function ActionsView({
               void save(next, rules);
             }}
             onTest={() => {
-              const problems = validateRules([rule]);
+              const problems = validateRules([rule], { allowPrivateHttp: state.allowPrivateHttp === true });
               if (problems[0]) {
                 setNotice(null);
                 setError(problems[0]);
@@ -199,8 +200,9 @@ export function ActionsView({
               }
               setError(null);
               setNotice(null);
-              void window.rascal?.actionsTest(rule).then(() => {
-                if (overlayCount > 0) setNotice("Test sent to the overlay.");
+              void window.rascal?.actionsTest(rule).then((note) => {
+                if (note) setNotice(note);
+                else if (overlayCount > 0) setNotice("Test sent to the overlay.");
               }).catch((err: unknown) => {
                 setNotice(null);
                 setError(plainIpcError(err, "The test could not run."));
@@ -327,6 +329,7 @@ function RuleEditor({
           <button type="button" className="ghost" onClick={() => onChange({ ...rule, steps: [...rule.steps, emptyStep("chat")] })}>Add chat</button>
           <button type="button" className="ghost" onClick={() => onChange({ ...rule, steps: [...rule.steps, emptyStep("sound")] })}>Add sound</button>
           <button type="button" className="ghost" onClick={() => onChange({ ...rule, steps: [...rule.steps, emptyStep("alert")] })}>Add alert</button>
+          <button type="button" className="ghost" onClick={() => onChange({ ...rule, steps: [...rule.steps, emptyStep("webhook")] })}>Add webhook</button>
         </div>
       )}
       <p className={error ? "form-error" : "count"} aria-live="polite">{error || notice || "\u00a0"}</p>
@@ -335,7 +338,11 @@ function RuleEditor({
         <button className="ghost" type="button" disabled={busy} onClick={onTest}>Test</button>
         <button className="ghost" type="button" disabled={busy} onClick={onDelete}>Delete</button>
       </div>
-      <p className="count">Test plays the sound and the alert on the overlay now, with the name Test. Chat is a real post, and only when Allow test is on. Delete saves the list. Save also writes the order.</p>
+      <p className="count">
+        Test plays the sound and the alert on the overlay now, with the name Test. Chat is a real post, and only when Allow test is on.
+        {rule.steps.some((step) => step.type === "webhook") ? " A webhook test sends a real request. The answer is not posted in chat." : ""}
+        {" "}Delete saves the list. Save also writes the order.
+      </p>
     </form>
   );
 }
@@ -369,7 +376,7 @@ function StepEditor({
   const kind = clipKindOf(step.path);
   return (
     <fieldset>
-      <legend>{step.type === "chat" ? "Chat" : step.type === "sound" ? "Sound" : "Alert"}</legend>
+      <legend>{step.type === "chat" ? "Chat" : step.type === "sound" ? "Sound" : step.type === "webhook" ? "Webhook" : "Alert"}</legend>
       {step.type === "chat" && (
         <label>
           Text
@@ -441,6 +448,31 @@ function StepEditor({
       )}
       {step.type === "alert" && kind === "video" && (
         <PlacementControls placement={step.placement} onChange={(placement) => onChange({ ...step, placement })} />
+      )}
+      {step.type === "webhook" && (
+        <>
+          <label>
+            Address
+            <input value={step.url} placeholder="https://example.com/hook" onChange={(event) => onChange({ ...step, url: event.target.value })} />
+            <span className="count">https on a public address. http is only for this machine. Rascal waits 5 seconds, then moves on.</span>
+          </label>
+          <label>
+            Method
+            <select value={step.method} onChange={(event) => onChange({ ...step, method: event.target.value as EditorStep["method"] })}>
+              <option value="GET">GET</option>
+              <option value="POST">POST</option>
+              <option value="PUT">PUT</option>
+              <option value="PATCH">PATCH</option>
+            </select>
+          </label>
+          {step.method !== "GET" && (
+            <label>
+              Body
+              <textarea value={step.body} rows={3} placeholder="Leave blank to send the event" onChange={(event) => onChange({ ...step, body: event.target.value })} />
+              <span className="count">Optional. Placeholders: {ACTION_PLACEHOLDERS}. A blank body sends the event fields. The answer is not posted in chat.</span>
+            </label>
+          )}
+        </>
       )}
       <div className="form-actions">
         <button type="button" className="ghost" disabled={first} onClick={onUp}>Up</button>

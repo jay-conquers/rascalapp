@@ -48,6 +48,8 @@ export interface ActionsScreen {
   paused: boolean;
   rules: EditorRule[];
   log: { at: number; ruleId: string; kind: string; step: string; result: string }[];
+  /** True when the existing private-http hook switch is on. */
+  allowPrivateHttp?: boolean;
 }
 
 export interface RascalApi {
@@ -79,7 +81,7 @@ export interface RascalApi {
   actionsSetEnabled(enabled: boolean): Promise<ActionsScreen>;
   actionsSave(rules: EditorRule[]): Promise<ActionsScreen>;
   actionsPanic(): Promise<ActionsScreen>;
-  actionsTest(rule: EditorRule): Promise<void>;
+  actionsTest(rule: EditorRule): Promise<string>;
   actionsSkip(): Promise<void>;
   actionsClear(): Promise<void>;
   pickChatSound(): Promise<string | null>;

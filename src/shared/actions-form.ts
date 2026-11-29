@@ -1,4 +1,6 @@
+import { ACTION_WEBHOOK_BODY_MAX, ACTION_WEBHOOK_METHODS, actionWebhookPayload, fillActionPlaceholders, unknownActionPlaceholder, type ActionWebhookMethod } from "./actions";
 import { alertClipKind, type AlertClipKind } from "./alert-media";
+import { webhookUrlProblem } from "./hook-url";
 import { STREAM_EVENT_KINDS, type StreamEvent, type StreamEventKind } from "./stream-event";
 import { DEFAULT_VIDEO_PLACEMENT, normalizePlacement, type VideoPlacement } from "./redeems";
 import { interpolateActionChat, type ActionsFile } from "./actions";
@@ -32,7 +34,7 @@ export const ACTION_KIND_LABELS: Record<StreamEventKind, string> = {
 
 export interface EditorStep {
   id: string;
-  type: "chat" | "sound" | "alert" | "preserved";
+  type: "chat" | "sound" | "alert" | "webhook" | "preserved";
   text: string;
   platforms: string[];
   path: string;
@@ -41,6 +43,9 @@ export interface EditorStep {
   seconds: string;
   placement: VideoPlacement;
   preservedType: string;
+  url: string;
+  method: ActionWebhookMethod;
+  body: string;
 }
 
 export interface EditorRule {
@@ -60,7 +65,7 @@ export interface EditorRule {
   steps: EditorStep[];
 }
 
-export function emptyStep(type: "chat" | "sound" | "alert"): EditorStep {
+export function emptyStep(type: "chat" | "sound" | "alert" | "webhook"): EditorStep {
   return {
     id: `step-${Math.random().toString(36).slice(2, 8)}`,
     type,
@@ -72,6 +77,9 @@ export function emptyStep(type: "chat" | "sound" | "alert"): EditorStep {
     seconds: "5",
     placement: { ...DEFAULT_VIDEO_PLACEMENT },
     preservedType: "",
+    url: "",
+    method: "POST",
+    body: "",
   };
 }
 
@@ -136,6 +144,9 @@ export function rulesFromFile(config: ActionsFile): EditorRule[] {
           placement: step.placement ? normalizePlacement(step.placement) : { ...DEFAULT_VIDEO_PLACEMENT },
         };
       }
+      if (step.type === "webhook") {
+        return { ...base, type: "webhook", url: step.url, method: step.method, body: step.body };
+      }
       return { ...base, type: "preserved", preservedType: step.type, title: "Kept from this file" };
     }),
   }));
@@ -147,7 +158,7 @@ function msFrom(seconds: string, fallback: number): number {
   return Math.round(value * 1000);
 }
 
-export function validateRules(rules: readonly EditorRule[]): string[] {
+export function validateRules(rules: readonly EditorRule[], options?: { allowPrivateHttp?: boolean }): string[] {
   const errors: string[] = [];
   if (rules.length > 30) errors.push("You can keep up to 30 actions.");
   for (const rule of rules) {
@@ -180,6 +191,14 @@ export function validateRules(rules: readonly EditorRule[]): string[] {
         const seconds = step.seconds.trim() ? Number(step.seconds) : 5;
         if (!Number.isInteger(seconds) || seconds < 1 || seconds > 30) errors.push("Max seconds must be a whole number from 1 to 30.");
         if (step.path.trim() && !alertClipKind(step.path)) errors.push("Choose a local audio, image, or video file for the alert.");
+      }
+      if (step.type === "webhook") {
+        const problem = webhookUrlProblem(step.url, options?.allowPrivateHttp === true);
+        if (problem) errors.push(problem);
+        if (!ACTION_WEBHOOK_METHODS.includes(step.method)) errors.push("Choose GET, POST, PUT, or PATCH.");
+        if ([...step.body].length > ACTION_WEBHOOK_BODY_MAX) errors.push("The webhook body is too long.");
+        const placeholder = unknownActionPlaceholder(step.body);
+        if (placeholder) errors.push(placeholder);
       }
     }
   }
@@ -224,6 +243,9 @@ export function storedRule(rule: EditorRule, raw: Record<string, unknown> | null
       }
       if (step.type === "sound") {
         return { ...kept, id: step.id, type: "sound", path: step.path.trim(), volume: Math.min(1, Math.max(0, step.volume / 100)) };
+      }
+      if (step.type === "webhook") {
+        return { ...kept, id: step.id, type: "webhook", url: step.url.trim(), method: step.method, body: step.body };
       }
       const seconds = step.seconds.trim() ? Number(step.seconds) : 5;
       const kind = alertClipKind(step.path);
@@ -309,7 +331,7 @@ export function actionNotices(rule: EditorRule, bot: ActionBotFacts | null): str
 }
 
 export interface EditorTestOp {
-  type: "sound" | "alert" | "chat";
+  type: "sound" | "alert" | "chat" | "webhook";
   path: string;
   volume: number;
   durationMs: number;
@@ -317,18 +339,20 @@ export interface EditorTestOp {
   placement?: VideoPlacement;
   text: string;
   platforms: Array<"twitch" | "youtube" | "kick">;
+  url: string;
+  method: ActionWebhookMethod;
 }
 
 export function planEditorTest(rule: EditorRule): { error: string; ops: EditorTestOp[] } {
   const problems = validateRules([rule]);
   if (problems[0]) return { error: problems[0], ops: [] };
   const chats = rule.steps.filter((step) => step.type === "chat");
-  const media = rule.steps.some((step) => step.type === "sound" || step.type === "alert");
+  const media = rule.steps.some((step) => step.type === "sound" || step.type === "alert" || step.type === "webhook");
   if (chats.length > 0 && !rule.allowTest && !media) return { error: "Turn on Allow test before a test can post in chat.", ops: [] };
   const ops: EditorTestOp[] = [];
   for (const step of rule.steps) {
     const sample = sampleEvent(rule, testPlatforms(rule, step.type === "chat" ? step : emptyStep("chat"))[0] ?? "twitch");
-    if (step.type === "sound") ops.push({ type: "sound", path: step.path, volume: step.volume / 100, durationMs: 0, title: "", text: "", platforms: [] });
+    if (step.type === "sound") ops.push({ type: "sound", path: step.path, volume: step.volume / 100, durationMs: 0, title: "", text: "", platforms: [], url: "", method: "POST" });
     if (step.type === "alert") {
       const seconds = step.seconds.trim() ? Number(step.seconds) : 5;
       const title = interpolateActionChat(step.title, sample);
@@ -342,12 +366,27 @@ export function planEditorTest(rule: EditorRule): { error: string; ops: EditorTe
         placement: alertClipKind(step.path) === "video" ? step.placement : undefined,
         text: "",
         platforms: [],
+        url: "",
+        method: "POST",
+      });
+    }
+    if (step.type === "webhook") {
+      ops.push({
+        type: "webhook",
+        path: "",
+        volume: 0,
+        durationMs: 0,
+        title: "",
+        text: step.method === "GET" ? "" : step.body.trim() ? fillActionPlaceholders(step.body, sample) : actionWebhookPayload(sample),
+        platforms: [],
+        url: step.url.trim(),
+        method: step.method,
       });
     }
     if (step.type === "chat" && rule.allowTest) {
       const line = interpolateActionChat(step.text, sample);
       if (!line.ok) return { error: line.reason === "empty" ? "A chat step needs text." : "Chat text cannot start with ! / or .", ops: [] };
-      ops.push({ type: "chat", path: "", volume: 0, durationMs: 0, title: "", text: line.text, platforms: testPlatforms(rule, step) });
+      ops.push({ type: "chat", path: "", volume: 0, durationMs: 0, title: "", text: line.text, platforms: testPlatforms(rule, step), url: "", method: "POST" });
     }
   }
   return { error: "", ops };
