@@ -32,6 +32,20 @@ import { StatusPill } from "./components/StatusPill";
 import { DeskTabs } from "./components/DeskTabs";
 import { FirstRunPlatforms } from "./components/PlatformPicker";
 
+export function FileNotice({ notices, onHide }: { notices: string[]; onHide: () => void }) {
+  if (notices.length === 0) return null;
+  return (
+    <div className="file-notice" role="status">
+      {notices.map((text) => (
+        <p key={text}>{text}</p>
+      ))}
+      <button type="button" className="ghost" onClick={onHide}>
+        Hide this notice
+      </button>
+    </div>
+  );
+}
+
 export function App() {
   const [ready, setReady] = useState(false);
   const [bridgeError, setBridgeError] = useState(false);
@@ -46,6 +60,7 @@ export function App() {
   const [chatOverlay, setChatOverlay] = useState<ChatOverlayFile>(defaultChatOverlayFile());
   const [toast, setToast] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
   const [version, setVersion] = useState("");
+  const [fileNotices, setFileNotices] = useState<string[]>([]);
   const [actions, setActions] = useState<ActionsScreen | null>(null);
   const [modLog, setModLog] = useState<ModAction[]>([]);
   const [modOpen, setModOpen] = useState(false);
@@ -121,6 +136,7 @@ export function App() {
         setRedeems(snap.redeems);
         setChatOverlay(snap.chatOverlay);
         setVersion(snap.version);
+        setFileNotices(snap.fileNotices ?? []);
         setReady(true);
         void bridge.actionsState?.().then(setActions).catch(() => undefined);
         live = true;
@@ -284,9 +300,15 @@ export function App() {
   const youtubeTitle = status.youtube.title ? ` · ${status.youtube.title}` : "";
   const enabledIds = settings.platforms.enabled;
 
+  const fileNotice = (
+    <FileNotice notices={fileNotices} onHide={() => setFileNotices([])} />
+  );
+
   if (!settings.platforms.confirmed) {
     return (
-      <FirstRunPlatforms
+      <>
+        {fileNotice}
+        <FirstRunPlatforms
         initial={settings.platforms}
         busy={false}
         error={toast?.tone === "error" ? toast.text : null}
@@ -300,11 +322,13 @@ export function App() {
           });
         }}
       />
+      </>
     );
   }
 
   return (
     <div className="shell">
+      {fileNotice}
       <header className="topbar">
         <div className="brand">
           <RascalMark />

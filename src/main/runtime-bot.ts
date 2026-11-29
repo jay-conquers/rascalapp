@@ -17,7 +17,7 @@ import { RuntimeChat } from "./runtime-chat";
 export class RuntimeBot extends RuntimeChat {
   async updateSettings(patch: SettingsPatch): Promise<Settings> {
     const prev = this.settings.load();
-    const next = this.settings.update(patch);
+    const next = this.settings.update(patch, { commit: true });
     if (next.twitchClientId !== prev.twitchClientId) {
       this.auth.logout();
       this.forgetStream();

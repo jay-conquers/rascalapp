@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { readBrandEnv } from "../../../src/shared/brand.ts";
 import { parseKickClient, parseKickRelay, parseKickTokens, type KickClientFile, type KickRelayFile, type KickTokens } from "../../../src/shared/kick/account.ts";
-import { readJson, tightenFile, writePrivateJson } from "../../../src/shared/private-file.ts";
+import { assertCanReplace, canDelete, markReplaced, readUserJson } from "../../../src/shared/config-guard.ts";
+import { tightenFile, writePrivateJson } from "../../../src/shared/private-file.ts";
 import { normalizeEnabledIds } from "../../../src/shared/platform/selection.ts";
 import { normalizeBotFile, type BotFile } from "./model.ts";
 import { asRecord } from "../../../src/shared/record.ts";
@@ -74,28 +75,28 @@ export class BotStore {
    * platform stays connected. A saved list is what the desk last chose.
    */
   loadEnabledPlatforms(): string[] | null {
-    const row = asRecord(readJson(this.enabledPlatformsFile));
+    const row = asRecord(stored(this.enabledPlatformsFile, "every platform turned on"));
     if (!row || !Array.isArray(row.enabled)) return null;
     const enabled = normalizeEnabledIds(row.enabled.filter((id): id is string => typeof id === "string"));
     return enabled.length > 0 ? enabled : ["twitch"];
   }
 
   saveEnabledPlatforms(ids: readonly string[]): void {
-    writePrivateJson(this.enabledPlatformsFile, { enabled: [...ids] });
+    replaceJson(this.enabledPlatformsFile, { enabled: [...ids] });
   }
 
   loadConfig(): BotFile {
-    return normalizeBotFile(readJson(this.configFile));
+    return normalizeBotFile(stored(this.configFile, "a fresh bot setup"));
   }
 
   saveConfig(file: BotFile): BotFile {
     const next = normalizeBotFile(file);
-    writePrivateJson(this.configFile, next);
+    replaceJson(this.configFile, next);
     return next;
   }
 
   loadTokens(): BotTokens | null {
-    return this.loadTokenRecord(readJson(this.tokenFile));
+    return this.loadTokenRecord(stored(this.tokenFile, "a signed-out bot"));
   }
 
   private loadTokenRecord(value: unknown): BotTokens | null {
@@ -113,59 +114,47 @@ export class BotStore {
   }
 
   saveTokens(tokens: BotTokens): void {
-    writePrivateJson(this.tokenFile, tokens);
+    replaceJson(this.tokenFile, tokens);
   }
 
   clearTokens(): void {
-    try {
-      fs.rmSync(this.tokenFile);
-    } catch {
-      // Already gone.
-    }
+    removeStored(this.tokenFile);
   }
 
   loadYoutubeTokens(): YoutubeBotTokens | null {
-    return readYoutubeTokens(readJson(this.youtubeTokenFile));
+    return readYoutubeTokens(stored(this.youtubeTokenFile, "a signed-out bot"));
   }
 
   saveYoutubeTokens(tokens: YoutubeBotTokens): void {
-    writePrivateJson(this.youtubeTokenFile, tokens);
+    replaceJson(this.youtubeTokenFile, tokens);
   }
 
   clearYoutubeTokens(): void {
-    try {
-      fs.rmSync(this.youtubeTokenFile);
-    } catch {
-      // Already gone.
-    }
+    removeStored(this.youtubeTokenFile);
   }
 
   loadDeskTwitchTokens(): BotTokens | null {
-    return this.loadTokenRecord(readJson(this.deskTwitchTokenFile));
+    return this.loadTokenRecord(stored(this.deskTwitchTokenFile, "a signed-out session"));
   }
 
   saveDeskTwitchTokens(tokens: BotTokens): void {
-    writePrivateJson(this.deskTwitchTokenFile, tokens);
+    replaceJson(this.deskTwitchTokenFile, tokens);
   }
 
   loadDeskYoutubeTokens(): YoutubeBotTokens | null {
-    return readYoutubeTokens(readJson(this.deskYoutubeTokenFile));
+    return readYoutubeTokens(stored(this.deskYoutubeTokenFile, "a signed-out session"));
   }
 
   saveDeskYoutubeTokens(tokens: YoutubeBotTokens): void {
-    writePrivateJson(this.deskYoutubeTokenFile, tokens);
+    replaceJson(this.deskYoutubeTokenFile, tokens);
   }
 
   clearDeskYoutubeTokens(): void {
-    try {
-      fs.rmSync(this.deskYoutubeTokenFile);
-    } catch {
-      // Already gone.
-    }
+    removeStored(this.deskYoutubeTokenFile);
   }
 
   loadGoogleClient(): GoogleClientFile {
-    const row = asRecord(readJson(this.googleClientFile));
+    const row = asRecord(stored(this.googleClientFile, "no saved Google client"));
     return {
       clientId: typeof row?.clientId === "string" ? row.clientId.trim() : "",
       clientSecret: typeof row?.clientSecret === "string" ? row.clientSecret : "",
@@ -174,14 +163,14 @@ export class BotStore {
 
   saveGoogleClient(client: GoogleClientFile): void {
     const previous = this.loadGoogleClient();
-    writePrivateJson(this.googleClientFile, {
+    replaceJson(this.googleClientFile, {
       clientId: client.clientId.trim(),
       clientSecret: client.clientSecret || previous.clientSecret,
     });
   }
 
   loadKickClient(): KickClientFile {
-    const fromFile = parseKickClient(readJson(this.kickClientFile));
+    const fromFile = parseKickClient(stored(this.kickClientFile, "no saved Kick app"));
     return {
       clientId: readBrandEnv("KICK_CLIENT_ID")?.trim() || fromFile.clientId,
       clientSecret: readBrandEnv("KICK_CLIENT_SECRET") ?? fromFile.clientSecret,
@@ -189,23 +178,19 @@ export class BotStore {
   }
 
   loadKickTokens(): KickTokens | null {
-    return parseKickTokens(readJson(this.kickTokenFile));
+    return parseKickTokens(stored(this.kickTokenFile, "a signed-out Kick session"));
   }
 
   saveKickTokens(tokens: KickTokens): void {
-    writePrivateJson(this.kickTokenFile, tokens);
+    replaceJson(this.kickTokenFile, tokens);
   }
 
   clearKickTokens(): void {
-    try {
-      fs.rmSync(this.kickTokenFile);
-    } catch {
-      // Already gone.
-    }
+    removeStored(this.kickTokenFile);
   }
 
   loadKickRelay(): KickRelayFile {
-    const fromFile = parseKickRelay(readJson(this.kickRelayFile));
+    const fromFile = parseKickRelay(stored(this.kickRelayFile, "no saved relay secret"));
     const secret = readBrandEnv("KICK_RELAY_SECRET") ?? fromFile.secret;
     return { secret };
   }
@@ -214,24 +199,47 @@ export class BotStore {
   loadKickRelayUrl(): string {
     const fromEnv = readBrandEnv("KICK_RELAY_URL")?.trim();
     if (fromEnv) return fromEnv;
-    const settings = asRecord(readJson(path.join(path.dirname(this.configFile), "settings.json")));
+    const settings = asRecord(stored(path.join(path.dirname(this.configFile), "settings.json"), "no saved relay address"));
     return typeof settings?.kickRelayUrl === "string" ? settings.kickRelayUrl.trim() : "";
   }
 
   loadSecrets(): BotSecrets {
-    const row = asRecord(readJson(this.secretFile));
+    const read = readUserJson(this.secretFile, { using: "a new bot key for this session" });
+    const row = read.kind === "ok" ? asRecord(read.value) : null;
     const apiKey = secretFromEnv("BOT_API_KEY") || (typeof row?.apiKey === "string" && row.apiKey.length >= 16 ? row.apiKey : generateSecret());
     const sessionSecret =
       secretFromEnv("BOT_SESSION_SECRET") ||
       (typeof row?.sessionSecret === "string" && row.sessionSecret.length >= 16 ? row.sessionSecret : generateSecret());
     const seJwt = typeof row?.seJwt === "string" ? row.seJwt : "";
     const secrets = { apiKey, sessionSecret, seJwt };
-    if (!row || row.apiKey !== apiKey || row.sessionSecret !== sessionSecret) writePrivateJson(this.secretFile, secrets);
+    const changed = !row || row.apiKey !== apiKey || row.sessionSecret !== sessionSecret;
+    const blocked = read.kind === "blocked" || (read.kind === "corrupt" && read.backupPath === null);
+    if (changed && !blocked) replaceJson(this.secretFile, secrets);
     return secrets;
   }
 
   saveSecrets(secrets: BotSecrets): void {
-    writePrivateJson(this.secretFile, secrets);
+    replaceJson(this.secretFile, secrets);
+  }
+}
+
+function stored(file: string, using: string): unknown {
+  const read = readUserJson(file, { using });
+  return read.kind === "ok" ? read.value : null;
+}
+
+function replaceJson(file: string, value: unknown): void {
+  assertCanReplace(file);
+  writePrivateJson(file, value);
+  markReplaced(file);
+}
+
+function removeStored(file: string): void {
+  if (!canDelete(file)) return;
+  try {
+    fs.rmSync(file);
+  } catch {
+    // Already gone.
   }
 }
 

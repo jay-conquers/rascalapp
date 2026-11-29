@@ -231,4 +231,6 @@ export interface AppSnapshot {
   redeems: import("./redeems").RedeemSnapshot;
   chatOverlay: import("./chat-overlay").ChatOverlayFile;
   version: string;
+  /** Plain-language notes when a saved file could not be read. Empty when every file loaded. */
+  fileNotices: string[];
 }
