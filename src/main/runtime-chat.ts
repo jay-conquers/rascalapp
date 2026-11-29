@@ -18,7 +18,7 @@ import { redactError } from "../shared/redact";
 import { applyStreamEdits, commitKickChannel, commitYoutubeTitle, planStreamEdits, type PlatformStreamDraft, type StreamEditRequest, type StreamEditResult } from "../shared/stream-edit";
 import type { CategoryHit, ChatMessage, ModAction, StreamInfo, StreamUpdate } from "../shared/types";
 import { stoppedActionSay, type ActionSayPlatform } from "../../packages/bot/src/action-say.ts";
-import { readActionsDisk, writeActionsEnabled, writeActionsRules } from "./actions/file";
+import { actionsAreEnabled, readActionsDisk, writeActionsEnabled, writeActionsRules } from "./actions/file";
 import { readAlertClip } from "./actions/alert-clip";
 import { actionSoundFrame, holdActionSound, registerActionSoundRoute } from "./actions/overlay-sound";
 import { readChatSoundFile } from "./chat-sound-file";
@@ -27,6 +27,9 @@ import { editorRule, planEditorTest } from "../shared/actions-form";
 import { alertClipKind } from "../shared/alert-media";
 import { placementBox, type VideoPlacement } from "../shared/redeems";
 import { ActionRunner } from "./actions/runner";
+import { TipClient } from "./actions/tip-client";
+import { readBrandEnv } from "../shared/brand";
+import { loadKickRelay } from "./kick/files";
 import { sendActionWebhook } from "./actions/webhook";
 import { loadBotLink } from "./bot-link";
 import { RemoteBot } from "./bot-remote";
@@ -37,6 +40,7 @@ import { RuntimeCore } from "./runtime-core";
 
 export class RuntimeChat extends RuntimeCore {
   private actions: ActionRunner | null = null;
+  private tips: TipClient | null = null;
   private actionSoundRoute = false;
   private actionCheerAt: { key: string; at: number }[] = [];
 
@@ -829,6 +833,7 @@ export class RuntimeChat extends RuntimeCore {
   actionsSetEnabled(enabled: boolean) {
     writeActionsEnabled(path.dirname(this.settings.file), enabled);
     if (enabled) this.actionRunner().clearBreaker();
+    this.syncTips();
     return this.actionsState();
   }
 
@@ -840,6 +845,35 @@ export class RuntimeChat extends RuntimeCore {
 
   actionsPanic() {
     return this.actionsSetEnabled(false);
+  }
+
+  syncTips(): void {
+    try {
+      this.tipClient().sync();
+    } catch (err) {
+      this.log.error("tip relay skipped", { message: redactError(err) });
+    }
+  }
+
+  stopTips(): void {
+    this.tips?.stop();
+  }
+
+  private tipClient(): TipClient {
+    if (this.tips) return this.tips;
+    const dir = path.dirname(this.settings.file);
+    this.tips = new TipClient({
+      dir,
+      relayUrl: () => readBrandEnv("KICK_RELAY_URL")?.trim() || this.settings.load().kickRelayUrl,
+      relaySecret: () => loadKickRelay(dir).secret,
+      actionsEnabled: () => actionsAreEnabled(dir),
+      onTip: (event) => {
+        this.actionRunner().offerStream(event);
+        this.tips?.sync();
+      },
+      log: this.log,
+    });
+    return this.tips;
   }
 
   actionsSkip() {

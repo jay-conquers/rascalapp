@@ -131,6 +131,10 @@ export class ActionRunner {
     return this.deps.now ? this.deps.now() : performance.now();
   }
 
+  offerStream(event: StreamEvent): void {
+    this.offer(event);
+  }
+
   private offer(event: StreamEvent): void {
     const file = path.join(this.deps.dir, "actions.json");
     const raw = readJson(file);

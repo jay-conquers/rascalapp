@@ -108,6 +108,30 @@ export function parseFourthwallWebhook(rawBody: string, signature: string, secre
   };
 }
 
+/** A relay tip frame, with only the fields the desktop is allowed to keep. */
+export function noticeFromRelay(event: { source: string; id: string; eventType: string; body: unknown }): DonationNotice | null {
+  if (event.eventType !== "tip") return null;
+  if (event.source !== "kofi" && event.source !== "fourthwall") return null;
+  const row = event.body && typeof event.body === "object" && !Array.isArray(event.body) ? (event.body as Record<string, unknown>) : null;
+  if (!row || row.v !== 1 || row.provider !== event.source) return null;
+  const sourceId = sanitizeEventText(typeof row.sourceId === "string" ? row.sourceId : event.id, 120);
+  if (!sourceId) return null;
+  const currency = typeof row.currency === "string" ? row.currency.trim().toUpperCase() : "";
+  const currencyOk = /^[A-Z]{3,8}$/.test(currency);
+  const minor = typeof row.minor === "number" && Number.isInteger(row.minor) && row.minor >= 0 ? row.minor : null;
+  return {
+    v: 1,
+    sourceId,
+    provider: event.source,
+    displayName: typeof row.displayName === "string" ? row.displayName : "",
+    text: typeof row.text === "string" ? row.text : "",
+    currency: currencyOk ? currency : "",
+    minor: minor !== null && currencyOk ? minor : null,
+    display: typeof row.display === "string" ? row.display : "",
+    test: row.test === true,
+  };
+}
+
 /** One tip the desktop can hand to the action runner. Null when the notice has no id. */
 export function tipStreamEvent(notice: DonationNotice, now = Date.now()): StreamEvent | null {
   const sourceId = sanitizeEventText(notice.sourceId, 120);

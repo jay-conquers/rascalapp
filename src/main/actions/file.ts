@@ -7,6 +7,19 @@ import { writePrivateJson } from "../../shared/private-file";
 
 const UNREADABLE = "This actions file could not be read, so it was left unchanged.";
 
+export function actionsAreEnabled(dir: string): boolean {
+  const file = actionsFile(dir);
+  if (!fs.existsSync(file)) return false;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return false;
+  }
+  const read = normalizeActions(raw);
+  return read.status === "ready" && read.config.enabled;
+}
+
 export function actionsFile(dir: string): string {
   return path.join(dir, "actions.json");
 }

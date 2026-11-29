@@ -207,7 +207,9 @@ describe("settings screen sections", () => {
     expect(tips).toContain("/webhooks/kofi");
     expect(tips).toContain("/webhooks/fourthwall");
     expect(tips).toContain("Not available yet");
-    expect(tips).toContain("does not turn those payments into actions yet");
+    expect(tips).toContain("a verified payment becomes an action");
+    expect(tips).toContain("48 hours");
+    expect(tips).not.toContain("does not turn those payments into actions yet");
     expect(tips).not.toContain("data-setting");
     expect(tips).not.toContain('type="password"');
     expect(alerts).toContain('id="settings-actions-enabled"');

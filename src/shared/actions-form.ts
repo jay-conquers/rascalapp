@@ -10,7 +10,7 @@ export const ACTION_PLACEHOLDERS = "{user} {login} {amount} {currency} {text} {c
 export const ACTION_KINDS: readonly StreamEventKind[] = STREAM_EVENT_KINDS;
 
 export const ACTION_KIND_NOTE =
-  "Follows, subscriptions, resubscriptions, gifted subs, cheers, raids, and channel points can run on Twitch. Super Chat, Super Stickers, memberships, gifted memberships, and milestones can run on YouTube. Chat commands can run on Twitch, YouTube, and Kick. Stream started, stream ended, Kicks, and tips do not arrive yet. Kick follows, subscriptions, and gifts do not arrive yet either.";
+  "Follows, subscriptions, resubscriptions, gifted subs, cheers, raids, and channel points can run on Twitch. Super Chat, Super Stickers, memberships, gifted memberships, and milestones can run on YouTube. Chat commands can run on Twitch, YouTube, and Kick. Tips from Ko-fi and Fourthwall can run when the relay is set and actions are on. Stream started, stream ended, and Kicks do not arrive yet. Kick follows, subscriptions, and gifts do not arrive yet either.";
 
 export const ACTION_KIND_LABELS: Record<StreamEventKind, string> = {
   follow: "Follow",
