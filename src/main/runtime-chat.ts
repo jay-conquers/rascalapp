@@ -318,6 +318,7 @@ export class RuntimeChat extends RuntimeCore {
         postingIds: () => this.actionPostingIds(),
         post: (text, platforms) => this.postActionLine(text, platforms),
         play: (sound) => this.playActionSound(sound),
+        publish: (frame) => this.server.broadcast(frame, "/ws/events"),
       });
     }
     return this.actions;

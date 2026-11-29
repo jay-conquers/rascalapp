@@ -278,6 +278,40 @@ describe("desk chat intake", () => {
     expect(runtime.snapshot().redeems.queue).toEqual({ current: null, pending: [] });
   });
 
+  it("publishes a sanitized stream event only while actions are enabled", async () => {
+    const { dir, runtime, internals } = desk();
+    const server = (runtime as unknown as { server: { broadcast: (event: unknown, path?: string) => void } }).server;
+    const frames: { event: { type?: string }; path?: string }[] = [];
+    const original = server.broadcast.bind(server);
+    server.broadcast = (event, path) => {
+      frames.push({ event: event as { type?: string }, path });
+      original(event, path);
+    };
+    writeJson(dir, "actions.json", { version: 1, enabled: true, rules: [] });
+    internals.acceptChat(chat({
+      id: "follow",
+      kind: "system",
+      noticeKind: "follow",
+      username: "ada",
+      displayName: "Ada",
+      plainText: "https://secret.example/a ada@example.com",
+    }));
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    const published = frames.filter((frame) => frame.event.type === "stream-event");
+    expect(published).toHaveLength(1);
+    expect(published[0]?.path).toBe("/ws/events");
+    const body = JSON.stringify(published[0]?.event);
+    expect(body).not.toContain("secret.example");
+    expect(body).not.toContain("ada@example.com");
+    expect(frames.filter((frame) => frame.path === "/ws/alerts" && frame.event.type === "stream-event")).toEqual([]);
+    expect(runtime.snapshot().redeems.queue).toEqual({ current: null, pending: [] });
+
+    writeJson(dir, "actions.json", { version: 1, enabled: false, rules: [] });
+    internals.acceptChat(chat({ id: "follow-2", kind: "system", noticeKind: "follow", username: "bea", displayName: "Bea", authorId: "8" }));
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    expect(frames.filter((frame) => frame.event.type === "stream-event")).toHaveLength(1);
+  });
+
   it("keeps a private mod log, ignores repeats, and clears it when the log is switched off", async () => {
     const { runtime, internals, types } = desk();
     const action: ModAction = { id: "mod-1", platform: "twitch", channel: "examplechannel", timestamp: 1, action: "timeout", actor: "Mod", target: "Troll", durationSeconds: 60, reason: "", summary: "Mod timed out Troll." };

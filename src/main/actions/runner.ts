@@ -14,6 +14,7 @@ import {
 import { cheerBits } from "../../shared/feed-toggles";
 import { readJson, writePrivateJson } from "../../shared/private-file";
 import { redactError } from "../../shared/redact";
+import { alertEventFrame, streamEventFrame, type EventSocketFrame } from "../../shared/event-frame";
 import { eventFromDeskLine, eventFromIrcCheer, eventFromRedeem, type StreamEvent } from "../../shared/stream-event";
 import type { ChatMessage } from "../../shared/types";
 
@@ -29,7 +30,8 @@ export interface RedeemOffer {
 
 /**
  * Matches stream events against actions.json.
- * Chat steps post through the bot. Sound steps play on the desk.
+ * Chat steps post through the bot. Sound steps play on the alert overlay.
+ * Accepted events are published on /ws/events while actions are enabled.
  * A missing file, a refused file, and `enabled: false` do nothing and write nothing.
  */
 export class ActionRunner {
@@ -45,6 +47,7 @@ export class ActionRunner {
     };
     post: (text: string, platforms: ActionSayPlatform[]) => Promise<ActionSayResult>;
     play?: (sound: { path: string; volume: number }) => Promise<void>;
+    publish?: (frame: EventSocketFrame) => void;
     postingIds: () => string[];
     now?: () => number;
   }) {}
@@ -112,6 +115,7 @@ export class ActionRunner {
     const raw = readJson(file);
     const read = normalizeActions(raw);
     if (read.status !== "ready" || !read.config.enabled) return;
+    this.emitFrame(streamEventFrame(event));
     this.memory = { ...this.memory, postingIds: this.safePostingIds() };
     const decision = considerEvent(read.config, event, this.memory, this.queue, this.now());
     if (decision.type === "off") return;
@@ -124,9 +128,18 @@ export class ActionRunner {
       return;
     }
     for (const job of decision.jobs) {
-      this.chain = this.chain.then(() => this.runJob(job)).catch((err) => {
+      this.chain = this.chain.then(() => this.runJob(job, event)).catch((err) => {
         this.deps.log.error("action failed", { message: redactError(err) });
       });
+    }
+  }
+
+  private emitFrame(frame: EventSocketFrame | null): void {
+    if (!frame) return;
+    try {
+      this.deps.publish?.(frame);
+    } catch (err) {
+      this.deps.log.error("event publish failed", { message: redactError(err) });
     }
   }
 
@@ -150,11 +163,11 @@ export class ActionRunner {
     }
   }
 
-  private async runJob(job: ActionJob): Promise<void> {
+  private async runJob(job: ActionJob, event: StreamEvent): Promise<void> {
     try {
       for (const step of job.steps) {
         try {
-          await this.runStep(step);
+          await this.runStep(step, event);
         } catch (err) {
           this.deps.log.error("action failed", { message: redactError(err) });
         }
@@ -164,7 +177,19 @@ export class ActionRunner {
     }
   }
 
-  private async runStep(step: ActionJob["steps"][number]): Promise<void> {
+  private async runStep(step: ActionJob["steps"][number], event: StreamEvent): Promise<void> {
+    if (step.type === "alert" && step.run === true) {
+      this.emitFrame(alertEventFrame({
+        id: `${step.id}:${event.id}`,
+        eventId: event.id,
+        title: step.title,
+        user: event.actor.displayName,
+        amount: event.amount?.display ?? "",
+        text: event.text,
+        durationMs: step.durationMs,
+      }));
+      return;
+    }
     if (step.type === "chat" && step.run === true) {
       const result = await this.deps.post(step.text, step.platforms);
       const at = this.now();
