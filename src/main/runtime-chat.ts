@@ -1,6 +1,6 @@
 import { TWITCH_MESSAGE_MAX } from "../shared/defaults";
 import { KICK_CHAT_MAX } from "../shared/kick/events";
-import { noticeEnabled, placeNotice } from "../shared/feed-toggles";
+import { CHEER_DEDUPE_MS, cheerDedupeKey, noticeEnabled, placeNotice, shouldThankNotice } from "../shared/feed-toggles";
 import { indexChannelEmotes } from "../shared/twitch-emotes";
 import { shouldPlayChatAlert, type AlertIdentity } from "../shared/chat-alert";
 import { mentionSuggestions, type MentionRoster } from "../shared/mentions";
@@ -244,19 +244,45 @@ export class RuntimeChat extends RuntimeCore {
     }
     if (placed.action === "replace") {
       this.bus.replace(placed.id, placed.message);
+      this.thankNotice(placed.message);
       return;
     }
     this.maybeAlert(placed.message);
-    if (placed.message.noticeKind) {
-      getBot()?.service.noteNotice({
-        platform: placed.message.platform,
-        kind: placed.message.noticeKind,
-        user: placed.message.displayName || placed.message.username,
-        amount: placed.message.amount,
-        text: placed.message.plainText,
-      });
-    }
+    this.thankNotice(placed.message);
     this.bus.push(placed.message);
+  }
+
+
+  /** One thank-you per notice. A cheer thanks from EventSub once that subscription is up. */
+  private thankNotice(message: ChatMessage): void {
+    if (!message.noticeKind) return;
+    const key = message.noticeKind === "cheer" ? cheerDedupeKey(message) : null;
+    const alreadyThanked = key ? this.cheerAlreadyThanked(key, message.timestamp) : false;
+    if (!shouldThankNotice({
+      noticeKind: message.noticeKind,
+      cheerVia: message.cheerVia,
+      cheerEvents: this.cheerEvents,
+      alreadyThanked,
+    })) return;
+    if (key) this.markCheerThanked(key, message.timestamp);
+    getBot()?.service.noteNotice({
+      platform: message.platform,
+      kind: message.noticeKind,
+      user: message.displayName || message.username,
+      amount: message.amount,
+      text: message.plainText,
+    });
+  }
+
+
+  private cheerAlreadyThanked(key: string, at: number): boolean {
+    this.cheerThanks = this.cheerThanks.filter((item) => at - item.at < CHEER_DEDUPE_MS && at - item.at >= 0);
+    return this.cheerThanks.some((item) => item.key === key);
+  }
+
+
+  private markCheerThanked(key: string, at: number): void {
+    this.cheerThanks.push({ key, at });
   }
 
 

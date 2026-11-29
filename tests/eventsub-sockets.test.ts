@@ -76,7 +76,7 @@ describe("desk notice socket", () => {
     await flush();
     expect(subscribe.mock.calls.map((callArgs) => callArgs[0])).toEqual(["channel.chat.notification"]);
     expect(problems).toEqual([
-      "Log in again to grant the moderator read scopes for the private mod log; moderator:read:followers for new follows. Chat keeps working until you do.",
+      "Log in again to grant the moderator read scopes for the private mod log; moderator:read:followers for new follows; bits:read for cheer events. Chat keeps working until you do.",
     ]);
     socket.stop();
   });
@@ -94,7 +94,10 @@ describe("desk notice socket", () => {
     await flush();
     expect(actions.map((action) => action.id)).toEqual(["mod-m-1"]);
     expect(chats.map((message) => message.noticeKind)).toEqual(["follow", "sub"]);
-    expect(problems).toEqual(["Twitch revoked a chat or moderation subscription. Log in again to grant it."]);
+    expect(problems).toEqual([
+      "Log in again to grant bits:read for cheer events. Chat keeps working until you do.",
+      "Twitch revoked a chat or moderation subscription. Log in again to grant it.",
+    ]);
     socket.stop();
   });
 
@@ -152,8 +155,75 @@ describe("desk notice socket", () => {
     socket.start();
     FakeSocket.latest().receive(welcomeFrame("sess-1"));
     await flush();
-    expect(problems).toEqual(["Log in again to grant moderator:read:followers so new follows show in chat."]);
+    expect(problems).toEqual([
+      "Log in again to grant bits:read for cheer events. Chat keeps working until you do.",
+      "Log in again to grant moderator:read:followers so new follows show in chat.",
+    ]);
     socket.stop();
+  });
+
+  it("subscribes to channel.cheer version 1 only when bits:read is granted", async () => {
+    const scopes = [...MODERATE_READ_SCOPES, "user:read:chat", "moderator:read:followers", "bits:read"];
+    const { socket, subscribe, chats, problems } = notices(scopes);
+    socket.start();
+    FakeSocket.latest().receive(welcomeFrame("sess-1"));
+    await flush();
+    expect(subscribe.mock.calls.map((callArgs) => callArgs.slice(0, 3))).toEqual([
+      ["channel.moderate", "2", { broadcaster_user_id: "42", moderator_user_id: "42" }],
+      ["channel.chat.notification", "1", { broadcaster_user_id: "42", user_id: "42" }],
+      ["channel.follow", "2", { broadcaster_user_id: "42", moderator_user_id: "42" }],
+      ["channel.cheer", "1", { broadcaster_user_id: "42" }],
+    ]);
+    expect(problems).toEqual([]);
+    FakeSocket.latest().receive(notificationFrame("channel.cheer", {
+      is_anonymous: false,
+      user_id: "9",
+      user_login: "ace",
+      user_name: "Ace",
+      message: "hello",
+      bits: 100,
+    }));
+    FakeSocket.latest().receive(notificationFrame("channel.cheer", { type: "power_up", bits: 50, message: "nope", user_id: "9" }));
+    FakeSocket.latest().receive(notificationFrame("channel.bits.use", { type: "cheer", bits: 10, user_id: "9" }));
+    await flush();
+    expect(chats.map((message) => message.noticeKind)).toEqual(["cheer"]);
+    expect(chats[0]).toMatchObject({ cheerVia: "eventsub", amount: "100 bits", authorId: "9" });
+    socket.stop();
+  });
+
+  it("keeps the other subscriptions when channel.cheer is refused", async () => {
+    const scopes = [...MODERATE_READ_SCOPES, "user:read:chat", "moderator:read:followers", "bits:read"];
+    const subscribe = vi.fn<Subscribe>(async (type) => {
+      if (type === "channel.cheer") throw new Error("403 Forbidden");
+    });
+    const active: boolean[] = [];
+    const chats: ChatMessage[] = [];
+    const log = logSink();
+    const socket = new NoticeSocket({
+      auth: () => ({ userId: "42", login: "examplechannel", scopes }),
+      channel: () => "examplechannel",
+      feed: () => defaultFeed(),
+      broadcasterId: async () => "42",
+      subscribe,
+      emotes: () => new Map(),
+      onChat: (message) => chats.push(message),
+      onModAction: () => undefined,
+      onScopeProblem: () => undefined,
+      onCheerActive: (value) => active.push(value),
+      log,
+    });
+    socket.start();
+    FakeSocket.latest().receive(welcomeFrame("sess-1"));
+    for (let i = 0; i < 4; i += 1) await flush();
+    expect(subscribe.mock.calls.map((callArgs) => callArgs[0])).toEqual([
+      "channel.moderate",
+      "channel.chat.notification",
+      "channel.follow",
+      "channel.cheer",
+    ]);
+    expect(active).toEqual([false]);
+    socket.stop();
+    expect(active).toEqual([false, false]);
   });
 });
 

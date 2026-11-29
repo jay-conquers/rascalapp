@@ -26,6 +26,12 @@ export const MODERATE_MANAGE_SCOPES = [
 /** Helix Get Chatters. YouTube has no equivalent viewer-list scope. */
 export const CHATTER_SCOPE = "moderator:read:chatters";
 
+/**
+ * EventSub channel.cheer version 1. A saved token without it keeps working.
+ * The next device login asks for it. Refresh does not add it.
+ */
+export const BITS_READ_SCOPE = "bits:read";
+
 export const REQUIRED_SCOPES = [
   "chat:read",
   "chat:edit",
@@ -35,6 +41,7 @@ export const REQUIRED_SCOPES = [
   "channel:read:redemptions",
   "channel:manage:redemptions",
   "moderator:read:followers",
+  BITS_READ_SCOPE,
   CHATTER_SCOPE,
   ...MODERATE_MANAGE_SCOPES,
   ...MODERATE_READ_SCOPES,

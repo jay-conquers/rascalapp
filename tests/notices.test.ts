@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { defaultFeed, mergeFeed, noticeDedupeKey, noticeEnabled } from "../src/shared/feed-toggles";
+import { defaultFeed, mergeFeed, noticeDedupeKey, noticeEnabled, placeNotice, shouldThankNotice } from "../src/shared/feed-toggles";
 import { overlayEmoteAllowed, safeEmoteUrl } from "../src/shared/emote-url";
 import {
+  chatFromCheer,
   chatFromFollow,
   chatFromNotification,
   chatFromRedemption,
@@ -210,6 +211,63 @@ describe("notice toggles", () => {
     expect(store.load().feed.emotes.bttv).toBe(false);
     expect(noticeDedupeKey({ ...chat(), noticeKind: "sub", notice: "Ace subscribed" })).toBe("sub|ace|ace subscribed");
     expect(noticeDedupeKey({ ...chat(), noticeKind: "cheer" })).toBeNull();
+  });
+});
+
+describe("channel.cheer", () => {
+  const now = Date.parse("2026-11-29T12:00:00.000Z");
+
+  it("reads a plain cheer and drops a power-up or a bits-use message object", () => {
+    const cheer = chatFromCheer({
+      is_anonymous: false,
+      user_id: "9",
+      user_login: "ace",
+      user_name: "Ace",
+      message: "hello",
+      bits: 100,
+      broadcaster_user_login: "examplechannel",
+    }, "examplechannel", now);
+    expect(cheer).toMatchObject({
+      noticeKind: "cheer",
+      cheerVia: "eventsub",
+      amount: "100 bits",
+      authorId: "9",
+      plainText: "Ace cheered 100 bits — hello",
+    });
+    expect(chatFromCheer({ type: "power_up", bits: 50, message: "zap", user_id: "9" }, "examplechannel", now)).toBeNull();
+    expect(chatFromCheer({ type: "custom_power_up", bits: 50, user_id: "9" }, "examplechannel", now)).toBeNull();
+    expect(chatFromCheer({ bits: 50, message: { text: "not a cheer" }, user_id: "9" }, "examplechannel", now)).toBeNull();
+  });
+
+  it("keeps one cheer when IRC and EventSub describe the same bits", () => {
+    const irc = chat({
+      id: "irc-1",
+      noticeKind: "cheer",
+      authorId: "9",
+      amount: "100 bits",
+      timestamp: now,
+      plainText: "Kappa 100",
+      segments: [{ type: "emote", text: "Kappa", url: "https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/2.0", source: "twitch" }],
+    });
+    const eventsub = chatFromCheer({
+      user_id: "9",
+      user_login: "ace",
+      user_name: "Ace",
+      message: "hello",
+      bits: 100,
+    }, "examplechannel", now + 1_000);
+    const placed = placeNotice([irc], eventsub!);
+    expect(placed.action).toBe("replace");
+    if (placed.action !== "replace") return;
+    expect(placed.id).toBe("irc-1");
+    expect(placed.message.cheerVia).toBe("eventsub");
+    expect(placed.message.amount).toBe("100 bits");
+    expect(placed.message.segments[0]).toMatchObject({ type: "emote", text: "Kappa" });
+    expect(placeNotice([placed.message], { ...irc, id: "irc-2", timestamp: now + 2_000 }).action).toBe("drop");
+    expect(shouldThankNotice({ noticeKind: "cheer", cheerVia: "irc", cheerEvents: true, alreadyThanked: false })).toBe(false);
+    expect(shouldThankNotice({ noticeKind: "cheer", cheerVia: "eventsub", cheerEvents: true, alreadyThanked: false })).toBe(true);
+    expect(shouldThankNotice({ noticeKind: "cheer", cheerVia: "irc", cheerEvents: false, alreadyThanked: false })).toBe(true);
+    expect(shouldThankNotice({ noticeKind: "sub", cheerEvents: true, alreadyThanked: false })).toBe(true);
   });
 });
 

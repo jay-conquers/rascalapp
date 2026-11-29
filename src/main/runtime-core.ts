@@ -64,6 +64,9 @@ export class RuntimeCore {
   protected viewerTimer: NodeJS.Timeout | null = null;
   protected readonly modLog: ModAction[] = [];
   protected scopeNoted = false;
+  /** True only while channel.cheer is subscribed. IRC cheers fill in until then. */
+  protected cheerEvents = false;
+  protected cheerThanks: { key: string; at: number }[] = [];
   protected roomId: string | null = null;
   protected lastAlertAt: number | null = null;
   protected lastSend = 0;
@@ -246,6 +249,9 @@ export class RuntimeCore {
       onChat: (message) => this.acceptChat(message),
       onModAction: (action) => this.pushMod(action),
       onScopeProblem: (text) => this.noteScope(text),
+      onCheerActive: (active) => {
+        this.cheerEvents = active;
+      },
       log: this.log,
     });
     this.bus.setHandlers({

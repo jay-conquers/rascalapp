@@ -85,8 +85,11 @@ export function noticeEnabled(feed: FeedToggles, kind: NoticeKind): boolean {
   return feed.notices[kind] !== false;
 }
 
-/** Notices that can arrive both from anonymous IRC and from EventSub. */
+/** Notices that can arrive both from anonymous IRC and from EventSub. Cheers use a separate key. */
 const DUAL_NOTICE = new Set<NoticeKind>(["sub", "resub", "subgift", "raid", "watch-streak", "mod-anniversary"]);
+
+/** Twitch does not share an id between channel.cheer and the IRC bits tag. */
+export const CHEER_DEDUPE_MS = 15_000;
 
 export function emoteCount(message: ChatMessage): number {
   return message.segments.reduce((count, segment) => count + (segment.type === "emote" ? 1 : 0), 0);
@@ -100,6 +103,10 @@ export function placeNotice(
   messages: readonly ChatMessage[],
   incoming: ChatMessage,
 ): { action: "add"; message: ChatMessage } | { action: "drop" } | { action: "replace"; id: string; message: ChatMessage } {
+  if (incoming.noticeKind === "cheer") {
+    const cheer = placeCheer(messages, incoming);
+    if (cheer) return cheer;
+  }
   const key = noticeDedupeKey(incoming);
   const existing = messages.find((item) => item.id === incoming.id || (key !== null && noticeDedupeKey(item) === key));
   if (!existing) return { action: "add", message: incoming };
@@ -107,6 +114,65 @@ export function placeNotice(
     return { action: "replace", id: existing.id, message: { ...existing, segments: incoming.segments } };
   }
   return { action: "drop" };
+}
+
+/** Bits from a cheer amount such as "100 bits". Other notices do not use this. */
+export function cheerBits(message: ChatMessage): number | null {
+  const match = /^(\d+) bits$/.exec(message.amount ?? "");
+  if (!match) return null;
+  const bits = Number(match[1]);
+  return Number.isInteger(bits) && bits > 0 ? bits : null;
+}
+
+/**
+ * Named cheers match on user id and bit count.
+ * Anonymous cheers match on bit count and message text. Twitch publishes no shared id.
+ */
+export function cheerDedupeKey(message: ChatMessage): string | null {
+  if (message.noticeKind !== "cheer") return null;
+  const bits = cheerBits(message);
+  if (!bits) return null;
+  if (!message.authorId) {
+    const text = (message.plainText || "").toLowerCase().replace(/\s+/g, " ").trim();
+    return `anon|${bits}|${text}`;
+  }
+  return `${message.authorId}|${bits}`;
+}
+
+function placeCheer(
+  messages: readonly ChatMessage[],
+  incoming: ChatMessage,
+): { action: "add"; message: ChatMessage } | { action: "drop" } | { action: "replace"; id: string; message: ChatMessage } | null {
+  const key = cheerDedupeKey(incoming);
+  if (!key) return null;
+  const existing = messages.find((item) => {
+    if (cheerDedupeKey(item) !== key) return false;
+    const gap = Math.abs(incoming.timestamp - item.timestamp);
+    return gap <= CHEER_DEDUPE_MS;
+  });
+  if (!existing) return { action: "add", message: incoming };
+  const eventsub = incoming.cheerVia === "eventsub" && existing.cheerVia !== "eventsub";
+  if (eventsub) {
+    const segments = emoteCount(existing) > emoteCount(incoming) ? existing.segments : incoming.segments;
+    return { action: "replace", id: existing.id, message: { ...incoming, id: existing.id, segments, cheerVia: "eventsub" } };
+  }
+  if (emoteCount(incoming) > emoteCount(existing)) {
+    return { action: "replace", id: existing.id, message: { ...existing, segments: incoming.segments } };
+  }
+  return { action: "drop" };
+}
+
+/** One thank-you per cheer. EventSub is the source once that subscription is up. */
+export function shouldThankNotice(input: {
+  noticeKind?: string;
+  cheerVia?: "irc" | "eventsub";
+  cheerEvents: boolean;
+  alreadyThanked: boolean;
+}): boolean {
+  if (!input.noticeKind) return false;
+  if (input.noticeKind !== "cheer") return true;
+  if (input.cheerEvents && input.cheerVia !== "eventsub") return false;
+  return !input.alreadyThanked;
 }
 
 export function noticeDedupeKey(message: ChatMessage): string | null {
