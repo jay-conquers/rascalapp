@@ -188,14 +188,6 @@ export class BotStore {
     };
   }
 
-  saveKickClient(client: KickClientFile): void {
-    const previous = this.loadKickClient();
-    writePrivateJson(this.kickClientFile, {
-      clientId: client.clientId.trim(),
-      clientSecret: client.clientSecret || previous.clientSecret,
-    });
-  }
-
   loadKickTokens(): KickTokens | null {
     return parseKickTokens(readJson(this.kickTokenFile));
   }
@@ -216,11 +208,6 @@ export class BotStore {
     const fromFile = parseKickRelay(readJson(this.kickRelayFile));
     const secret = readBrandEnv("KICK_RELAY_SECRET") ?? fromFile.secret;
     return { secret };
-  }
-
-  saveKickRelay(secret: string): void {
-    const previous = this.loadKickRelay();
-    writePrivateJson(this.kickRelayFile, { secret: secret || previous.secret });
   }
 
   /** The desktop stores the relay address in settings.json. An env value wins. */

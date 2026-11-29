@@ -26,8 +26,4 @@ export class PlatformRegistry<T extends { readonly id: string } = ChatPlatform> 
   unregister(id: string): void {
     this.byId.delete(id);
   }
-
-  clear(): void {
-    this.byId.clear();
-  }
 }
