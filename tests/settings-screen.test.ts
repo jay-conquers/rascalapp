@@ -200,6 +200,16 @@ describe("settings screen sections", () => {
     expect(alerts).toContain("Use built-in chime");
     expect(alerts).toContain("Custom sound selected.");
     expect(alerts).not.toContain("/tmp/rascal-chime.wav");
+
+    const tips = section(html, "tips");
+    expect(tips).toContain("KOFI_VERIFICATION_TOKEN");
+    expect(tips).toContain("FOURTHWALL_WEBHOOK_SECRET");
+    expect(tips).toContain("/webhooks/kofi");
+    expect(tips).toContain("/webhooks/fourthwall");
+    expect(tips).toContain("Not available yet");
+    expect(tips).toContain("does not turn those payments into actions yet");
+    expect(tips).not.toContain("data-setting");
+    expect(tips).not.toContain('type="password"');
     expect(alerts).toContain('id="settings-actions-enabled"');
     expect(alerts).toContain("Enable actions");
     const actionsToggle = alerts.match(/id="settings-actions-enabled"[^>]*/)?.[0] ?? "";

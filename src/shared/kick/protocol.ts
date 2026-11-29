@@ -44,6 +44,20 @@ export function normalizeRelayUrl(value: string): string {
   return url.toString();
 }
 
+/** https origin for webhook URLs. ws:// is only turned into http for this machine. */
+export function donationWebhookUrls(relayUrl: string): { kofi: string; fourthwall: string } {
+  let url: URL;
+  try {
+    url = new URL(relayUrl.trim());
+  } catch {
+    return { kofi: "", fourthwall: "" };
+  }
+  const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  const origin = url.protocol === "wss:" ? `https://${url.host}` : url.protocol === "ws:" && local ? `http://${url.host}` : "";
+  if (!origin) return { kofi: "", fourthwall: "" };
+  return { kofi: `${origin}/webhooks/kofi`, fourthwall: `${origin}/webhooks/fourthwall` };
+}
+
 export function kickRelayStatus(input: { relayUrl: string; secretSet: boolean; detail: string }): string {
   if (!input.relayUrl.trim() || !input.secretSet) return "No relay configured";
   const detail = input.detail.trim();

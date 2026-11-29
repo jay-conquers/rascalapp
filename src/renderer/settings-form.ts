@@ -28,6 +28,7 @@ export const SETTINGS_SECTIONS = [
   { id: "chat", label: "Chat & Bot" },
   { id: "tabs", label: "Tabs" },
   { id: "alerts", label: "Alerts" },
+  { id: "tips", label: "Tips" },
   { id: "moderation", label: "Moderation" },
   { id: "app", label: "App" },
   { id: "advanced", label: "Advanced" },
