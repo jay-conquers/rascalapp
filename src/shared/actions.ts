@@ -4,6 +4,7 @@
  */
 
 import { sanitizeOutputDeviceId } from "./audio-output";
+import { alertClipKind } from "./alert-media";
 import { isSafeSoundPath } from "./chat-alert";
 import { sanitizeEventText, STREAM_EVENT_KINDS, type StreamEvent, type StreamEventKind } from "./stream-event";
 
@@ -62,6 +63,8 @@ export interface ActionAlertStep {
   type: "alert";
   title: string;
   durationMs: number;
+  /** Empty means text only. A local audio, image, or video file otherwise. */
+  path: string;
 }
 
 export interface ActionWebhookStep {
@@ -224,11 +227,13 @@ function normalizeStep(value: unknown): ActionStep | null {
     return { id, type: "sound", path: sanitizeEventText(row.path, 500), volume };
   }
   if (row.type === "alert") {
+    const rawPath = typeof row.path === "string" ? row.path.trim() : "";
     return {
       id,
       type: "alert",
       title: sanitizeEventText(row.title, TEMPLATE_MAX),
       durationMs: clampInt(row.durationMs, 1_000, 30_000, 5_000),
+      path: alertClipKind(rawPath) ? rawPath : "",
     };
   }
   if (row.type === "webhook") {
@@ -367,7 +372,7 @@ export type PlannedStep =
   | { id: string; type: "chat"; run: false; reason: "empty" | "refused" | "no-platform" }
   | { id: string; type: "sound"; run: true; path: string; volume: number; outputDeviceId: string }
   | { id: string; type: "sound"; run: false; reason: "unsafe-path" }
-  | { id: string; type: "alert"; run: true; title: string; durationMs: number }
+  | { id: string; type: "alert"; run: true; title: string; durationMs: number; path: string; volume: number }
   | { id: string; type: "webhook"; run: true; url: string }
   | { id: string; type: "feature"; run: false; feature: string }
   | { id: string; type: string; run: false };
@@ -461,7 +466,15 @@ function planSteps(rule: ActionRule, event: StreamEvent, sound: { volume: number
     }
     if (step.type === "alert" && !("preserved" in step)) {
       const title = interpolateActionChat(step.title, event);
-      return { id: step.id, type: "alert", run: true, title: title.ok ? title.text : "Alert", durationMs: step.durationMs };
+      return {
+        id: step.id,
+        type: "alert",
+        run: true,
+        title: title.ok ? title.text : "Alert",
+        durationMs: step.durationMs,
+        path: step.path,
+        volume: sound.volume,
+      };
     }
     if (step.type === "webhook" && !("preserved" in step)) {
       return { id: step.id, type: "webhook", run: true, url: step.url };

@@ -37,6 +37,8 @@ const pageTemplate = `<!doctype html>
     html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
     video, img { position: absolute; object-fit: contain; background: transparent; }
     audio { display: none; }
+    .action-clip { display: none; position: absolute; left: 50%; top: 16%; width: 40%; height: 40%; object-fit: contain; transform: translateX(-50%); background: transparent; }
+    .action-caption { position: absolute; left: 50%; bottom: 10%; width: 70%; transform: translateX(-50%); color: #fff; font: 600 42px system-ui, sans-serif; text-align: center; text-shadow: 0 2px 6px #000; }
   </style>
 </head>
 <body>
@@ -51,7 +53,15 @@ const pageTemplate = `<!doctype html>
     image.style.objectFit = "contain";
     const audio = document.createElement("audio");
     const actionAudio = document.createElement("audio");
-    document.body.append(video, image, audio, actionAudio);
+    const actionImage = document.createElement("img");
+    actionImage.alt = "";
+    actionImage.className = "action-clip";
+    const actionVideo = document.createElement("video");
+    actionVideo.className = "action-clip";
+    actionVideo.playsInline = true;
+    const actionCaption = document.createElement("div");
+    actionCaption.className = "action-caption";
+    document.body.append(video, image, audio, actionAudio, actionImage, actionVideo, actionCaption);
     let jobId = "";
     let cutoff = 0;
     let reloading = false;
@@ -139,13 +149,71 @@ const pageTemplate = `<!doctype html>
       if (limit) cutoff = setTimeout(finish, limit);
     }
 
-    function playActionSound(message) {
-      if (!message || typeof message.id !== "string" || !/^[a-f0-9]{32}$/.test(message.id)) return;
-      const volume = Math.max(0, Math.min(1, Number(message.volume) || 0));
+    var actionQueue = [];
+    var actionBusy = false;
+    var actionToken = 0;
+    var actionTimer = 0;
+
+    function clearActionClip() {
+      clearTimeout(actionTimer);
       actionAudio.pause();
-      actionAudio.src = "/overlay/action-sound/" + message.id;
-      actionAudio.volume = volume;
-      actionAudio.play().catch(function () {});
+      actionVideo.pause();
+      actionAudio.removeAttribute("src");
+      actionVideo.removeAttribute("src");
+      actionImage.removeAttribute("src");
+      actionImage.style.display = "none";
+      actionVideo.style.display = "none";
+      actionCaption.textContent = "";
+    }
+
+    function enqueueAction(job) {
+      if (!job) return;
+      while (actionQueue.length >= 4) actionQueue.shift();
+      actionQueue.push(job);
+      if (!actionBusy) nextAction();
+    }
+
+    function nextAction() {
+      var job = actionQueue.shift();
+      actionToken += 1;
+      var token = actionToken;
+      clearActionClip();
+      if (!job) { actionBusy = false; return; }
+      actionBusy = true;
+      var parts = [job.title, job.user, job.amount, job.text].filter(function (part) { return typeof part === "string" && part; });
+      actionCaption.textContent = parts.join(" ");
+      var duration = Math.max(1000, Math.min(30000, Number(job.durationMs) || 5000));
+      var advance = function () {
+        if (token !== actionToken) return;
+        nextAction();
+      };
+      actionTimer = setTimeout(advance, duration);
+      var clip = typeof job.clip === "string" ? job.clip : (typeof job.id === "string" ? job.id : "");
+      if (!/^[a-f0-9]{32}$/.test(clip)) return;
+      var media = job.media === "image" || job.media === "video" || job.media === "audio" ? job.media : "audio";
+      if (media === "image") {
+        actionImage.style.display = "block";
+        actionImage.onerror = advance;
+        actionImage.src = "/overlay/action-clip/" + clip;
+        return;
+      }
+      var el = media === "video" ? actionVideo : actionAudio;
+      if (media === "video") actionVideo.style.display = "block";
+      el.onended = advance;
+      el.onerror = advance;
+      el.volume = Math.max(0, Math.min(1, Number(job.volume) || 0));
+      el.src = (media === "audio" && job.type === "action-sound" ? "/overlay/action-sound/" : "/overlay/action-clip/") + clip;
+      el.play().catch(advance);
+    }
+
+    function playActionSound(message) {
+      if (!message || typeof message.id !== "string") return;
+      enqueueAction({ type: "action-sound", media: "audio", id: message.id, volume: message.volume, durationMs: 30000 });
+    }
+
+    function playOverlayAlert(message) {
+      if (!message) return;
+      enqueueAction(message);
     }
 
     function connect() {
@@ -166,6 +234,7 @@ const pageTemplate = `<!doctype html>
         if (message.type === "alert-stop") hide();
         if (message.type === "alert-play" && message.job) play(message.job);
         if (message.type === "action-sound") playActionSound(message);
+        if (message.type === "overlay-alert") playOverlayAlert(message);
       };
       socket.onclose = function () { if (!reloading) setTimeout(connect, 1000); };
     }

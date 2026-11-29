@@ -18,8 +18,10 @@ import { redactError } from "../shared/redact";
 import { applyStreamEdits, commitKickChannel, commitYoutubeTitle, planStreamEdits, type PlatformStreamDraft, type StreamEditRequest, type StreamEditResult } from "../shared/stream-edit";
 import type { CategoryHit, ChatMessage, ModAction, StreamInfo, StreamUpdate } from "../shared/types";
 import { stoppedActionSay, type ActionSayPlatform } from "../../packages/bot/src/action-say.ts";
+import { readAlertClip } from "./actions/alert-clip";
 import { actionSoundFrame, holdActionSound, registerActionSoundRoute } from "./actions/overlay-sound";
 import { readChatSoundFile } from "./chat-sound-file";
+import { overlayAlertMessage } from "../shared/event-frame";
 import { ActionRunner } from "./actions/runner";
 import { loadBotLink } from "./bot-link";
 import { RemoteBot } from "./bot-remote";
@@ -318,6 +320,7 @@ export class RuntimeChat extends RuntimeCore {
         postingIds: () => this.actionPostingIds(),
         post: (text, platforms) => this.postActionLine(text, platforms),
         play: (sound) => this.playActionSound(sound),
+        show: (clip) => this.showAlertClip(clip),
         publish: (frame) => this.server.broadcast(frame, "/ws/events"),
       });
     }
@@ -338,12 +341,37 @@ export class RuntimeChat extends RuntimeCore {
       this.log.info("action sound skipped", { reason: soundSkipReason(redactError(err)) });
       return;
     }
-    if (!this.actionSoundRoute) {
-      this.actionSoundRoute = true;
-      registerActionSoundRoute(this.server);
-    }
+    this.ensureActionClipRoute();
     const id = holdActionSound(file.bytes, file.mime);
     this.server.broadcast(actionSoundFrame(id, sound.volume), "/ws/alerts");
+  }
+
+  private async showAlertClip(clip: { path: string; volume: number; durationMs: number; title: string; user: string; amount: string; text: string }): Promise<void> {
+    let file: { kind: "audio" | "image" | "video"; mime: string; bytes: Buffer };
+    try {
+      file = readAlertClip(clip.path);
+    } catch (err) {
+      this.log.info("action alert skipped", { reason: alertClipSkipReason(redactError(err)) });
+      return;
+    }
+    this.ensureActionClipRoute();
+    const id = holdActionSound(file.bytes, file.mime);
+    this.server.broadcast(overlayAlertMessage({
+      media: file.kind,
+      clip: id,
+      volume: clip.volume,
+      durationMs: clip.durationMs,
+      title: clip.title,
+      user: clip.user,
+      amount: clip.amount,
+      text: clip.text,
+    }), "/ws/alerts");
+  }
+
+  private ensureActionClipRoute(): void {
+    if (this.actionSoundRoute) return;
+    this.actionSoundRoute = true;
+    registerActionSoundRoute(this.server);
   }
 
   private async postActionLine(text: string, platforms: ActionSayPlatform[]) {
@@ -762,6 +790,13 @@ export class RuntimeChat extends RuntimeCore {
     });
   }
 
+}
+
+function alertClipSkipReason(message: string): string {
+  if (/does not match its type/i.test(message)) return "not-media";
+  if (/local audio, image, or video/i.test(message)) return "unsafe-path";
+  if (/too large/i.test(message)) return "too-large";
+  return "missing";
 }
 
 function soundSkipReason(message: string): string {

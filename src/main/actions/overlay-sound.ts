@@ -2,10 +2,10 @@ import { randomBytes } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import type { OverlayServer } from "../server";
 
-const PREFIX = "/overlay/action-sound/";
+const PREFIXES = ["/overlay/action-sound/", "/overlay/action-clip/"];
 const ID = /^[a-f0-9]{32}$/;
-const TTL_MS = 60_000;
-const MAX_HELD = 8;
+const TTL_MS = 180_000;
+const MAX_HELD = 4;
 
 interface HeldSound {
   bytes: Buffer;
@@ -43,13 +43,15 @@ export function actionSoundFrame(id: string, volume: number): ActionSoundFrame {
 }
 
 export function registerActionSoundRoute(server: OverlayServer): void {
-  server.registerPrefix("GET", PREFIX, (_req, res, url) => {
-    writeActionSound(res, url.pathname);
-  });
+  for (const prefix of PREFIXES) {
+    server.registerPrefix("GET", prefix, (_req, res, url) => {
+      writeActionSound(res, url.pathname, prefix);
+    });
+  }
 }
 
-function writeActionSound(res: ServerResponse, pathname: string): void {
-  const id = actionSoundId(pathname);
+function writeActionSound(res: ServerResponse, pathname: string, prefix: string): void {
+  const id = actionSoundId(pathname, prefix);
   const row = id ? held.get(id) : undefined;
   if (!id || !row || row.expiresAt <= Date.now()) {
     if (id) held.delete(id);
@@ -66,8 +68,8 @@ function writeActionSound(res: ServerResponse, pathname: string): void {
   res.end(row.bytes);
 }
 
-function actionSoundId(pathname: string): string | null {
-  let raw = pathname.slice(PREFIX.length);
+function actionSoundId(pathname: string, prefix: string): string | null {
+  let raw = pathname.slice(prefix.length);
   try {
     raw = decodeURIComponent(raw);
   } catch {
