@@ -348,7 +348,12 @@ export function SettingsView({
                         <p>
                           Logged in as <strong>{auth.login}</strong>
                         </p>
-                        {auth.missingScopes.length > 0 && (
+                        {auth.missingScopes.includes("bits:read") && (
+                          <p className="form-error" data-testid="twitch-cheer-scope">
+                            Reconnect Twitch to enable cheer events. Chat, redeems, and moderation keep working until you do.
+                          </p>
+                        )}
+                        {auth.missingScopes.some((scope) => scope !== "bits:read") && (
                           <p className="form-error">This login is missing a permission. Log out and log in again to grant it.</p>
                         )}
                         <button type="button" className="ghost" aria-label="Log out of Twitch" onClick={onLogout}>
@@ -787,7 +792,7 @@ export function SettingsView({
                     ))}
                   </ul>
                   <p className="count">
-                    An older login can be missing the moderator read scopes, user:read:chat, and moderator:read:followers. Log in again and approve the new prompt. Chat keeps working before you do. Twitch only lets an app manage rewards it created.
+                    An older login can be missing the moderator read scopes, user:read:chat, moderator:read:followers, and bits:read. Log in again and approve the new prompt. Chat, redeems, and moderation keep working before you do. Twitch only lets an app manage rewards it created.
                   </p>
                 </div>
               ) : null}

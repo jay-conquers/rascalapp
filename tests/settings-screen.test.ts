@@ -275,11 +275,21 @@ describe("settings screen sections", () => {
     expect(platforms).toContain("Logged in as");
     expect(platforms).toContain("examplechannel");
     expect(platforms).toContain("This login is missing a permission. Log out and log in again to grant it.");
+    expect(platforms).not.toContain("Reconnect Twitch to enable cheer events.");
     expect(platforms).not.toContain("moderator:read:followers");
     expect(platforms).toContain('aria-label="Log out of Twitch"');
     expect(platforms).toContain(">Log out<");
     expect(platforms).not.toContain('aria-label="Log in to Twitch"');
     expect(platforms).toContain('aria-label="Log in to Kick"');
+  });
+
+  it("asks to reconnect Twitch when the saved login has no bits:read scope", () => {
+    const signedIn = htmlFor(settings, { ...LOGGED_IN, missingScopes: ["bits:read"] });
+    const platforms = section(signedIn, "platforms");
+    expect(platforms).toContain('data-testid="twitch-cheer-scope"');
+    expect(platforms).toContain("Reconnect Twitch to enable cheer events. Chat, redeems, and moderation keep working until you do.");
+    expect(platforms).not.toContain("This login is missing a permission. Log out and log in again to grant it.");
+    expect(platforms).toContain('aria-label="Log out of Twitch"');
   });
 
   it("hides Twitch and Kick controls when those platforms are off, and still locks Chat", () => {

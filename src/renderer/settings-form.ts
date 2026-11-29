@@ -2,7 +2,7 @@ import type { SettingsPatch } from "../shared/api";
 import { defaultChatAlert, mergeChatAlert, type ChatAlertSettings } from "../shared/chat-alert";
 import { defaultFeed, mergeFeed, type FeedToggles } from "../shared/feed-toggles";
 import { normalizeRelayUrl } from "../shared/kick/protocol";
-import { CHATTER_SCOPE, MODERATE_MANAGE_SCOPES, MODERATE_READ_SCOPES } from "../shared/scopes";
+import { BITS_READ_SCOPE, CHATTER_SCOPE, MODERATE_MANAGE_SCOPES, MODERATE_READ_SCOPES } from "../shared/scopes";
 import type { Settings } from "../shared/types";
 
 /** Shown under Advanced. A normal login does not need this list on screen. */
@@ -15,6 +15,7 @@ export const TWITCH_SCOPE_REASONS = [
   ["channel:read:redemptions", "Hear channel point redeems"],
   ["channel:manage:redemptions", "Create rewards this app owns"],
   ["moderator:read:followers", "Show new follows in the desk"],
+  [BITS_READ_SCOPE, "Cheers from EventSub. Power-ups are not read."],
   [MODERATE_MANAGE_SCOPES[0], "Delete a chat message from this desk"],
   [MODERATE_MANAGE_SCOPES[1], "Timeout, ban, and unban from this desk"],
   [CHATTER_SCOPE, "Suggest Twitch chatters when you type @"],

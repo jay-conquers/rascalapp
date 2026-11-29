@@ -96,6 +96,11 @@ export interface ChatMessage {
   /** Which Settings toggle hides this line. Absent on ordinary chat. */
   noticeKind?: NoticeKind;
   /**
+   * Set on a cheer. EventSub channel.cheer is the source once bits:read is subscribed.
+   * IRC cheers omit this, or set irc, and are the source only until that subscription is up.
+   */
+  cheerVia?: "irc" | "eventsub";
+  /**
    * Shown in Rascal's chat column only.
    * The chat overlay, alert overlay, and /api/chat/recent skip these.
    */

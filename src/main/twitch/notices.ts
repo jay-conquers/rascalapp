@@ -2,8 +2,8 @@ import { TWITCH_EVENTSUB_URL } from "../../shared/eventsub-url";
 import { parseEventSubEnvelope } from "../../shared/eventsub";
 import { applyWordEmotes, type WordEmote } from "../../shared/word-emotes";
 import { filterWordEmotes, type EmoteFlags, type FeedToggles } from "../../shared/feed-toggles";
-import { chatFromFollow, chatFromNotification, modActionFromModerate } from "../../shared/parsers/eventsub-events";
-import { MODERATE_READ_SCOPES } from "../../shared/scopes";
+import { chatFromCheer, chatFromFollow, chatFromNotification, modActionFromModerate } from "../../shared/parsers/eventsub-events";
+import { BITS_READ_SCOPE, MODERATE_READ_SCOPES } from "../../shared/scopes";
 import { redactError } from "../../shared/redact";
 import type { ChatMessage, ModAction } from "../../shared/types";
 import { EventSubSocket } from "./eventsub-socket";
@@ -27,6 +27,8 @@ export class NoticeSocket {
       onChat: (message: ChatMessage) => void;
       onModAction: (action: ModAction) => void;
       onScopeProblem: (text: string) => void;
+      /** True only after channel.cheer version 1 is subscribed. IRC cheers are the source until then. */
+      onCheerActive?: (active: boolean) => void;
       log: { info: (message: string, extra?: Record<string, unknown>) => void; error: (message: string, extra?: Record<string, unknown>) => void };
     },
   ) {
@@ -48,6 +50,7 @@ export class NoticeSocket {
 
   stop(): void {
     this.socket.stop();
+    this.deps.onCheerActive?.(false);
   }
 
   /** Reconnect when the chat channel changes so conditions follow that channel. */
@@ -94,6 +97,11 @@ export class NoticeSocket {
       if (message) this.deps.onChat(message);
       return;
     }
+    if (type === "channel.cheer") {
+      const message = chatFromCheer(body, channel);
+      if (message) this.deps.onChat(message);
+      return;
+    }
     if (type === "channel.chat.notification") {
       const message = chatFromNotification(body, channel);
       if (!message) return;
@@ -115,6 +123,7 @@ export class NoticeSocket {
         broadcasterId = await this.deps.broadcasterId(login);
       } catch (err) {
         this.deps.log.error("notice channel lookup failed", { message: redactError(err) });
+        this.deps.onCheerActive?.(false);
         return;
       }
     }
@@ -124,6 +133,7 @@ export class NoticeSocket {
     if (missingMod.length > 0) missing.push("the moderator read scopes for the private mod log");
     if (!granted.has("user:read:chat")) missing.push("user:read:chat for watch streaks, mod anniversaries, and EventSub notices");
     if (!granted.has("moderator:read:followers")) missing.push("moderator:read:followers for new follows");
+    if (!granted.has(BITS_READ_SCOPE)) missing.push("bits:read for cheer events");
     if (missing.length > 0) {
       this.deps.onScopeProblem(`Log in again to grant ${missing.join("; ")}. Chat keeps working until you do.`);
     }
@@ -154,6 +164,16 @@ export class NoticeSocket {
         "Log in again to grant moderator:read:followers so new follows show in chat.",
       );
     }
+    const cheer = granted.has(BITS_READ_SCOPE)
+      ? await this.trySubscribe(
+          "channel.cheer",
+          "1",
+          { broadcaster_user_id: broadcasterId },
+          sessionId,
+          "Log in again to grant bits:read so cheers can arrive from EventSub.",
+        )
+      : false;
+    this.deps.onCheerActive?.(cheer);
   }
 
   private async trySubscribe(
@@ -162,15 +182,17 @@ export class NoticeSocket {
     condition: Record<string, string>,
     sessionId: string,
     failure: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       await this.deps.subscribe(type, version, condition, sessionId);
       this.deps.log.info("eventsub subscription ready", { type });
+      return true;
     } catch (err) {
       const message = redactError(err);
-      if (/409|already exists/i.test(message)) return;
+      if (/409|already exists/i.test(message)) return true;
       this.deps.log.error("eventsub subscribe failed", { type, message });
       this.deps.onScopeProblem(/403|scope|auth/i.test(message) ? failure : message);
+      return false;
     }
   }
 

@@ -1,4 +1,4 @@
-import { clipPlain } from "../plain";
+import { clipPlain, hashText } from "../plain";
 import type { NoticeKind } from "../feed-toggles";
 import type { ChatMessage, ModAction, ModActionKind, Segment } from "../types";
 import { colorForName } from "../emote-url";
@@ -105,6 +105,47 @@ export function chatFromNotification(body: unknown, channel: string, now = Date.
     noticeKind: draft.kind,
     notice,
     amount: draft.amount,
+  };
+}
+
+/**
+ * channel.cheer version 1. A payload with a non-cheer `type`, or a message object
+ * (the channel.bits.use shape), is not a plain cheer.
+ * Verified fields: is_anonymous, user_id, user_login, user_name, message (string), bits.
+ * No message id is documented, so the id is derived here.
+ */
+export function chatFromCheer(body: unknown, channel: string, now = Date.now()): ChatMessage | null {
+  const root = asRecord(body);
+  const event = asRecord(asRecord(root?.payload)?.event) ?? asRecord(root?.event) ?? asRecord(root);
+  if (!event) return null;
+  const kind = asString(event.type);
+  if (kind && kind !== "cheer") return null;
+  if (event.message != null && typeof event.message !== "string") return null;
+  const bits = positiveInt(event.bits);
+  if (!bits) return null;
+  const anonymous = event.is_anonymous === true;
+  const userId = anonymous ? "" : asString(event.user_id) ?? "";
+  const login = anonymous ? "" : (asString(event.user_login) ?? "").toLowerCase();
+  const name = anonymous ? "someone" : clipPlain(event.user_name, 40) || login || "someone";
+  const text = clipPlain(event.message, 200);
+  const notice = `${name} cheered ${bits} bits`;
+  return {
+    id: `cheer-es-${userId || "anon"}-${bits}-${hashText(`${text}:${now}`)}`,
+    platform: "twitch",
+    channel: clipPlain(event.broadcaster_user_login, 25) || channel,
+    username: login || name.toLowerCase(),
+    displayName: name,
+    authorId: userId || undefined,
+    color: colorForName(name),
+    badges: [],
+    segments: text ? [{ type: "text", text }] : [],
+    plainText: text ? `${notice} — ${text}` : notice,
+    timestamp: now,
+    kind: "system",
+    noticeKind: "cheer",
+    notice,
+    amount: `${bits} bits`,
+    cheerVia: "eventsub",
   };
 }
 
