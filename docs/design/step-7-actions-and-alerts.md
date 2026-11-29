@@ -12,6 +12,7 @@ These are the recommendations. The tradeoffs and the questions that are still op
 |---|---|
 | Where actions run | The runner stays in the desk, and only while `actions.json` has `enabled: true`. The headless bot does not match events. |
 | Chat posting | Decided. Through `BotChat.say`, the same call commands, thank-yous, and timers use. Embedded: a direct method. Remote: `POST /api/action-say` with the admin token. Never `RuntimeChat.sendChat`. |
+| Twitch cheers | Decided. Add `bits:read` to the desk login and take cheers from `channel.cheer` version 1. IRC remains the source only until that scope is on the token. Do not subscribe to `channel.bits.use`. |
 | Default | Off. A missing `actions.json` is off. No new EventSub subscription, Kick subscription, socket, or poll starts while it is off. |
 | v1 steps | `chat`, `sound`, `alert`, `webhook`. A `feature` step is reserved and skipped until an allowlist exists. The allowlist is empty. |
 | Config | New `actions.json` plus `action-secrets.json`. No new fields on `settings.json` or `bot.json`. |
@@ -139,7 +140,7 @@ Vitest, `npm test`, no network. The files an actions change is most likely to di
 - Playing action audio through the redeem overlay.
 - A generic "run any Rascal feature" step. Moderation, shell, and "send this viewer text as a command" are out.
 - Twitch charity donations. `charity_donation` already returns null from `describeNotice` and stays that way.
-- `channel.bits.use` (cheers plus Power-ups). Cheers stay on the IRC bits notice.
+- `channel.bits.use`, custom Power-up redemptions, the Bits leaderboard, and Get Custom Power-up. `bits:read` allows them. This design does not call them.
 - Hype trains, polls, predictions, goals, ads, announcements, watch streaks, and mod anniversaries as action triggers.
 - YouTube Data API chat polling or `liveChatMessages.streamList` as an alert source. The page reader already delivers the paid and membership events.
 - Payment processing, tip jars inside Rascal, currency conversion, and receipts.
@@ -215,7 +216,7 @@ Do not add a decimal library.
 |---|---|---|
 | `follow` | Twitch `channel.follow` v2, already subscribed | YouTube has no follow push. Kick `channel.followed` exists and is not subscribed. |
 | `sub`, `resub`, `gift` | Twitch `channel.chat.notification` notice types `sub`, `resub`, `sub_gift`, `community_sub_gift`, `gift_paid_upgrade`, `prime_paid_upgrade` | Any `shared_chat_*` type. `prime_paid_upgrade` is a `sub` because the column already shows it as one. |
-| `cheer` | Twitch IRC bits notice | `channel.cheer` (needs `bits:read`, not requested). `channel.bits.use` (also Power-ups). |
+| `cheer` | Twitch `channel.cheer` version 1 once `bits:read` is on the desk token. Until then, the IRC bits tag. | `channel.bits.use` and any payload whose `type` is present and is not `cheer`. `bits_badge_tier` stays dropped. |
 | `raid` | Twitch notice type `raid` only | `unraid`. `shared_chat_raid`. Kick's published event list has no raid. YouTube has no raid in the Data API. |
 | `redeem` | The redeem engine's existing redemption callback, once | The chat-column redemption line, so one redeem cannot fire twice. Kick `channel.reward.redemption.updated` is not subscribed. |
 | `superchat`, `supersticker`, `membership`, `gift-membership`, `milestone` | YouTube page-reader lines that already use those notice kinds | A Data API poll of the same chat. |
@@ -477,7 +478,7 @@ Subscriptions that require the user to authorize the app cost 0. `stream.online`
 | New sub | Available now, inside `channel.chat.notification` (`sub`). A separate `channel.subscribe` subscription would duplicate it and is not added. | No Twitch-style sub. Memberships come from the live chat the page reader already parses. | `channel.subscription.new` v1 exists. Not subscribed. |
 | Resub | Available now (`resub`). | No equivalent event found. | `channel.subscription.renewal` v1 exists. Not subscribed. |
 | Gifted sub | Available now (`sub_gift`, `community_sub_gift`). | Gifted memberships come from the page reader. | `channel.subscription.gifts` v1 exists. Not subscribed. Anonymous gifters are in Kick's sample payload. |
-| Cheer / bits | Available now from IRC when the message carries a bits tag. `channel.cheer` needs `bits:read`, which this login does not request. | No bits. Super Chat is the paid chat event. | No bits event. `kicks.gifted` is a different currency. Not subscribed. |
+| Cheer / bits | `channel.cheer` version 1, scope `bits:read`, condition `broadcaster_user_id` only. IRC bits tag until that scope is granted. | No bits. Super Chat is the paid chat event. | No bits event. `kicks.gifted` is a different currency. Not subscribed. |
 | Raid | Available now (`raid`). `unraid` is not a raid action. | No raid event in the Data API pages read. | No raid event in the Kick event-type list read. |
 | Channel points | Available now on the redeem socket. | No channel points. | `channel.reward.redemption.updated` v1 exists, with status `pending`, `accepted`, or `rejected`. Not subscribed. The Redeems panel stays Twitch-only. |
 | Super Chat, Super Sticker, membership, gift membership, milestone | No. | Available now from the page reader, without quota. | No. |
@@ -490,6 +491,59 @@ YouTube quota, if someone later proposes polling chat anyway: `liveChatMessages.
 Kick subscription limits stated in the public swagger: 10,000 subscriptions per event type per app, and 1,000 for `chat.message.sent` on an unverified app. Webhooks that fail for more than a day are unsubscribed by Kick. The relay already answers `204` after a verified Kick event. New Kick event types are a separate slice and are not added to `KICK_EVENT_SUBSCRIPTIONS` while actions are off.
 
 Action chat uses the bot's existing `sendMessage` limits: Twitch 450, YouTube 200 and 20 quota units, Kick 500. This design does not raise them and does not add a desk send path beside them.
+
+## Twitch cheers
+
+Decided. Cheers use `channel.cheer`. The pages below were read on 29 November 2026.
+
+Verified from [Channel Cheer](https://dev.twitch.tv/docs/eventsub/reference/channel/) and [Twitch scopes](https://dev.twitch.tv/docs/authentication/scopes/):
+
+| Item | Value |
+|---|---|
+| Subscription type | `channel.cheer` |
+| Version | `1` |
+| Scope | `bits:read` on a user access token. Rascal's EventSub already uses a user token, which WebSocket transport requires. |
+| Condition | `broadcaster_user_id` only. No `moderator_user_id`. |
+| Payload used | `is_anonymous`, `user_id`, `user_login`, `user_name` (the three user fields are null when anonymous), `message` (a string), `bits` (an integer). |
+| Cost | A subscription that requires the user to authorize the app costs 0. The manage-subscriptions page uses `channel.cheer` with `bits:read` as that example. It joins the existing notice socket. It does not open a third WebSocket. |
+
+`bits:read` is documented as "View Bits-related products and redemptions for a channel." The same row lists Get Custom Power-up, Get Bits Leaderboard, EventSub `channel.bits.use`, `channel.cheer`, and custom Power-up redemption. `channel.bits.use` version 1 fires for `cheer`, `power_up`, and `custom_power_up`. This design requests the scope and subscribes only to `channel.cheer`. It does not call the Bits leaderboard or the custom Power-up endpoints, and it does not subscribe to `channel.bits.use` or the custom Power-up redemption event. `channel.chat.notification` type `bits_badge_tier` stays a null notice, as `describeNotice` already returns null for it.
+
+`channel.cheer` does not document a `type` field. If a payload has `type` and the value is not `cheer`, the mapper drops it. Unknown extra fields are ignored. A cheer amount is `currency: "BITS"` and `minor` equal to `event.bits`. A rule whose currency is `USD` does not match it. An anonymous cheer uses an empty actor id and the display name `someone`.
+
+Unverified: whether `bits:read` on the logged-in user authorizes `channel.cheer` when `twitchChannel` is a different broadcaster. The notice socket already looks up that broadcaster id for follows. The cheer subscribe uses the same id. A 403 is logged, the other notice subscriptions stay up, and IRC remains the cheer source. There is no documented shared id between this event and the IRC `bits` tag, so dedupe cannot use one.
+
+### Scope change
+
+Add `bits:read` to `REQUIRED_SCOPES` in `src/shared/scopes.ts`. The device-code login in `src/main/twitch/oauth.ts` already sends that array as `scopes`. A new login is the only request. Do not add a second OAuth flow.
+
+Refresh does not grant it. `refresh` stores the scopes returned for the existing token. It does not send `REQUIRED_SCOPES`. An old token stays valid for every scope it already has. Do not clear it, and do not disconnect IRC, the redeem socket, or moderation because `bits:read` is absent.
+
+`missingScopes()` will list `bits:read` on that old token, because it diffs the token against `REQUIRED_SCOPES`. Detection is that list. Nothing else needs a new store.
+
+`NoticeSocket.subscribeAll` gains one more guarded subscribe, in the same style as follows:
+
+- The scope is missing: do not call subscribe for `channel.cheer`. Append `bits:read for cheers` to the existing one-time scope sentence. Chat, redeems, follows, subs, and the mod log still subscribe exactly as they do now.
+- The scope is present: subscribe to `channel.cheer` version `1` with `{ broadcaster_user_id }` on the notice socket. A 403 or other failure uses `trySubscribe`. It does not cancel `channel.moderate`, `channel.chat.notification`, or `channel.follow`.
+- `BOT_SCOPES` in `packages/bot/src/config.ts` does not gain `bits:read`. The bot does not subscribe to cheers. The separate bot login is not asked to consent again.
+
+### What the window shows
+
+Settings → Platforms already prints "This login is missing a permission. Log out and log in again to grant it." when `auth.missingScopes` is non-empty. When `bits:read` is one of those scopes, that sentence names it: log in again to grant cheers from EventSub, and chat, redeems, and moderation keep working until then. If other scopes are also missing, they stay in the sentence. The mod-log prompt stays tied to `twitchLoginMissesReadScopes`. `bits:read` alone does not turn that prompt on.
+
+Settings → Advanced lists every consent scope in `TWITCH_SCOPE_REASONS`. Add `bits:read` with the reason "Cheers from EventSub (`channel.cheer`). The Bits leaderboard and Power-ups are not read." The note under that list, which already tells an older login to approve the new prompt, mentions `bits:read` the same way it mentions `moderator:read:followers`.
+
+The redeem panel's "missing channel point access" check stays `channel:read:redemptions`. Moderation stays on `moderator:manage:chat_messages` and `moderator:manage:banned_users`. Stream title stays on `channel:manage:broadcast`. `bits:read` is not added to those gates.
+
+### One cheer, one event
+
+While `channel.cheer` is subscribed, that event is the only cheer source for the chat notice, the thank-you `noteNotice`, and the action event. The IRC bits tag still parses, and it does not emit a second action.
+
+The column keeps a single cheer line. Remember `user id + bit count`, or `anonymous + message text + bit count` when `is_anonymous` is true, for 15 seconds. The first arrival is shown. The second is dropped. If the later copy has emote images and the first does not, replace the segments only, the way `placeNotice` already prefers the richer notice. If EventSub never arrives, the IRC line stays in the column and no action fires. That gap is accepted: IRC is the action source only when the scope is missing or the subscribe did not succeed.
+
+While the scope is missing, or the subscribe failed, behavior matches today. One IRC cheer becomes one chat line, one thank-you chance, and one action event. No `channel.cheer` frame is invented.
+
+Two anonymous cheers with the same text and the same bit count inside 15 seconds can collapse. Twitch does not document a shared id that would separate them.
 
 ## Donation adapters
 
@@ -707,7 +761,7 @@ While `actions.json` is missing or `enabled` is false, observable behavior match
 | Chat overlay and `/api/chat/recent` | Untouched. `/ws/events` is additive and only in its own slice. |
 | Kick login, the three subscriptions, signature verification | `KICK_EVENT_SUBSCRIPTIONS` unchanged until the Kick-events slice, which is gated. Unknown sources stay ignored. |
 | YouTube quota | No new Data API call for alerts. |
-| Twitch scopes | No new scope. No forced re-login. |
+| Twitch scopes | `bits:read` joins the desk login list in its own slice. A saved token that lacks it keeps chat, redeems, and moderation. Refresh does not add the scope. `BOT_SCOPES` does not gain it. |
 | Overlay bind address and CSP | Still loopback. No new public port. |
 | Headless bot and the moderator portal | They do not read `actions.json`. The new route is absent from `/portal/api/`. A headless bot that receives `/api/action-say` can post a line, and nothing in v1 calls that route unless the desk runner is enabled. |
 | Dependencies and license | No package changes. AGPL-3.0-only stays. |
@@ -723,6 +777,7 @@ Every implementation PR runs `npm test`. In addition:
 - `tests/kick-relay.test.ts` still passes with donation env vars unset.
 - Golden config fixtures still match. The actions golden file is new; it does not replace a bot fixture.
 - Settings save still writes only `SettingsFormDraft`. A test that the actions checkbox does not set `settingsFormDirty`.
+- A token without `bits:read` still sends chat, still subscribes redeems, and still does not subscribe to `channel.cheer`. `tests/eventsub-sockets.test.ts` and `tests/moderation.test.ts` are updated in the cheer slice rather than left failing. `BOT_SCOPES` in `tests/bot-http-api.test.ts` stays without `bits:read`.
 
 Revert is git revert of that PR. Old builds ignore `actions.json`. A file written by a newer build is refused by the version check rather than half-applied.
 
@@ -734,6 +789,7 @@ Fixtures under `tests/fixtures/events/` and `tests/fixtures/donations/`:
 
 - Twitch notification bodies for `sub`, `resub`, `sub_gift`, `raid`, `unraid`, `shared_chat_raid`, `charity_donation`, and a follow. `unraid`, shared chat, and charity produce no event.
 - An IRC cheer tag and an IRC PRIVMSG with no bits tag.
+- A `channel.cheer` body with `bits`, a string `message`, and a null user when `is_anonymous` is true. A second copy with the same user and bit count does not emit a second event. A body with `type: "power_up"` does not emit a cheer.
 - YouTube page-reader fixtures that already exist for Super Chat and membership, asserted through the new mapper.
 - The StreamElements tip sample from their docs, with `email` removed from the expected event.
 - A Fourthwall envelope once captured. Until then, a fixture built from the published schema, labeled as synthetic in the file header.
@@ -762,13 +818,13 @@ Manual pass, after the UI slice, on one platform first: turn the feature on, sen
 
 ## Phased implementation
 
-Each PR merges to main on its own, keeps `npm test` green, and leaves the app unchanged for anyone who does not turn the feature on. None of them change `package.json`.
+Each PR merges to main on its own, keeps `npm test` green, and leaves current behavior in place until the streamer turns actions on. The cheer slice is the exception: a new Twitch login is asked for `bits:read`, and a saved token is unchanged until that login. None of them change `package.json`.
 
 ### PR 1. Event type, sanitizer, mappers
 
-Add `src/shared/stream-event.ts` and unit tests. Map Twitch raw notice types, IRC cheers, YouTube notice kinds, and redeem ids. No runtime call. No IPC.
+Add `src/shared/stream-event.ts` and unit tests. Map Twitch raw notice types, the IRC cheer fallback, YouTube notice kinds, and redeem ids. The `channel.cheer` subscription is PR 2b, not this one. No runtime call. No IPC.
 
-Acceptance: shared-chat and `unraid` and `charity_donation` map to nothing. A follow maps to one event. Architecture test still passes.
+Acceptance: shared-chat and `unraid` and `charity_donation` map to nothing. A follow maps to one event. An IRC bits tag maps to one cheer, and a PRIVMSG without bits does not. Architecture test still passes.
 
 Risk: low. Unused module. Do not import it from `acceptChat` in this PR.
 
@@ -779,6 +835,14 @@ Add `src/shared/actions.ts`, migration hook, golden fixtures, matcher, cooldown,
 Acceptance: version 99 does not produce an enabled runtime config. A chat template with `{text}` does not expand braces that were inside the text. Leading `!` fails.
 
 Risk: low. Keep the normalizer from rewriting unknown step types.
+
+### PR 2b. `bits:read` and `channel.cheer`
+
+Its own slice, after the pure event types and before the runner needs a live cheer. Add `bits:read` to `REQUIRED_SCOPES` and `TWITCH_SCOPE_REASONS`. Subscribe from `NoticeSocket` only when the token has the scope. Map `channel.cheer` to one cheer event and one chat line. Keep the IRC bits tag as the source when the scope is missing or the subscribe fails. Do not add the scope to `BOT_SCOPES`. Do not subscribe to `channel.bits.use`.
+
+Acceptance: an old scope list still connects chat, redeems, follows, and moderation, and the notice socket's subscribe calls omit `channel.cheer`. A token that includes `bits:read` adds one subscribe, type `channel.cheer`, version `1`, condition `broadcaster_user_id`. A fixture pair of EventSub plus IRC with the same user and bit count produces one chat line and one action event. A `power_up` payload produces neither. `missingScopes` on a token that has every current scope except `bits:read` returns that one scope, and `twitchLoginMissesReadScopes` stays false. Refresh of an old token does not grow its scope list to `REQUIRED_SCOPES`.
+
+Risk: medium, because it changes the next Twitch consent screen. It does not change a saved token until that login. A bad subscribe must not drop the other notice subscriptions. `tests/eventsub-sockets.test.ts` and `tests/settings-screen.test.ts` need their expected copy updated in this PR.
 
 ### PR 3. Desk runner and bot say, still default off
 
@@ -856,6 +920,8 @@ Risk: high for Kick, because a bad subscribe can error `ensureSubscriptions`. On
 
 1. **Chat actions post through the bot.** Decided by the owner for v1. The runner calls `BotChat.say` via `postActionChat`. An embedded bot is a direct method call. A remote bot is `POST /api/action-say` with the admin token. The account is whatever `accounts.twitch`, `accounts.youtube`, and the Kick login already use for commands, thank-yous, and timers. A missing or disabled bot account is a visible skip and an editor warning. The desk composer is not a fallback.
 
+2. **Cheers use `channel.cheer`.** Decided by the owner for v1. Add `bits:read` to the desk login. A saved token keeps working until the next login, and IRC cheers remain the source until `bits:read` is on that token. The subscription is `channel.cheer` version 1 with `broadcaster_user_id` only, on the existing notice socket. `channel.bits.use`, the Bits leaderboard, and custom Power-ups are not used. The review summary numbered this as question 6. In the list below it is question 8. Question 6 is still the command-overlap question.
+
 ## Open questions
 
 2. **Should actions run when the desk app is closed and only the headless bot is up?**
@@ -876,8 +942,7 @@ Risk: high for Kick, because a bad subscribe can error `ensureSubscriptions`. On
 7. **Prime upgrade as `sub`.**
    Recommendation: keep one kind, matching the column. Tradeoff: a "new sub" action also runs when someone converts Prime to a paid sub. Splitting it is a new kind and a small mapper change.
 
-8. **`bits:read` and `channel.cheer`.**
-   Recommendation: do not add the scope. IRC cheers are enough for v1, and a new scope forces every Twitch login to consent again. Tradeoff: a cheer can be missed while IRC is disconnected and EventSub is not. `channel.bits.use` would also report Power-ups, which are not cheers.
+8. **`bits:read` and `channel.cheer`.** Decided. See [Recorded decisions](#recorded-decisions). IRC is the fallback only while the scope is missing or the subscribe failed. One cheer does not fire twice.
 
 9. **Kick follows, subs, gifts, and Kicks.**
    Recommendation: a gated PR 11, follows and subs and gifts first, `kicks.gifted` only if the owner wants a `kicks` kind. Do not put Kick redeems into the Redeems panel in this step. Tradeoff: until that PR, Kick actions are chat commands, stream status, and tips only. Subscribing more events increases webhook volume on the relay the streamer already runs.
@@ -926,7 +991,9 @@ Risk: high for Kick, because a bad subscribe can error `ensureSubscriptions`. On
 Twitch
 
 - <https://dev.twitch.tv/docs/eventsub/manage-subscriptions/>
-- <https://dev.twitch.tv/docs/eventsub/reference/channel/> (`channel.cheer`, `channel.bits.use`, `channel.raid`)
+- <https://dev.twitch.tv/docs/eventsub/reference/channel/> (`channel.cheer` version 1, condition `broadcaster_user_id`, scope `bits:read`; `channel.bits.use` version 1 with types `cheer`, `power_up`, `custom_power_up`)
+- <https://dev.twitch.tv/docs/authentication/scopes/> (`bits:read` also lists the Bits leaderboard, Get Custom Power-up, and custom Power-up redemption; those are not used)
+- <https://dev.twitch.tv/docs/eventsub/manage-subscriptions/> (`channel.cheer` with `bits:read` is the documented cost-0 example)
 - <https://dev.twitch.tv/docs/eventsub/reference/chat/> (`channel.chat.notification` notice types)
 
 YouTube
