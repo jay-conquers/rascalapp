@@ -6,14 +6,14 @@ Kick chat arrives through a relay you run. Hosted Kick is not available yet.
 
 ## Downloads
 
-[v0.14.5](https://github.com/jay-conquers/rascalapp/releases/tag/v0.14.5) is the first public release (pre-release).
+[v0.15.0](https://github.com/jay-conquers/rascalapp/releases/tag/v0.15.0) is the current public release (pre-release).
 
 | Platform | File |
 |---|---|
-| Linux x64 | [Rascal-0.14.5.AppImage](https://github.com/jay-conquers/rascalapp/releases/download/v0.14.5/Rascal-0.14.5.AppImage) |
-| Windows x64 (NSIS) | [Rascal-0.14.5-win-x64.exe](https://github.com/jay-conquers/rascalapp/releases/download/v0.14.5/Rascal-0.14.5-win-x64.exe) |
-| macOS Apple Silicon (arm64) | [Rascal-0.14.5-mac-arm64.dmg](https://github.com/jay-conquers/rascalapp/releases/download/v0.14.5/Rascal-0.14.5-mac-arm64.dmg) |
-| Checksums | [SHA256SUMS.txt](https://github.com/jay-conquers/rascalapp/releases/download/v0.14.5/SHA256SUMS.txt) |
+| Linux x64 | [Rascal-0.15.0.AppImage](https://github.com/jay-conquers/rascalapp/releases/download/v0.15.0/Rascal-0.15.0.AppImage) |
+| Windows x64 (NSIS) | [Rascal-0.15.0-win-x64.exe](https://github.com/jay-conquers/rascalapp/releases/download/v0.15.0/Rascal-0.15.0-win-x64.exe) |
+| macOS Apple Silicon (arm64) | [Rascal-0.15.0-mac-arm64.dmg](https://github.com/jay-conquers/rascalapp/releases/download/v0.15.0/Rascal-0.15.0-mac-arm64.dmg) |
+| Checksums | [SHA256SUMS.txt](https://github.com/jay-conquers/rascalapp/releases/download/v0.15.0/SHA256SUMS.txt) |
 
 macOS is Apple Silicon only. An Intel Mac build is not produced.
 
@@ -29,9 +29,9 @@ sha256sum -c SHA256SUMS.txt       # Linux
 shasum -a 256 -c SHA256SUMS.txt   # macOS
 ```
 
-On Windows, `Get-FileHash .\Rascal-0.14.5-win-x64.exe -Algorithm SHA256` should match that file's line. Letter case does not matter.
+On Windows, `Get-FileHash .\Rascal-0.15.0-win-x64.exe -Algorithm SHA256` should match that file's line. Letter case does not matter.
 
-On Linux, `chmod +x Rascal-0.14.5.AppImage` and run it. If FUSE 2 is missing, install `fuse2`, or start with `APPIMAGE_EXTRACT_AND_RUN=1`.
+On Linux, `chmod +x Rascal-0.15.0.AppImage` and run it. If FUSE 2 is missing, install `fuse2`, or start with `APPIMAGE_EXTRACT_AND_RUN=1`.
 
 ## Features
 
@@ -42,12 +42,13 @@ On Linux, `chmod +x Rascal-0.14.5.AppImage` and run it. If FUSE 2 is missing, in
 - **Redeems and overlays.** Map a Twitch channel-point reward to a video, a sound, or nothing. Import a Firebot v5 `channel-rewards.json` without writing it back. Rascal only edits rewards it created. OBS browser sources serve alerts and chat, including a vertical preset.
 - **Text-to-speech** panel for a local HTTP TTS service you run. Rascal does not ship that service.
 - **Stream info** edits the title on every platform that is on. Twitch and Kick also edit the category. YouTube has no game field, so the game title stays in YouTube Studio. A **YouTube Studio** button beside the title opens the current livestream, the channel's livestreaming page, or Studio home. One checkbox can apply a title to every enabled platform. A failure on one platform does not stop the others.
+- **Actions.** Off until you turn them on under Settings → Alerts. A follow, subscription, cheer, raid, channel-point redeem, YouTube paid chat, chat command, or tip can post through the bot, play on the alert overlay, or call an address you choose. Ko-fi and Fourthwall tips use the relay you already run. Their tokens stay on the relay.
 - **Chat hooks.** A command such as `!ask` can POST the viewer's message to an address you run. See [docs/chat-hooks.md](docs/chat-hooks.md).
 - **Self-hosting.** Run the headless bot with Docker, or use the optional Fly.io example. Kick uses the relay in [docs/kick-relay.md](docs/kick-relay.md).
 
 A new install asks which platforms you use. Twitch starts checked. YouTube and Kick stay off until you select them. Turning Kick on waits until you tick **I understand**.
 
-The top bar is Redeems, Stream info, Chat overlay, TTS, and Bot. Chat always stays. Settings is the gear and always stays. Hide a button under Settings → Tabs, or right-click it and choose Hide tab. Hiding a button does not stop the bot, the overlays, or the connections. Redeems is also hidden while Twitch is off.
+The top bar is Redeems, Stream info, Chat overlay, TTS, and Bot. Actions appears after you turn it on under Settings → Alerts. Chat always stays. Settings is the gear and always stays. Hide a button under Settings → Tabs, or right-click it and choose Hide tab. Hiding a button does not stop the bot, the overlays, or the connections. Redeems is also hidden while Twitch is off.
 
 ## Quick setup
 
@@ -125,7 +126,7 @@ npm run build:win
 npm run build:mac
 ```
 
-`npm run build:appimage` writes `release/Rascal-0.14.5.AppImage` on Linux. `npm run build:win` packages the unsigned x64 NSIS installer on Windows. `npm run build:mac` packages the unsigned Apple Silicon DMG on macOS. `npm run dev` starts Vite and Electron from source. Tests do not contact Twitch, YouTube, or Kick.
+`npm run build:appimage` writes `release/Rascal-0.15.0.AppImage` on Linux. `npm run build:win` packages the unsigned x64 NSIS installer on Windows. `npm run build:mac` packages the unsigned Apple Silicon DMG on macOS. `npm run dev` starts Vite and Electron from source. Tests do not contact Twitch, YouTube, or Kick.
 
 After an AppImage build, `./scripts/install-local.sh` copies it to `~/Applications/Rascal.AppImage` and writes a desktop entry.
 
