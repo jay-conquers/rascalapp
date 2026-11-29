@@ -214,8 +214,15 @@ describe("desk chat intake", () => {
     expect(core.log.lines.join("\n")).not.toContain("Thanks Ada");
   });
 
-  it("plays an action sound on the system default and refuses a file that is not audio", async () => {
-    const { dir, runtime, internals, calls, events, types } = desk({ settings: { chatAlert: { outputDeviceId: "desk-speakers" } } });
+  it("sends an action sound to the alert overlay and refuses a file that is not audio", async () => {
+    const { dir, runtime, internals, calls, types } = desk({ settings: { chatAlert: { outputDeviceId: "desk-speakers" } } });
+    const server = (runtime as unknown as { server: { broadcast: (event: unknown, path?: string) => void } }).server;
+    const frames: { event: unknown; path?: string }[] = [];
+    const original = server.broadcast.bind(server);
+    server.broadcast = (event, path) => {
+      frames.push({ event, path });
+      original(event, path);
+    };
     const sound = path.join(dir, "hello.wav");
     fs.writeFileSync(sound, buildChimeWav());
     fs.writeFileSync(path.join(dir, "notes.wav"), "not audio");
@@ -235,14 +242,18 @@ describe("desk chat intake", () => {
     });
     internals.acceptChat(chat({ id: "follow", kind: "system", noticeKind: "follow", username: "ada", displayName: "Ada" }));
     for (let i = 0; i < 8; i += 1) await Promise.resolve();
-    const sounds = types().filter((type) => type === "action-sound");
-    expect(sounds).toEqual(["action-sound"]);
+    const sounds = frames.filter((frame) => (frame.event as { type?: string }).type === "action-sound");
+    expect(sounds).toHaveLength(1);
+    expect(sounds[0]?.path).toBe("/ws/alerts");
+    expect(sounds[0]?.event).toMatchObject({ type: "action-sound", volume: 0.7 });
+    expect(JSON.stringify(sounds[0]?.event)).not.toContain(sound);
+    expect(JSON.stringify(sounds[0]?.event)).not.toContain("headphones");
+    expect(JSON.stringify(sounds[0]?.event)).not.toContain("desk-speakers");
     expect(runtime.snapshot().messages.map((message) => message.id)).toEqual(["follow"]);
     expect(runtime.snapshot().redeems.queue).toEqual({ current: null, pending: [] });
     expect(types()).not.toContain("chat-alert");
+    expect(types()).not.toContain("action-sound");
     expect(calls.filter((call) => call.where.includes("chat/messages"))).toEqual([]);
-    const played = events.find((event) => event.type === "action-sound");
-    expect(played).toMatchObject({ path: sound, volume: 0.7, outputDeviceId: "" });
 
     writeJson(dir, "actions.json", {
       version: 1,
@@ -260,7 +271,7 @@ describe("desk chat intake", () => {
     });
     internals.acceptChat(chat({ id: "follow-2", kind: "system", noticeKind: "follow", username: "bea", displayName: "Bea", authorId: "8" }));
     for (let i = 0; i < 8; i += 1) await Promise.resolve();
-    expect(types().filter((type) => type === "action-sound")).toEqual(["action-sound"]);
+    expect(frames.filter((frame) => (frame.event as { type?: string }).type === "action-sound")).toHaveLength(1);
     const log = (runtime as unknown as { log: { lines: string[] } }).log.lines.join("\n");
     expect(log).toContain("not-audio");
     expect(log).not.toContain("notes.wav");

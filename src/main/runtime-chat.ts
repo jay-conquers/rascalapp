@@ -18,7 +18,7 @@ import { redactError } from "../shared/redact";
 import { applyStreamEdits, commitKickChannel, commitYoutubeTitle, planStreamEdits, type PlatformStreamDraft, type StreamEditRequest, type StreamEditResult } from "../shared/stream-edit";
 import type { CategoryHit, ChatMessage, ModAction, StreamInfo, StreamUpdate } from "../shared/types";
 import { stoppedActionSay, type ActionSayPlatform } from "../../packages/bot/src/action-say.ts";
-import { ACTION_SOUND_DEVICE } from "../shared/action-sound";
+import { actionSoundFrame, holdActionSound, registerActionSoundRoute } from "./actions/overlay-sound";
 import { readChatSoundFile } from "./chat-sound-file";
 import { ActionRunner } from "./actions/runner";
 import { loadBotLink } from "./bot-link";
@@ -30,6 +30,7 @@ import { RuntimeCore } from "./runtime-core";
 
 export class RuntimeChat extends RuntimeCore {
   private actions: ActionRunner | null = null;
+  private actionSoundRoute = false;
   private actionCheerAt: { key: string; at: number }[] = [];
 
   async sendChat(text: string, destinations?: { twitch?: boolean; youtube?: boolean; kick?: boolean }): Promise<void> {
@@ -329,13 +330,19 @@ export class RuntimeChat extends RuntimeCore {
   }
 
   private async playActionSound(sound: { path: string; volume: number }): Promise<void> {
+    let file: { mime: string; bytes: Buffer };
     try {
-      readChatSoundFile(sound.path);
+      file = readChatSoundFile(sound.path);
     } catch (err) {
       this.log.info("action sound skipped", { reason: soundSkipReason(redactError(err)) });
       return;
     }
-    this.emit({ type: "action-sound", path: sound.path, volume: sound.volume, outputDeviceId: ACTION_SOUND_DEVICE });
+    if (!this.actionSoundRoute) {
+      this.actionSoundRoute = true;
+      registerActionSoundRoute(this.server);
+    }
+    const id = holdActionSound(file.bytes, file.mime);
+    this.server.broadcast(actionSoundFrame(id, sound.volume), "/ws/alerts");
   }
 
   private async postActionLine(text: string, platforms: ActionSayPlatform[]) {

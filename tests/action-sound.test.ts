@@ -1,72 +1,81 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
+import http from "node:http";
 import { describe, expect, it } from "vitest";
-import { playActionSound } from "../src/renderer/action-sound";
-import { ACTION_SOUND_DEVICE } from "../src/shared/action-sound";
+import { actionSoundFrame, holdActionSound, registerActionSoundRoute } from "../src/main/actions/overlay-sound";
+import { Logger } from "../src/main/logger";
+import { buildAlertsPage } from "../src/main/redeems/overlay-page";
+import { OverlayServer } from "../src/main/server";
 import { buildChimeWav } from "../src/shared/chat-alert";
 
-describe("action sound device", () => {
-  it("uses the redeem output, which is the system default, and not a chosen device", () => {
-    expect(ACTION_SOUND_DEVICE).toBe("");
+describe("overlay action sound", () => {
+  it("ignores an unknown alert message and leaves redeem playback alone", () => {
+    const page = buildAlertsPage("0.14.5");
+    expect(page.html).toContain('if (message.type === "alert-stop") hide();');
+    expect(page.html).toContain('if (message.type === "alert-play" && message.job) play(message.job);');
+    expect(page.html).toContain('const url = "/overlay/media/" + encodeURIComponent(job.rewardId)');
+    const action = page.html.slice(page.html.indexOf("function playActionSound"), page.html.indexOf("function connect"));
+    expect(action).toContain('"/overlay/action-sound/"');
+    expect(action).not.toContain("finish");
+    expect(action).not.toContain("hide(");
+    expect(action).not.toContain("filePath");
+    expect(page.html).toContain('if (message.type === "action-sound") playActionSound(message);');
+    expect(page.html.match(/if \(message\.type ===/g)).toHaveLength(4);
   });
-});
 
-describe("action sound playback", () => {
-  it("plays sniffed audio on the system default and refuses a non-audio file", async () => {
+  it("serves only a held clip on loopback and sends no file path", async () => {
+    const server = new OverlayServer(() => [], new Logger(null));
+    registerActionSoundRoute(server);
+    const port = await server.start(0);
     const wav = buildChimeWav();
-    const played: { volume: number; deviceId: string }[] = [];
-    expect(await playActionSound({
-      path: "/tmp/rascal-action.wav",
-      volume: 2,
-      readFile: async () => wav,
-      play: async (_bytes, volume, deviceId) => {
-        played.push({ volume, deviceId });
-      },
-    })).toBe("played");
-    expect(played).toEqual([{ volume: 1, deviceId: "" }]);
+    const secretPath = "/tmp/rascal-private-action.wav";
+    const id = holdActionSound(wav, "audio/wav");
+    const frame = actionSoundFrame(id, 1.4);
+    expect(frame).toEqual({ type: "action-sound", id, volume: 1 });
+    expect(JSON.stringify(frame)).not.toContain(secretPath);
+    expect(JSON.stringify(frame)).not.toContain("file");
 
-    const refused: string[] = [];
-    expect(await playActionSound({
-      path: "/tmp/notes.wav",
-      volume: 0.4,
-      readFile: async () => new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]),
-      play: async () => {
-        refused.push("played");
-      },
-    })).toBe("not-audio");
-    expect(refused).toEqual([]);
-    expect(await playActionSound({
-      path: "/tmp/gone.wav",
-      volume: 0.4,
-      readFile: async () => null,
-      play: async () => {
-        refused.push("played");
-      },
-    })).toBe("missing");
-  });
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/alerts`);
+    const received: string[] = [];
+    await new Promise<void>((resolve, reject) => {
+      ws.addEventListener("message", (event) => {
+        received.push(String(event.data));
+        if (received.length >= 2) resolve();
+      });
+      ws.addEventListener("error", () => reject(new Error("websocket failed")));
+      ws.addEventListener("open", () => {
+        server.broadcast(frame, "/ws/alerts");
+        server.broadcast({
+          type: "alert-play",
+          job: { id: "redeem-1", rewardId: "reward-1", title: "Hydrate", media: "audio", volume: 0.5, maxDurationMs: null, box: null },
+        }, "/ws/alerts");
+      });
+    });
+    expect(JSON.parse(received[0] ?? "{}")).toEqual(frame);
+    expect(JSON.parse(received[1] ?? "{}")).toEqual({
+      type: "alert-play",
+      job: { id: "redeem-1", rewardId: "reward-1", title: "Hydrate", media: "audio", volume: 0.5, maxDurationMs: null, box: null },
+    });
 
-  it("does not use the message chime, a sink id, or the redeem alert socket", () => {
-    const root = process.cwd();
-    const player = readFileSync(path.join(root, "src/renderer/action-sound.ts"), "utf8");
-    const chime = readFileSync(path.join(root, "src/renderer/chat-sound.ts"), "utf8");
-    const overlay = readFileSync(path.join(root, "src/main/redeems/overlay-page.ts"), "utf8");
-    const alerts = readFileSync(path.join(root, "src/main/redeems/engine.ts"), "utf8");
-    const runner = readFileSync(path.join(root, "src/main/actions/runner.ts"), "utf8");
-    const desk = readFileSync(path.join(root, "src/main/runtime-chat.ts"), "utf8");
-    expect(player).not.toContain("playChatChime");
-    expect(player).not.toContain("buildChimeWav");
-    expect(player).not.toContain("setSinkId");
-    expect(player).not.toContain("chatAlert");
-    expect(player).toContain("new Audio()");
-    expect(player).toContain("new AudioContext()");
-    expect(overlay).toContain('document.createElement("audio")');
-    expect(overlay).not.toContain("setSinkId");
-    expect(chime).not.toContain("action-sound");
-    expect(chime).not.toContain("playActionSound");
-    expect(runner).not.toContain("playChatChime");
-    expect(runner).not.toContain("chatAlert");
-    expect(desk).not.toContain("chatAlert.outputDeviceId");
-    expect(alerts).not.toContain("action-sound");
-    expect(alerts).toContain('broadcast({ type: "alert-stop" }');
+    const played = await fetch(`http://127.0.0.1:${port}/overlay/action-sound/${id}`);
+    expect(played.status).toBe(200);
+    expect(played.headers.get("content-type")).toBe("audio/wav");
+    expect(played.headers.get("cache-control")).toBe("no-store");
+    expect(Buffer.from(await played.arrayBuffer())).toEqual(Buffer.from(wav));
+    expect((await fetch(`http://127.0.0.1:${port}/overlay/action-sound/${"ab".repeat(16)}`)).status).toBe(404);
+    expect((await fetch(`http://127.0.0.1:${port}/overlay/action-sound/..%2Fetc%2Fpasswd`)).status).toBe(404);
+    expect((await raw(port, `/overlay/action-sound/${id}`, { Host: "evil.example" })).status).toBe(403);
+    expect((await raw(port, `/overlay/action-sound/${id}`, { Host: `127.0.0.1:${port}`, Origin: "https://evil.example" })).status).toBe(403);
+    ws.close();
+    await server.stop();
   });
 });
+
+function raw(port: number, path: string, headers: Record<string, string>): Promise<{ status: number }> {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: "127.0.0.1", port, path, headers }, (res) => {
+      res.resume();
+      res.on("end", () => resolve({ status: res.statusCode ?? 0 }));
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
