@@ -1,13 +1,6 @@
 import crypto from "node:crypto";
+import { checkHookUrl as sharedCheckHookUrl, redactHookUrl } from "../../../src/shared/hook-url.ts";
 import { normalizeKeywords } from "./keywords.ts";
-import {
-  classifyLiteral,
-  isAmbiguousIp,
-  isBlockedHookName,
-  isSingleLabel,
-  literalAllowed,
-  normalizeHost,
-} from "./hook-guard.ts";
 import type { ChatLine, RuntimeMemory, UserLevel } from "./model.ts";
 import { normalizePlatformTarget, targetsPlatform, type PlatformTarget } from "../../../src/shared/platform/target.ts";
 
@@ -108,42 +101,12 @@ export function normalizeHook(value: unknown): ChatHook | null {
   };
 }
 
-/**
- * https to a public name, or http for this machine.
- * Set RASCAL_HOOK_PRIVATE_HTTP=1 to also allow http to an RFC1918 address or a
- * single-label name such as another container. Link-local, metadata, and
- * non-canonical IP spellings stay blocked. The connect path checks DNS again.
- */
+/** Same address rules as the shared check. Private http follows the existing hook env. */
 export function checkHookUrl(value: string, allowPrivateHttp = process.env.RASCAL_HOOK_PRIVATE_HTTP === "1"): string {
-  const text = value.trim();
-  if (!text || text.length > 300) return "";
-  let url: URL;
-  try {
-    url = new URL(text);
-  } catch {
-    return "";
-  }
-  if (url.username || url.password) return "";
-  if (url.protocol !== "http:" && url.protocol !== "https:") return "";
-  const hostname = normalizeHost(url.hostname);
-  if (!hostname || isBlockedHookName(hostname) || isAmbiguousIp(hostname)) return "";
-  const literal = classifyLiteral(hostname);
-  if (literal) return literalAllowed(literal, url.protocol, allowPrivateHttp) ? url.toString() : "";
-  if (url.protocol === "https:") return url.toString();
-  if (hostname === "localhost") return url.toString();
-  if (allowPrivateHttp && isSingleLabel(hostname)) return url.toString();
-  return "";
+  return sharedCheckHookUrl(value, allowPrivateHttp);
 }
 
-/** Origin and path only. Query strings stay out of logs. */
-export function redactHookUrl(value: string): string {
-  try {
-    const url = new URL(value);
-    return `${url.origin}${url.pathname}`;
-  } catch {
-    return "invalid url";
-  }
-}
+export { redactHookUrl };
 
 export interface SentLine {
   platform: string;

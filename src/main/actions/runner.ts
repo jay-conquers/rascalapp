@@ -49,6 +49,7 @@ export class ActionRunner {
     };
     post: (text: string, platforms: ActionSayPlatform[]) => Promise<ActionSayResult>;
     play?: (sound: { path: string; volume: number }) => Promise<void>;
+    hook?: (call: { url: string; method: "GET" | "POST" | "PUT" | "PATCH"; body: string }) => Promise<{ code: string }>;
     show?: (clip: {
       path: string;
       volume: number;
@@ -245,6 +246,23 @@ export class ActionRunner {
         }
       }
       if (posted) this.remember("", event.kind, "chat", "posted");
+      return;
+    }
+    if (step.type === "webhook") {
+      if (step.run !== true) {
+        this.remember(step.id, event.kind, "webhook", "reason" in step ? step.reason : "skipped");
+        return;
+      }
+      const send = this.deps.hook;
+      if (!send) {
+        this.remember(step.id, event.kind, "webhook", "unavailable");
+        return;
+      }
+      const call = { url: step.url, method: step.method, body: step.body };
+      void send(call).then(
+        (result) => this.remember(step.id, event.kind, "webhook", result.code),
+        () => this.remember(step.id, event.kind, "webhook", "failed"),
+      );
       return;
     }
     if (step.type !== "sound") return;
