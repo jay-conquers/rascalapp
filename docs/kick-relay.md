@@ -40,7 +40,7 @@ The relay listens on port 8790 inside the compose network. Caddy publishes HTTPS
 
 `https://<your-host>/healthz` is the bot. The relay's own check is `http://127.0.0.1:8790/healthz` inside the container and returns `{"ok":true,"service":"relay"}`.
 
-Ko-fi and Fourthwall stay off until their variables are set. `KOFI_VERIFICATION_TOKEN` is the token Ko-fi shows. `FOURTHWALL_WEBHOOK_SECRET` is the shop webhook secret. A blank variable makes that path answer 404. The relay does not log the token, the secret, the raw body, or an email. A verified payment is kept in memory for 10 minutes. Rascal on a computer does not turn it into an action yet.
+Ko-fi and Fourthwall stay off until their variables are set. `KOFI_VERIFICATION_TOKEN` is the token Ko-fi shows. `FOURTHWALL_WEBHOOK_SECRET` is the shop webhook secret. A blank variable makes that path answer 404. The relay does not log the token, the secret, the raw body, or an email. A verified payment is kept in memory for 10 minutes. When actions are on and the desktop has the relay address and secret, Rascal opens its own socket and turns that payment into one action. A repeat within 48 hours is ignored.
 
 The image can also be built on its own:
 

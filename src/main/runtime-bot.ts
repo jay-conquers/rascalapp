@@ -63,6 +63,7 @@ export class RuntimeBot extends RuntimeChat {
       void this.kick.open();
       void getBot()?.service.reconnectPlatform("kick");
     }
+    this.syncTips();
     if (platformsChanged) {
       const sendTargets = sendTargetsForSelection(next.platforms, next.sendTargets);
       if (
@@ -467,6 +468,7 @@ export class RuntimeBot extends RuntimeChat {
       void this.kick.open();
       void getBot()?.service.reconnectPlatform("kick");
     }
+    this.syncTips();
     return this.kickDeskState();
   }
 

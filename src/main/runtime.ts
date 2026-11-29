@@ -33,6 +33,7 @@ export class Runtime extends RuntimeBot {
       this.armStreamPoll();
     }
     await this.syncBotPlatforms();
+    this.syncTips();
     this.log.info(`${brand.slug} started`, {
       version: this.version,
       overlayPort: port,
@@ -42,6 +43,7 @@ export class Runtime extends RuntimeBot {
 
 
   async stop(): Promise<void> {
+    this.stopTips();
     this.disarmStreamPoll();
     this.disarmViewerPoll();
     this.disarmChatterPoll();

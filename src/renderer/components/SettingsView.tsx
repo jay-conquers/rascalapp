@@ -38,7 +38,7 @@ function TipsSetup({ relayUrl }: { relayUrl: string }) {
   return (
     <>
       <p className="count">
-        Ko-fi and Fourthwall can notify the relay you run. This window does not store their tokens. This computer does not turn those payments into actions yet.
+        Ko-fi and Fourthwall can notify the relay you run. This window does not store their tokens. When actions are on, and the relay address and secret are set under Platforms, a verified payment becomes an action.
       </p>
       <h4>Ko-fi</h4>
       <p>1. On the relay, set KOFI_VERIFICATION_TOKEN to the token Ko-fi shows. Leave it on the relay. Do not paste it here.</p>
@@ -50,7 +50,7 @@ function TipsSetup({ relayUrl }: { relayUrl: string }) {
       <p>3. Only a completed donation is kept. The signature is checked. The email is not kept.</p>
       <h4>StreamElements and Streamlabs</h4>
       <p>Not available yet. There is no token field and no connect button.</p>
-      <p className="count">A verified payment stays in the relay memory for 10 minutes. It is not an action until this computer listens for it.</p>
+      <p className="count">Rascal listens on its own connection while actions are on. A repeat within 48 hours is ignored. The relay still keeps a payment in memory for 10 minutes if this window was closed.</p>
     </>
   );
 }
