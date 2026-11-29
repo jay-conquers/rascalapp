@@ -271,6 +271,7 @@ describe("actions wiring", () => {
     for (const root of roots) {
       for (const file of walk(root)) {
         if (file.endsWith(`${path.sep}actions.ts`)) continue;
+        if (file.endsWith(`${path.sep}actions-form.ts`)) continue;
         if (file.includes(`${path.sep}main${path.sep}actions${path.sep}`)) continue;
         const text = readFileSync(file, "utf8");
         expect(text, file).not.toMatch(/from ["'][^"']*\/actions["']/);

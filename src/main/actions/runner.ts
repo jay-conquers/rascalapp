@@ -38,6 +38,8 @@ export class ActionRunner {
   private memory: ActionMemory = emptyActionMemory();
   private queue: ActionQueue = emptyQueue();
   private chain: Promise<void> = Promise.resolve();
+  private breaker = false;
+  private notes: { at: number; ruleId: string; kind: string; step: string; result: string }[] = [];
 
   constructor(private readonly deps: {
     dir: string;
@@ -47,7 +49,16 @@ export class ActionRunner {
     };
     post: (text: string, platforms: ActionSayPlatform[]) => Promise<ActionSayResult>;
     play?: (sound: { path: string; volume: number }) => Promise<void>;
-    show?: (clip: { path: string; volume: number; durationMs: number; title: string; user: string; amount: string; text: string }) => Promise<void>;
+    show?: (clip: {
+      path: string;
+      volume: number;
+      durationMs: number;
+      title: string;
+      user: string;
+      amount: string;
+      text: string;
+      placement?: import("../../shared/redeems").VideoPlacement;
+    }) => Promise<void>;
     publish?: (frame: EventSocketFrame) => void;
     postingIds: () => string[];
     now?: () => number;
@@ -68,6 +79,14 @@ export class ActionRunner {
       actor: { id: redemption.userId, login: redemption.userLogin, displayName: redemption.userName },
     });
     if (event) this.offer(event);
+  }
+
+  activity(): { paused: boolean; log: { at: number; ruleId: string; kind: string; step: string; result: string }[] } {
+    return { paused: this.breaker, log: this.notes.slice(-40) };
+  }
+
+  clearBreaker(): void {
+    this.breaker = false;
   }
 
   settled(): Promise<void> {
@@ -124,6 +143,8 @@ export class ActionRunner {
     this.queue = decision.queue;
     if (decision.type === "none") return;
     if (decision.type === "trip") {
+      this.breaker = true;
+      this.remember("", event.kind, "", "paused");
       this.disable(raw, file);
       this.deps.log.info("actions paused", { reason: "rate" });
       return;
@@ -133,6 +154,11 @@ export class ActionRunner {
         this.deps.log.error("action failed", { message: redactError(err) });
       });
     }
+  }
+
+  private remember(ruleId: string, kind: string, step: string, result: string): void {
+    this.notes.push({ at: Date.now(), ruleId, kind, step, result });
+    if (this.notes.length > 200) this.notes.splice(0, this.notes.length - 200);
   }
 
   private emitFrame(frame: EventSocketFrame | null): void {
@@ -190,6 +216,7 @@ export class ActionRunner {
         durationMs: step.durationMs,
       });
       this.emitFrame(alert);
+      this.remember(step.id, event.kind, "alert", step.path ? "show" : "text");
       if (step.path && this.deps.show) {
         await this.deps.show({
           path: step.path,
@@ -199,6 +226,7 @@ export class ActionRunner {
           user: alert.alert.user,
           amount: alert.alert.amount,
           text: alert.alert.text,
+          placement: step.placement,
         });
       }
       return;
@@ -206,10 +234,17 @@ export class ActionRunner {
     if (step.type === "chat" && step.run === true) {
       const result = await this.deps.post(step.text, step.platforms);
       const at = this.now();
+      let posted = false;
       for (const one of result.results) {
-        if (one.posted && one.sentText) this.memory = rememberSent(this.memory, one.platform, one.sentText, at);
-        else if (one.reason) this.deps.log.info("action chat skipped", { platform: one.platform, reason: one.reason });
+        if (one.posted && one.sentText) {
+          posted = true;
+          this.memory = rememberSent(this.memory, one.platform, one.sentText, at);
+        } else if (one.reason) {
+          this.deps.log.info("action chat skipped", { platform: one.platform, reason: one.reason });
+          this.remember("", event.kind, "chat", one.reason);
+        }
       }
+      if (posted) this.remember("", event.kind, "chat", "posted");
       return;
     }
     if (step.type !== "sound") return;
@@ -222,6 +257,7 @@ export class ActionRunner {
       return;
     }
     await this.deps.play({ path: step.path, volume: step.volume });
+    this.remember("", event.kind, "sound", "played");
   }
 
   private finish(id: string): void {

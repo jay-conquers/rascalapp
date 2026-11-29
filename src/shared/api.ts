@@ -8,6 +8,7 @@ import type { TtsPanel } from "./tts";
 import type { FeedToggles } from "./feed-toggles";
 import type { SendTargets } from "./send-targets";
 import type { ChatAlertSettings } from "./chat-alert";
+import type { EditorRule } from "./actions-form";
 import type { TabSettings } from "./desk-tabs";
 import type { Appearance } from "./appearance";
 import type { PlatformSelection } from "./platform/selection";
@@ -40,6 +41,15 @@ export interface SettingsPatch {
   appearance?: Appearance;
 }
 
+export interface ActionsScreen {
+  enabled: boolean;
+  refused: boolean;
+  message: string;
+  paused: boolean;
+  rules: EditorRule[];
+  log: { at: number; ruleId: string; kind: string; step: string; result: string }[];
+}
+
 export interface RascalApi {
   getSnapshot(): Promise<AppSnapshot>;
   onEvent(listener: (event: AppEvent) => void): () => void;
@@ -64,7 +74,14 @@ export interface RascalApi {
   testRedeem(rewardId: string, mapping?: RedeemMapping): Promise<void>;
   skipAlert(): Promise<RedeemSnapshot>;
   clearAlerts(): Promise<RedeemSnapshot>;
-  pickMediaFile(kind: "video" | "sound"): Promise<string | null>;
+  pickMediaFile(kind: "video" | "sound" | "image" | "clip"): Promise<string | null>;
+  actionsState(): Promise<ActionsScreen>;
+  actionsSetEnabled(enabled: boolean): Promise<ActionsScreen>;
+  actionsSave(rules: EditorRule[]): Promise<ActionsScreen>;
+  actionsPanic(): Promise<ActionsScreen>;
+  actionsTest(rule: EditorRule): Promise<void>;
+  actionsSkip(): Promise<void>;
+  actionsClear(): Promise<void>;
   pickChatSound(): Promise<string | null>;
   readChatSound(filePath: string): Promise<Uint8Array>;
   saveChatPreset(preset: ChatOverlayStyle): Promise<ChatOverlayFile>;

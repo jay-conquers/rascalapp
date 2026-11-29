@@ -17,7 +17,7 @@
 
 import { isPlatformEnabled, platformLabel, type PlatformSelection } from "./platform/selection";
 
-export type DeskView = "desk" | "settings" | "redeems" | "stream" | "chat" | "tts" | "bot";
+export type DeskView = "desk" | "settings" | "redeems" | "stream" | "chat" | "tts" | "bot" | "actions";
 
 export interface DeskTab {
   id: string;
@@ -40,6 +40,7 @@ export const DESK_TABS: readonly DeskTab[] = [
   { id: "overlay", label: "Chat overlay", view: "chat", locked: false },
   { id: "tts", label: "TTS", view: "tts", locked: false },
   { id: "bot", label: "Bot", view: "bot", locked: false },
+  { id: "actions", label: "Actions", view: "actions", locked: false },
 ];
 
 /** Tab ids the user hid, in bar order. Chat is never included. Empty shows every tab. */
@@ -114,11 +115,22 @@ export function tabChosen(tabs: TabSettings | undefined, id: string): boolean {
   return !parseTabs(tabs ?? defaultTabs()).hidden.includes(id);
 }
 
+export interface TabGate {
+  /** Actions stays out of the bar until the Settings checkbox is on. */
+  actions?: boolean;
+}
+
 /** True when the button belongs in the bar: the user left it on, and its platform is on. */
-export function tabInBar(tabs: TabSettings | undefined, platforms: PlatformSelection | undefined, id: string): boolean {
+export function tabInBar(
+  tabs: TabSettings | undefined,
+  platforms: PlatformSelection | undefined,
+  id: string,
+  gate?: TabGate,
+): boolean {
   if (!tabChosen(tabs, id)) return false;
   const tab = DESK_TABS.find((entry) => entry.id === id);
   if (!tab) return false;
+  if (tab.id === "actions" && gate?.actions !== true) return false;
   if (tab.platform && !isPlatformEnabled(platforms, tab.platform)) return false;
   return true;
 }
@@ -135,9 +147,14 @@ export function platformGateNote(tab: DeskTab, tabs: TabSettings | undefined, pl
 }
 
 /** Settings stays open. A hidden or platform-gated panel falls back to Chat. */
-export function resolveDeskView(view: string, tabs: TabSettings | undefined, platforms: PlatformSelection | undefined): DeskView {
+export function resolveDeskView(
+  view: string,
+  tabs: TabSettings | undefined,
+  platforms: PlatformSelection | undefined,
+  gate?: TabGate,
+): DeskView {
   if (view === "settings") return "settings";
   const tab = DESK_TABS.find((entry) => entry.view === view);
-  if (tab && tabInBar(tabs, platforms, tab.id)) return tab.view;
+  if (tab && tabInBar(tabs, platforms, tab.id, gate)) return tab.view;
   return "desk";
 }

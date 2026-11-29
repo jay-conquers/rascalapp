@@ -6,6 +6,7 @@
 import { sanitizeOutputDeviceId } from "./audio-output";
 import { alertClipKind } from "./alert-media";
 import { isSafeSoundPath } from "./chat-alert";
+import { normalizePlacement, type VideoPlacement } from "./redeems";
 import { sanitizeEventText, STREAM_EVENT_KINDS, type StreamEvent, type StreamEventKind } from "./stream-event";
 
 export const ACTIONS_VERSION = 1;
@@ -65,6 +66,8 @@ export interface ActionAlertStep {
   durationMs: number;
   /** Empty means text only. A local audio, image, or video file otherwise. */
   path: string;
+  volume: number | null;
+  placement?: VideoPlacement;
 }
 
 export interface ActionWebhookStep {
@@ -228,12 +231,16 @@ function normalizeStep(value: unknown): ActionStep | null {
   }
   if (row.type === "alert") {
     const rawPath = typeof row.path === "string" ? row.path.trim() : "";
+    const path = alertClipKind(rawPath) ? rawPath : "";
+    const volume = typeof row.volume === "number" && Number.isFinite(row.volume) ? clamp(row.volume, 0, 1) : null;
     return {
       id,
       type: "alert",
       title: sanitizeEventText(row.title, TEMPLATE_MAX),
       durationMs: clampInt(row.durationMs, 1_000, 30_000, 5_000),
-      path: alertClipKind(rawPath) ? rawPath : "",
+      path,
+      volume,
+      placement: alertClipKind(path) === "video" ? normalizePlacement(row.placement) : undefined,
     };
   }
   if (row.type === "webhook") {
@@ -372,7 +379,7 @@ export type PlannedStep =
   | { id: string; type: "chat"; run: false; reason: "empty" | "refused" | "no-platform" }
   | { id: string; type: "sound"; run: true; path: string; volume: number; outputDeviceId: string }
   | { id: string; type: "sound"; run: false; reason: "unsafe-path" }
-  | { id: string; type: "alert"; run: true; title: string; durationMs: number; path: string; volume: number }
+  | { id: string; type: "alert"; run: true; title: string; durationMs: number; path: string; volume: number; placement?: VideoPlacement }
   | { id: string; type: "webhook"; run: true; url: string }
   | { id: string; type: "feature"; run: false; feature: string }
   | { id: string; type: string; run: false };
@@ -473,7 +480,8 @@ function planSteps(rule: ActionRule, event: StreamEvent, sound: { volume: number
         title: title.ok ? title.text : "Alert",
         durationMs: step.durationMs,
         path: step.path,
-        volume: sound.volume,
+        volume: step.volume ?? sound.volume,
+        placement: step.placement,
       };
     }
     if (step.type === "webhook" && !("preserved" in step)) {

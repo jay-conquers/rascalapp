@@ -42,12 +42,14 @@ export function DeskTabs({
   view,
   tabs,
   platforms,
+  actionsEnabled = false,
   onOpen,
   onHide,
 }: {
   view: DeskView;
   tabs: TabSettings;
   platforms: PlatformSelection;
+  actionsEnabled?: boolean;
   onOpen: (view: DeskView) => void;
   onHide: (id: string) => void;
 }) {
@@ -74,7 +76,7 @@ export function DeskTabs({
     };
   }, [menu]);
 
-  const buttons = DESK_TABS.filter((tab) => !tab.locked && tabInBar(tabs, platforms, tab.id));
+  const buttons = DESK_TABS.filter((tab) => !tab.locked && tabInBar(tabs, platforms, tab.id, { actions: actionsEnabled }));
   return (
     <>
       {buttons.map((tab) => (
@@ -114,20 +116,23 @@ export function DeskTabs({
 export function TabPicker({
   tabs,
   platforms,
+  actionsEnabled = false,
   onToggle,
 }: {
   tabs: TabSettings;
   platforms: PlatformSelection;
+  actionsEnabled?: boolean;
   onToggle: (id: string, shown: boolean) => void;
 }) {
   return (
     <div className="tab-picker" data-testid="tab-picker">
-      {DESK_TABS.map((tab) => {
+      {DESK_TABS.filter((tab) => tab.id !== "actions" || actionsEnabled).map((tab) => {
         const note = platformGateNote(tab, tabs, platforms);
         return (
           <CheckRow key={tab.id} id={`tab-${tab.id}`} checked={tabChosen(tabs, tab.id)} disabled={tab.locked} onChange={(checked) => onToggle(tab.id, checked)}>
             {tab.label}
             {tab.locked ? <span className="count"> {CHAT_ALWAYS_NOTE}</span> : null}
+            {tab.id === "actions" ? <span className="count"> Hiding this leaves actions running. Turn them off under Alerts.</span> : null}
             {note ? <span className="count"> {note}</span> : null}
           </CheckRow>
         );
