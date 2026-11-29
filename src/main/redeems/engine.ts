@@ -41,6 +41,7 @@ export class RedeemEngine {
   private removeAuth: (() => void) | null = null;
   private removeSocket: (() => void) | null = null;
   private removeSocketClose: (() => void) | null = null;
+  private removeText: (() => void) | null = null;
   private readonly overlay: { html: string; hash: string };
   private staleOverlay = false;
 
@@ -109,7 +110,7 @@ export class RedeemEngine {
       else if (this.playing) this.pushCurrent();
       this.publish();
     });
-    server.onClientText((text) => {
+    this.removeText = server.onClientText((text) => {
       let message: { type?: string; overlayHash?: string };
       try {
         message = JSON.parse(text) as { type?: string; overlayHash?: string };
@@ -140,6 +141,8 @@ export class RedeemEngine {
     this.removeAuth?.();
     this.removeSocket?.();
     this.removeSocketClose?.();
+    this.removeText?.();
+    this.removeText = null;
   }
 
   snapshot(): RedeemSnapshot {
