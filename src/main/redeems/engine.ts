@@ -475,21 +475,7 @@ export class RedeemEngine {
   }
 
   private push(job: AlertJob): void {
-    this.ctx.server.broadcast(
-      {
-        type: "alert-play",
-        job: {
-          id: job.id,
-          rewardId: job.rewardId,
-          title: job.title,
-          media: mediaKind(job.filePath, job.action),
-          volume: job.volume / 100,
-          maxDurationMs: job.maxDurationMs,
-          box: mediaKind(job.filePath, job.action) === "audio" ? null : placementBox(normalizePlacement(job.placement)),
-        },
-      },
-      "/ws/alerts",
-    );
+    this.ctx.server.broadcast(redeemAlertPlay(job), "/ws/alerts");
   }
 
   private async fulfill(rewardId: string, redemptionId: string): Promise<void> {
@@ -597,6 +583,34 @@ export class RedeemEngine {
     const auth = this.ctx.auth.state();
     return auth.loggedIn && auth.userId ? { userId: auth.userId } : null;
   }
+}
+
+/** The redeem frame OBS already understands. Field names and values stay as they are. */
+export function redeemAlertPlay(job: AlertJob): {
+  type: "alert-play";
+  job: {
+    id: string;
+    rewardId: string;
+    title: string;
+    media: "video" | "audio" | "image";
+    volume: number;
+    maxDurationMs: number | null;
+    box: ReturnType<typeof placementBox> | null;
+  };
+} {
+  const media = mediaKind(job.filePath, job.action);
+  return {
+    type: "alert-play",
+    job: {
+      id: job.id,
+      rewardId: job.rewardId,
+      title: job.title,
+      media,
+      volume: job.volume / 100,
+      maxDurationMs: job.maxDurationMs,
+      box: media === "audio" ? null : placementBox(normalizePlacement(job.placement)),
+    },
+  };
 }
 
 function mediaKind(filePath: string, action: "video" | "sound"): "video" | "audio" | "image" {

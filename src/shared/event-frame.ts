@@ -1,0 +1,99 @@
+import { sanitizeEventText, STREAM_EVENT_KINDS, type StreamEvent, type StreamEventKind } from "./stream-event";
+
+const URL_TEXT = /[a-z][a-z0-9+.-]*:\/\/\S+/gi;
+const EMAIL_TEXT = /\b[^\s@]+@[^\s@]+\.[^\s@]+\b/g;
+const WINDOWS_PATH = /\b[A-Za-z]:\\[^\s"]+/g;
+const UNIX_PATH = /(?:^|\s)\/(?:[\w.@+-]+\/)+[\w.@+-]+/g;
+
+/** Plain text for a public frame. URLs, emails, and filesystem paths are removed. */
+export function scrubPublicText(value: string, max: number): string {
+  const cleaned = value.replace(URL_TEXT, "").replace(EMAIL_TEXT, "").replace(WINDOWS_PATH, "").replace(UNIX_PATH, " ");
+  return sanitizeEventText(cleaned, max).trim();
+}
+
+export interface StreamEventFrame {
+  v: 1;
+  type: "stream-event";
+  event: StreamEvent;
+}
+
+export interface AlertEventFrame {
+  v: 1;
+  type: "alert";
+  alert: {
+    v: 1;
+    id: string;
+    eventId: string;
+    title: string;
+    user: string;
+    amount: string;
+    text: string;
+    durationMs: number;
+  };
+}
+
+export type EventSocketFrame = StreamEventFrame | AlertEventFrame;
+
+/** A copy of one stream event with only the public fields. */
+export function streamEventFrame(event: StreamEvent): StreamEventFrame | null {
+  if (!STREAM_EVENT_KINDS.includes(event.kind)) return null;
+  const amount = event.amount;
+  return {
+    v: 1,
+    type: "stream-event",
+    event: {
+      v: 1,
+      id: scrubPublicText(event.id, 180),
+      sourceId: scrubPublicText(event.sourceId, 120),
+      kind: event.kind as StreamEventKind,
+      platform: event.platform,
+      provider: event.provider,
+      channel: scrubPublicText(event.channel, 40),
+      at: Number.isFinite(event.at) ? event.at : 0,
+      actor: {
+        id: scrubPublicText(event.actor.id, 80),
+        login: scrubPublicText(event.actor.login, 40),
+        displayName: scrubPublicText(event.actor.displayName, 40),
+      },
+      amount: amount
+        ? {
+            minor: Number.isInteger(amount.minor) && amount.minor >= 0 ? amount.minor : 0,
+            currency: scrubPublicText(amount.currency, 8),
+            display: scrubPublicText(amount.display, 40),
+          }
+        : null,
+      text: scrubPublicText(event.text, 200),
+      title: scrubPublicText(event.title, 80),
+      count: Number.isInteger(event.count) && event.count > 0 ? Math.min(event.count, 10_000) : 1,
+      test: event.test === true,
+      origin: event.origin === "shared" || event.origin === "replay" ? event.origin : "live",
+    },
+  };
+}
+
+/** Text-only alert. No sound path, image, or video bytes. */
+export function alertEventFrame(input: {
+  id: string;
+  eventId: string;
+  title: string;
+  user: string;
+  amount: string;
+  text: string;
+  durationMs: number;
+}): AlertEventFrame {
+  const duration = Number.isFinite(input.durationMs) ? Math.min(30_000, Math.max(1_000, Math.round(input.durationMs))) : 5_000;
+  return {
+    v: 1,
+    type: "alert",
+    alert: {
+      v: 1,
+      id: scrubPublicText(input.id, 180),
+      eventId: scrubPublicText(input.eventId, 180),
+      title: scrubPublicText(input.title, 200) || "Alert",
+      user: scrubPublicText(input.user, 40),
+      amount: scrubPublicText(input.amount, 40),
+      text: scrubPublicText(input.text, 200),
+      durationMs: duration,
+    },
+  };
+}
