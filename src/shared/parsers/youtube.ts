@@ -139,20 +139,51 @@ export function interpretPlayer(player: unknown): PlayerRead {
 }
 
 /**
- * Concurrent viewers from the watch page player, not videos.list.
- * YouTube puts the live concurrent count in videoDetails.viewCount while isLive is set.
- * A VOD view count is ignored so a past stream is not shown as live viewers.
+ * Concurrent viewers from the watch-page player.
+ * `videoDetails.viewCount` is the cumulative total and is never a live viewer count.
+ * The only page field that is concurrent is `liveBroadcastDetails.concurrentViewers`,
+ * and only while the player still says the broadcast is live.
  */
 export function readConcurrentViewers(player: unknown): number | null {
+  if (!interpretPlayer(player).live) return null;
   const root = asRecord(player);
-  const details = asRecord(root?.videoDetails);
-  const live = details?.isLive === true || details?.isLive === "true";
-  if (!live) return null;
-  const fromDetails = parseCount(details?.viewCount);
-  if (fromDetails !== null) return fromDetails;
   const micro = asRecord(asRecord(root?.microformat)?.playerMicroformatRenderer);
   const broadcast = asRecord(micro?.liveBroadcastDetails);
   return parseCount(broadcast?.concurrentViewers);
+}
+
+/** `videos.list` `liveStreamingDetails` for one video. `ended` means do not fall back to the page. */
+export interface LiveStreamingViewers {
+  count: number | null;
+  ended: boolean;
+}
+
+/**
+ * Concurrent viewers from a `videos.list` item.
+ * `actualEndTime` means the broadcast is over. A missing `liveStreamingDetails` object
+ * is not proof it ended, so the page fallback can still run. A missing `concurrentViewers`
+ * field is a missing count, not zero.
+ */
+export function readLiveStreamingViewers(item: unknown): LiveStreamingViewers {
+  const details = asRecord(asRecord(item)?.liveStreamingDetails);
+  if (!details) return { count: null, ended: false };
+  const ended = typeof details.actualEndTime === "string" && details.actualEndTime.trim().length > 0;
+  if (ended) return { count: null, ended: true };
+  return { count: parseCount(details.concurrentViewers), ended: false };
+}
+
+/**
+ * OAuth `concurrentViewers` wins. An ended broadcast clears the count.
+ * Otherwise the page's `liveBroadcastDetails.concurrentViewers` is the fallback.
+ * `api` null means the login could not answer.
+ */
+export function chooseConcurrentViewers(input: {
+  api: LiveStreamingViewers | null;
+  page: number | null;
+}): number | null {
+  if (input.api?.ended) return null;
+  if (typeof input.api?.count === "number") return input.api.count;
+  return input.page;
 }
 
 function parseCount(value: unknown): number | null {

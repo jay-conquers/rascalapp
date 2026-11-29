@@ -4,7 +4,15 @@ import {
   YOUTUBE_CLIENT_VERSION_FALLBACK,
   YOUTUBE_WEB_API_KEY_FALLBACK,
 } from "../defaults";
-import { detectLiveFromHtml, extractEmbeddedJson, parseLiveChatResponse, readConcurrentViewers, readLiveChatPage } from "../parsers/youtube";
+import {
+  chooseConcurrentViewers,
+  detectLiveFromHtml,
+  extractEmbeddedJson,
+  parseLiveChatResponse,
+  readConcurrentViewers,
+  readLiveChatPage,
+  type LiveStreamingViewers,
+} from "../parsers/youtube";
 import { nextYoutubeiPressure, rememberChatIds, youtubeiPollTargetMs, youtubeiWaitMs } from "../platform/youtubei";
 import { redactError } from "../redact";
 import type { ChatMessage, ModAction } from "../types";
@@ -47,6 +55,11 @@ export class YoutubeLive {
       onDeleteAuthor: (authorId: string) => void;
       onModAction?: (action: ModAction) => void;
       onViewers?: (count: number | null) => void;
+      /**
+       * Logged-in `videos.list`. Null means the login cannot answer, so the page fallback runs.
+       * An ended broadcast clears the count and does not use the page.
+       */
+      liveViewers?: (videoId: string) => Promise<LiveStreamingViewers | null>;
       onStatus: (status: { state: "idle" | "connecting" | "offline" | "live" | "reconnecting" | "error"; detail: string; videoId?: string; title?: string }) => void;
       onHealth?: (health: { ok: boolean; consecutiveFailures: number }) => void;
       log: PageReaderLog;
@@ -96,18 +109,20 @@ export class YoutubeLive {
           await sleep(20_000, signal);
           continue;
         }
-        if (typeof live.viewers === "number") this.deps.onViewers?.(live.viewers);
         this.deps.onStatus({
           state: "live",
           detail: live.title || "Live",
           videoId: live.videoId,
           title: live.title,
         });
+        await this.publishViewers(live.videoId, signal, live.viewers ?? null);
+        this.viewersAt = Date.now();
         this.deps.log.info("youtube live attached", { videoId: live.videoId });
         const session = live.token ? live : await openLiveChat(live, this.fetcher, signal);
         backoff = 3_000;
         const ended = await this.poll(session, signal);
         if (!ended) return;
+        this.deps.onViewers?.(null);
         this.deps.onStatus({ state: "offline", detail: "Stream ended. Watching for the next one." });
         await sleep(15_000, signal);
       } catch (err) {
@@ -187,7 +202,10 @@ export class YoutubeLive {
       void this.maybeViewers(session.videoId, signal);
       this.noteReader(true);
       pressure = nextYoutubeiPressure(pressure, "ok");
-      if (parsed.ended || !parsed.continuation) return true;
+      if (parsed.ended || !parsed.continuation) {
+        this.deps.onViewers?.(null);
+        return true;
+      }
       token = parsed.continuation.token;
       suggested = parsed.continuation.timeoutMs;
       await sleep(youtubeiWaitMs({ targetMs: this.pollMs, suggestedMs: suggested, pressure }), signal);
@@ -198,17 +216,50 @@ export class YoutubeLive {
   private async maybeViewers(videoId: string, signal: AbortSignal): Promise<void> {
     if (Date.now() - this.viewersAt < 60_000) return;
     this.viewersAt = Date.now();
-    try {
-      const response = await this.fetcher(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, {
-        signal,
-        headers: pageHeaders(),
-      });
-      if (!response.ok) return;
-      const count = readConcurrentViewers(extractEmbeddedJson(await response.text(), "ytInitialPlayerResponse"));
-      if (count !== null) this.deps.onViewers?.(count);
-    } catch (err) {
-      if (this.stopped || isAbort(err)) return;
+    await this.publishViewers(videoId, signal);
+  }
+
+  /**
+   * Prefer the logged-in concurrent count. Fall back to the page only when that
+   * count is missing and the broadcast has not ended. A missing value clears the
+   * pill. A failed page fetch leaves the last concurrent count in place.
+   */
+  private async publishViewers(videoId: string, signal: AbortSignal, pageCount?: number | null): Promise<void> {
+    let api: LiveStreamingViewers | null = null;
+    if (this.deps.liveViewers) {
+      try {
+        api = await this.deps.liveViewers(videoId);
+      } catch (err) {
+        if (this.stopped || isAbort(err)) return;
+        api = null;
+      }
     }
+    if (this.stopped || signal.aborted) return;
+    if (api?.ended || typeof api?.count === "number") {
+      this.deps.onViewers?.(chooseConcurrentViewers({ api, page: null }));
+      return;
+    }
+    let page = pageCount;
+    if (page === undefined) {
+      try {
+        page = await this.fetchPageViewers(videoId, signal);
+      } catch (err) {
+        if (this.stopped || isAbort(err)) return;
+        return;
+      }
+    }
+    if (page === undefined || this.stopped || signal.aborted) return;
+    this.deps.onViewers?.(chooseConcurrentViewers({ api, page }));
+  }
+
+  /** Null when the page loaded and the concurrent field is missing. Undefined when the page could not be read. */
+  private async fetchPageViewers(videoId: string, signal: AbortSignal): Promise<number | null | undefined> {
+    const response = await this.fetcher(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, {
+      signal,
+      headers: pageHeaders(),
+    });
+    if (!response.ok) return undefined;
+    return readConcurrentViewers(extractEmbeddedJson(await response.text(), "ytInitialPlayerResponse"));
   }
 
   private noteReader(ok: boolean): void {

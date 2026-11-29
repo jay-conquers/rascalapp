@@ -1,3 +1,4 @@
+import { appearanceFrom } from "../shared/appearance";
 import type { SettingsPatch } from "../shared/api";
 import { asRecord } from "../shared/record";
 
@@ -18,6 +19,9 @@ export function asSettingsPatch(value: unknown): SettingsPatch {
   if (row.chatAlert && typeof row.chatAlert === "object") patch.chatAlert = row.chatAlert as SettingsPatch["chatAlert"];
   if (row.platforms && typeof row.platforms === "object") patch.platforms = row.platforms as SettingsPatch["platforms"];
   if (row.tabs && typeof row.tabs === "object") patch.tabs = row.tabs as SettingsPatch["tabs"];
+  if (row.appearance === "dark" || row.appearance === "light" || row.appearance === "system") {
+    patch.appearance = appearanceFrom(row.appearance);
+  }
   return patch;
 }
 

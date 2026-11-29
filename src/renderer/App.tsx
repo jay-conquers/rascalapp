@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { applyDocumentTheme } from "./appearance";
 import type { ChatOverlayFile } from "../shared/chat-overlay";
 import { defaultChatOverlayFile } from "../shared/chat-overlay";
 import type { RedeemSnapshot } from "../shared/redeems";
@@ -41,7 +42,7 @@ export function App() {
   const [redeems, setRedeems] = useState<RedeemSnapshot | null>(null);
   const [chatOverlay, setChatOverlay] = useState<ChatOverlayFile>(defaultChatOverlayFile());
   const [toast, setToast] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
-  const [version, setVersion] = useState("0.11.0");
+  const [version, setVersion] = useState("");
   const [modLog, setModLog] = useState<ModAction[]>([]);
   const [modOpen, setModOpen] = useState(false);
   const sendSeq = useRef(0);
@@ -129,6 +130,15 @@ export function App() {
       .catch(() => setBridgeError(true));
     return unsubscribe;
   }, []);
+
+  useEffect(() => {
+    if (!settings) return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => applyDocumentTheme(settings.appearance, media.matches, document.documentElement);
+    apply();
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [settings]);
 
   useEffect(() => {
     if (!settings) return;

@@ -238,7 +238,7 @@ describe("desk tab window", () => {
         settings,
         auth: AUTH,
         status: STATUS,
-        version: "0.11.0",
+        version: "0.14.5",
         onSave: async () => undefined,
         onLogin: () => undefined,
         onLogout: () => undefined,

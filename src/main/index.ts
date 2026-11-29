@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, dialog, globalShortcut, ipcMain, net, protocol, session, shell } from "electron";
+import { app, BrowserWindow, Menu, dialog, globalShortcut, ipcMain, nativeTheme, net, protocol, session, shell } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { brand, readBrandEnv } from "../shared/brand";
@@ -14,7 +14,9 @@ import { normalizePlacement, type RedeemMapping } from "../shared/redeems";
 import type { PlatformStreamDraft, StreamEditRequest } from "../shared/stream-edit";
 import type { StreamUpdate } from "../shared/types";
 import { asRecord } from "../shared/record";
+import type { Appearance } from "../shared/appearance";
 import { applyDesktopShell } from "./desktop-shell";
+import { themeSourceFor, windowBackground } from "./appearance";
 import { PAGE_CSP } from "./page-csp";
 
 protocol.registerSchemesAsPrivileged([
@@ -81,6 +83,7 @@ async function boot(): Promise<void> {
     alwaysOnTop: (value) => {
       if (win && !win.isDestroyed()) win.setAlwaysOnTop(value, "floating");
     },
+    appearance: (value) => applySavedAppearance(value),
   });
   try {
     await runtime.start();
@@ -111,8 +114,35 @@ function installDesktopShell(): void {
   });
 }
 
+function broadcastTheme(): void {
+  if (!win || win.isDestroyed()) return;
+  const dark = nativeTheme.shouldUseDarkColors;
+  win.setBackgroundColor(windowBackground(dark));
+  win.webContents.send("app:theme", dark ? "dark" : "light");
+}
+
+function applySavedAppearance(appearance: Appearance): void {
+  nativeTheme.themeSource = themeSourceFor(appearance);
+  broadcastTheme();
+}
+
+let themeChannelReady = false;
+
+function ensureThemeChannel(): void {
+  if (themeChannelReady) return;
+  themeChannelReady = true;
+  ipcMain.on("app:resolved-theme", (event) => {
+    event.returnValue = nativeTheme.shouldUseDarkColors ? "dark" : "light";
+  });
+  nativeTheme.on("updated", () => {
+    broadcastTheme();
+  });
+}
+
 function createWindow(runtime: Runtime): void {
   const settings = runtime.settings.load();
+  applySavedAppearance(settings.appearance);
+  ensureThemeChannel();
   const bounds = settings.windowBounds;
   win = new BrowserWindow({
     x: bounds?.x,
@@ -122,7 +152,7 @@ function createWindow(runtime: Runtime): void {
     minWidth: 760,
     minHeight: 560,
     show: false,
-    backgroundColor: "#121110",
+    backgroundColor: windowBackground(nativeTheme.shouldUseDarkColors),
     title: brand.displayName,
     autoHideMenuBar: true,
     icon: iconPath(),
@@ -140,6 +170,7 @@ function createWindow(runtime: Runtime): void {
   });
   win.setAlwaysOnTop(settings.alwaysOnTop, "floating");
   win.once("ready-to-show", () => win?.show());
+  win.webContents.on("did-finish-load", () => broadcastTheme());
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   const blockNavigation = (event: { preventDefault: () => void }, url: string) => {
     const devUrl = readBrandEnv("RENDERER_URL");

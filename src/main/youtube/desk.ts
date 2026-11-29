@@ -1,6 +1,8 @@
 import { readBrandEnv } from "../../shared/brand";
 import { youtubeSendStatus, type YoutubeSendStatus } from "../../shared/platform/youtube-send";
 import { YoutubeDataApi, isChatClosedError } from "../../shared/platform/youtube-api";
+import type { LiveStreamingViewers } from "../../shared/parsers/youtube";
+import { redactError } from "../../shared/redact";
 import { youtubeTitleBlock } from "../../shared/platform/youtube-broadcast";
 import {
   createYoutubeAuthRequest,
@@ -106,6 +108,21 @@ export class YoutubeDesk {
       login: this.prompt ? { verificationUri: this.prompt.url, expiresAt: this.prompt.expiresAt } : null,
       purpose: this.purpose,
     };
+  }
+
+  /**
+   * Concurrent viewers through the saved YouTube login.
+   * Null when nobody is signed in or the request failed, so the page reader can fall back.
+   * An ended broadcast is `{ ended: true }`, which clears the count instead of falling back.
+   */
+  async concurrentViewers(videoId: string): Promise<LiveStreamingViewers | null> {
+    if (!videoId.trim() || !this.sender()) return null;
+    try {
+      return await this.api().concurrentViewers(videoId);
+    } catch (err) {
+      this.log?.error("youtube viewer count failed", { message: redactError(err) });
+      return null;
+    }
   }
 
   /** Fetch the active or upcoming broadcast, then change its title. Not polled. */
