@@ -1,11 +1,7 @@
-import { resolveOutputDeviceId, sanitizeOutputDeviceId, type OutputDeviceList } from "./audio-output";
-
 /**
- * Which output an action sound should open.
- * A saved action device wins. An empty one uses the message-chime device.
- * An unplugged id falls back to the system default once the list is known.
+ * Redeem sounds do not choose an output. The alert overlay plays a plain
+ * audio element and never sets a sink, so viewers hear that page's default.
+ * An action sound uses the same device, then the system default if that play
+ * fails. Both are the empty device id. The message-chime device is not used.
  */
-export function chooseActionOutputDevice(actionDeviceId: string, chimeDeviceId: string, list: OutputDeviceList): string {
-  const preferred = sanitizeOutputDeviceId(actionDeviceId) || sanitizeOutputDeviceId(chimeDeviceId);
-  return resolveOutputDeviceId(preferred, list);
-}
+export const ACTION_SOUND_DEVICE = "";

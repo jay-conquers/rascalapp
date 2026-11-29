@@ -82,7 +82,6 @@ export function App() {
         void playActionSound({
           path: event.path,
           volume: event.volume,
-          outputDeviceId: event.outputDeviceId,
           readFile: async (filePath) => {
             try {
               return (await window.rascal?.readChatSound(filePath)) ?? null;

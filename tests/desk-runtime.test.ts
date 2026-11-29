@@ -214,7 +214,7 @@ describe("desk chat intake", () => {
     expect(core.log.lines.join("\n")).not.toContain("Thanks Ada");
   });
 
-  it("plays an action sound on the chime device and refuses a file that is not audio", async () => {
+  it("plays an action sound on the system default and refuses a file that is not audio", async () => {
     const { dir, runtime, internals, calls, events, types } = desk({ settings: { chatAlert: { outputDeviceId: "desk-speakers" } } });
     const sound = path.join(dir, "hello.wav");
     fs.writeFileSync(sound, buildChimeWav());
@@ -222,6 +222,7 @@ describe("desk chat intake", () => {
     writeJson(dir, "actions.json", {
       version: 1,
       enabled: true,
+      sound: { outputDeviceId: "headphones" },
       rules: [{
         id: "beep",
         name: "Beep",
@@ -241,7 +242,7 @@ describe("desk chat intake", () => {
     expect(types()).not.toContain("chat-alert");
     expect(calls.filter((call) => call.where.includes("chat/messages"))).toEqual([]);
     const played = events.find((event) => event.type === "action-sound");
-    expect(played).toMatchObject({ path: sound, volume: 0.7, outputDeviceId: "desk-speakers" });
+    expect(played).toMatchObject({ path: sound, volume: 0.7, outputDeviceId: "" });
 
     writeJson(dir, "actions.json", {
       version: 1,

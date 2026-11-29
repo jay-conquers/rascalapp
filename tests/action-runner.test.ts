@@ -147,9 +147,9 @@ describe("action runner", () => {
     expect(posted).toEqual(["ace asked with ice", "Asking"]);
   });
 
-  it("plays a sound step on the action device and still chats if that play fails", async () => {
+  it("plays a sound step without a chosen device and still chats if that play fails", async () => {
     const dir = tempDir("rascal-actions-");
-    const played: { path: string; volume: number; outputDeviceId: string }[] = [];
+    const played: { path: string; volume: number }[] = [];
     fs.writeFileSync(path.join(dir, "actions.json"), JSON.stringify({
       version: 1,
       enabled: true,
@@ -189,7 +189,7 @@ describe("action runner", () => {
     });
     runner.offerChat(line({ id: "f1", noticeKind: "follow" }));
     await runner.settled();
-    expect(played).toEqual([{ path: "/tmp/rascal-action.wav", volume: 0.25, outputDeviceId: "headphones" }]);
+    expect(played).toEqual([{ path: "/tmp/rascal-action.wav", volume: 0.25 }]);
     expect(posted).toEqual(["Hi Ada"]);
     expect(notes.join("\n")).toContain("unsafe-path");
     expect(notes.join("\n")).toContain("action failed");

@@ -18,8 +18,7 @@ import { redactError } from "../shared/redact";
 import { applyStreamEdits, commitKickChannel, commitYoutubeTitle, planStreamEdits, type PlatformStreamDraft, type StreamEditRequest, type StreamEditResult } from "../shared/stream-edit";
 import type { CategoryHit, ChatMessage, ModAction, StreamInfo, StreamUpdate } from "../shared/types";
 import { stoppedActionSay, type ActionSayPlatform } from "../../packages/bot/src/action-say.ts";
-import { chooseActionOutputDevice } from "../shared/action-sound";
-import { sanitizeOutputDeviceId } from "../shared/audio-output";
+import { ACTION_SOUND_DEVICE } from "../shared/action-sound";
 import { readChatSoundFile } from "./chat-sound-file";
 import { ActionRunner } from "./actions/runner";
 import { loadBotLink } from "./bot-link";
@@ -329,16 +328,14 @@ export class RuntimeChat extends RuntimeCore {
     return [...posters.botIds, ...posters.botNames, ...posters.selfIds, ...posters.selfNames];
   }
 
-  private async playActionSound(sound: { path: string; volume: number; outputDeviceId: string }): Promise<void> {
+  private async playActionSound(sound: { path: string; volume: number }): Promise<void> {
     try {
       readChatSoundFile(sound.path);
     } catch (err) {
       this.log.info("action sound skipped", { reason: soundSkipReason(redactError(err)) });
       return;
     }
-    const chime = sanitizeOutputDeviceId(this.settings.load().chatAlert.outputDeviceId);
-    const outputDeviceId = chooseActionOutputDevice(sound.outputDeviceId, chime, { ok: false, choices: [], labelsHidden: false });
-    this.emit({ type: "action-sound", path: sound.path, volume: sound.volume, outputDeviceId });
+    this.emit({ type: "action-sound", path: sound.path, volume: sound.volume, outputDeviceId: ACTION_SOUND_DEVICE });
   }
 
   private async postActionLine(text: string, platforms: ActionSayPlatform[]) {

@@ -44,7 +44,7 @@ export class ActionRunner {
       error: (message: string, fields?: Record<string, unknown>) => void;
     };
     post: (text: string, platforms: ActionSayPlatform[]) => Promise<ActionSayResult>;
-    play?: (sound: { path: string; volume: number; outputDeviceId: string }) => Promise<void>;
+    play?: (sound: { path: string; volume: number }) => Promise<void>;
     postingIds: () => string[];
     now?: () => number;
   }) {}
@@ -183,7 +183,7 @@ export class ActionRunner {
       this.deps.log.info("action sound skipped", { reason: "unavailable" });
       return;
     }
-    await this.deps.play({ path: step.path, volume: step.volume, outputDeviceId: step.outputDeviceId });
+    await this.deps.play({ path: step.path, volume: step.volume });
   }
 
   private finish(id: string): void {
