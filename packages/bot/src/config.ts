@@ -4,7 +4,9 @@ import { normalizeKeywords } from "./keywords.ts";
 import { normalizeQuotes, type Quote } from "./quotes.ts";
 import { normalizePlatformTarget, type PlatformTarget } from "../../../src/shared/platform/target.ts";
 import { defaultThanks, normalizeThanks, type ThanksSettings } from "./thanks.ts";
-import { asRecord, clampInt } from "./values.ts";
+import { asRecord, clampInt, commandName } from "./values.ts";
+
+export { commandName };
 
 export type { ChatHook, Quote, ThanksSettings };
 
@@ -351,10 +353,6 @@ export function normalizeFilters(value: unknown): BotFilters {
     permitSec: clampInt(row.permitSec, 5, 3600, 60),
     platforms: normalizePlatformTarget(row.platforms),
   };
-}
-
-export function commandName(value: string): string {
-  return value.trim().replace(/^!+/, "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 40);
 }
 
 function normalizeWord(value: unknown): FilterWord | null {

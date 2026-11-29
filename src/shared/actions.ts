@@ -270,30 +270,7 @@ export type ChatInterpolation = { ok: true; text: string } | { ok: false; reason
 
 /** Insert the fixed placeholders once. Viewer text is not scanned again. */
 export function interpolateActionChat(template: string, event: StreamEvent): ChatInterpolation {
-  const values = placeholderValues(event);
-  let out = "";
-  for (let i = 0; i < template.length; ) {
-    if (template[i] !== "{") {
-      out += template[i];
-      i += 1;
-      continue;
-    }
-    const end = template.indexOf("}", i + 1);
-    if (end === -1) {
-      out += template[i];
-      i += 1;
-      continue;
-    }
-    const name = template.slice(i + 1, end);
-    if (PLACEHOLDERS.includes(name as (typeof PLACEHOLDERS)[number])) {
-      out += values[name as (typeof PLACEHOLDERS)[number]];
-      i = end + 1;
-      continue;
-    }
-    out += template.slice(i, end + 1);
-    i = end + 1;
-  }
-  const text = sanitizeEventText(out, TEMPLATE_MAX).trim();
+  const text = sanitizeEventText(expandPlaceholders(template, placeholderValues(event)), TEMPLATE_MAX).trim();
   if (!text) return { ok: false, reason: "empty" };
   const first = [...text][0];
   if (first === "!" || first === "/" || first === ".") return { ok: false, reason: "refused" };
@@ -302,9 +279,16 @@ export function interpolateActionChat(template: string, event: StreamEvent): Cha
 
 /** Expand the fixed placeholders. Unknown braces stay as written. An empty template stays empty. */
 export function fillActionPlaceholders(template: string, event: StreamEvent): string {
-  const values = placeholderValues(event);
+  return expandPlaceholders(template, placeholderValues(event), ACTION_WEBHOOK_BODY_MAX);
+}
+
+function expandPlaceholders(
+  template: string,
+  values: Record<(typeof PLACEHOLDERS)[number], string>,
+  maxCodePoints?: number,
+): string {
   let out = "";
-  for (let i = 0; i < template.length && [...out].length < ACTION_WEBHOOK_BODY_MAX; ) {
+  for (let i = 0; i < template.length && (maxCodePoints === undefined || [...out].length < maxCodePoints); ) {
     if (template[i] !== "{") {
       out += template[i];
       i += 1;
@@ -325,7 +309,7 @@ export function fillActionPlaceholders(template: string, event: StreamEvent): st
     out += template.slice(i, end + 1);
     i = end + 1;
   }
-  return [...out].slice(0, ACTION_WEBHOOK_BODY_MAX).join("");
+  return maxCodePoints === undefined ? out : [...out].slice(0, maxCodePoints).join("");
 }
 
 export function unknownActionPlaceholder(template: string): string {
