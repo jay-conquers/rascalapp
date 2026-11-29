@@ -1,6 +1,5 @@
-import http from "node:http";
-import https from "node:https";
-import { chooseHookAddress, normalizeHost, resolveHookHost, type ResolvedAddress } from "../../../packages/bot/src/hook-guard.ts";
+import { chooseHookAddress, resolveHookHost, type ResolvedAddress } from "../../../packages/bot/src/hook-guard.ts";
+import { pinnedRequest, readResponseText } from "../../../packages/bot/src/pinned-request.ts";
 import type { ActionWebhookMethod } from "../../shared/actions.ts";
 import { checkHookUrl, webhookUrlProblem } from "../../shared/hook-url.ts";
 
@@ -57,7 +56,17 @@ export async function sendActionWebhook(
   try {
     response =
       fetchImpl === fetch && pin
-        ? await pinnedWebhook(target, pin, { method, headers, body, signal })
+        ? await pinnedRequest(target, pin, {
+            method,
+            headers,
+            body,
+            signal,
+            timeoutMs: WEBHOOK_TIMEOUT_MS,
+            limit: WEBHOOK_RESPONSE_LIMIT,
+            contentLength: "if-body",
+            tooLargeMessage: "too-large",
+            readError: () => new Error("unread"),
+          })
         : await fetchImpl(url, { method, headers, body: body || undefined, redirect: "manual", signal });
   } catch (err) {
     if (signal.aborted || (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError"))) {
@@ -70,7 +79,7 @@ export async function sendActionWebhook(
     return { ok: false, code: "redirect", message: "The address tried to redirect, so Rascal stopped." };
   }
   try {
-    await readLimited(response, WEBHOOK_RESPONSE_LIMIT);
+    await readResponseText(response, WEBHOOK_RESPONSE_LIMIT, "too-large");
   } catch {
     return { ok: false, code: "too-large", message: "The answer was too large, so Rascal stopped reading it." };
   }
@@ -85,96 +94,5 @@ async function discard(response: Response): Promise<void> {
     await response.body?.cancel();
   } catch {
     // The body is unused.
-  }
-}
-
-async function pinnedWebhook(
-  target: URL,
-  pin: ResolvedAddress,
-  init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal },
-): Promise<Response> {
-  const lib = target.protocol === "https:" ? https : http;
-  const headers: Record<string, string> = { ...init.headers, Host: target.host };
-  if (init.body) headers["Content-Length"] = String(Buffer.byteLength(init.body));
-  const request = lib.request({
-    host: pin.address,
-    port: target.port || undefined,
-    path: `${target.pathname}${target.search}`,
-    method: init.method,
-    headers,
-    servername: normalizeHost(target.hostname),
-    lookup: (_hostname, options, callback) => {
-      const done = typeof options === "function" ? options : callback;
-      done(null, pin.address, pin.family);
-    },
-  });
-  const response = await new Promise<http.IncomingMessage>((resolve, reject) => {
-    const fail = (err: Error) => reject(err);
-    if (init.signal.aborted) {
-      fail(abortError());
-      return;
-    }
-    init.signal.addEventListener("abort", () => request.destroy(abortError()), { once: true });
-    request.setTimeout(WEBHOOK_TIMEOUT_MS, () => {
-      const error = new Error("timeout");
-      error.name = "TimeoutError";
-      request.destroy(error);
-    });
-    request.once("error", fail);
-    request.once("response", (message) => {
-      request.off("error", fail);
-      resolve(message);
-    });
-    request.end(init.body);
-  });
-  const payload = await readIncoming(response, WEBHOOK_RESPONSE_LIMIT);
-  const responseHeaders = new Headers();
-  for (const [key, value] of Object.entries(response.headers)) {
-    if (typeof value === "string") responseHeaders.set(key, value);
-    else if (Array.isArray(value)) for (const item of value) responseHeaders.append(key, item);
-  }
-  return new Response(new Uint8Array(payload), { status: response.statusCode ?? 502, headers: responseHeaders });
-}
-
-function abortError(): Error {
-  const error = new Error("aborted");
-  error.name = "AbortError";
-  return error;
-}
-
-function readIncoming(response: http.IncomingMessage, limit: number): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    response.on("data", (chunk: Buffer) => {
-      size += chunk.length;
-      if (size > limit) {
-        response.destroy();
-        reject(new Error("too-large"));
-        return;
-      }
-      chunks.push(chunk);
-    });
-    response.on("end", () => resolve(Buffer.concat(chunks)));
-    response.on("error", () => reject(new Error("unread")));
-  });
-}
-
-async function readLimited(response: Response, limit: number): Promise<void> {
-  const reader = response.body?.getReader();
-  if (!reader) {
-    const text = await response.text();
-    if (text.length > limit) throw new Error("too-large");
-    return;
-  }
-  let size = 0;
-  while (true) {
-    const step = await reader.read();
-    if (step.done) break;
-    size += step.value.byteLength;
-    if (size > limit) {
-      await reader.cancel();
-      throw new Error("too-large");
-    }
   }
 }
