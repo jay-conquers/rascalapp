@@ -34,6 +34,46 @@ export interface AlertEventFrame {
 
 export type EventSocketFrame = StreamEventFrame | AlertEventFrame;
 
+export interface OverlayAlertMessage {
+  type: "overlay-alert";
+  media: "audio" | "image" | "video" | "";
+  clip: string;
+  volume: number;
+  durationMs: number;
+  title: string;
+  user: string;
+  amount: string;
+  text: string;
+}
+
+/** Page message for one action alert. `clip` is a loopback id, never a path. */
+export function overlayAlertMessage(input: {
+  media: "audio" | "image" | "video" | "";
+  clip: string;
+  volume: number;
+  durationMs: number;
+  title: string;
+  user: string;
+  amount: string;
+  text: string;
+}): OverlayAlertMessage {
+  const clip = /^[a-f0-9]{32}$/.test(input.clip) ? input.clip : "";
+  const media = clip ? input.media : "";
+  const duration = Number.isFinite(input.durationMs) ? Math.min(30_000, Math.max(1_000, Math.round(input.durationMs))) : 5_000;
+  const volume = Number.isFinite(input.volume) ? Math.min(1, Math.max(0, input.volume)) : 0;
+  return {
+    type: "overlay-alert",
+    media,
+    clip,
+    volume,
+    durationMs: duration,
+    title: scrubPublicText(input.title, 200),
+    user: scrubPublicText(input.user, 40),
+    amount: scrubPublicText(input.amount, 40),
+    text: scrubPublicText(input.text, 200),
+  };
+}
+
 /** A copy of one stream event with only the public fields. */
 export function streamEventFrame(event: StreamEvent): StreamEventFrame | null {
   if (!STREAM_EVENT_KINDS.includes(event.kind)) return null;

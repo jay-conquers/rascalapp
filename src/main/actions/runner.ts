@@ -47,6 +47,7 @@ export class ActionRunner {
     };
     post: (text: string, platforms: ActionSayPlatform[]) => Promise<ActionSayResult>;
     play?: (sound: { path: string; volume: number }) => Promise<void>;
+    show?: (clip: { path: string; volume: number; durationMs: number; title: string; user: string; amount: string; text: string }) => Promise<void>;
     publish?: (frame: EventSocketFrame) => void;
     postingIds: () => string[];
     now?: () => number;
@@ -179,7 +180,7 @@ export class ActionRunner {
 
   private async runStep(step: ActionJob["steps"][number], event: StreamEvent): Promise<void> {
     if (step.type === "alert" && step.run === true) {
-      this.emitFrame(alertEventFrame({
+      const alert = alertEventFrame({
         id: `${step.id}:${event.id}`,
         eventId: event.id,
         title: step.title,
@@ -187,7 +188,19 @@ export class ActionRunner {
         amount: event.amount?.display ?? "",
         text: event.text,
         durationMs: step.durationMs,
-      }));
+      });
+      this.emitFrame(alert);
+      if (step.path && this.deps.show) {
+        await this.deps.show({
+          path: step.path,
+          volume: step.volume,
+          durationMs: alert.alert.durationMs,
+          title: alert.alert.title,
+          user: alert.alert.user,
+          amount: alert.alert.amount,
+          text: alert.alert.text,
+        });
+      }
       return;
     }
     if (step.type === "chat" && step.run === true) {

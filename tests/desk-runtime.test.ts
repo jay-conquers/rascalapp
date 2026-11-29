@@ -278,6 +278,68 @@ describe("desk chat intake", () => {
     expect(runtime.snapshot().redeems.queue).toEqual({ current: null, pending: [] });
   });
 
+  it("shows an alert clip on the overlay without a file path and still publishes the text", async () => {
+    const { dir, runtime, internals } = desk();
+    const server = (runtime as unknown as { server: { broadcast: (event: unknown, path?: string) => void } }).server;
+    const frames: { event: { type?: string; clip?: string; title?: string }; path?: string }[] = [];
+    const original = server.broadcast.bind(server);
+    server.broadcast = (event, path) => {
+      frames.push({ event: event as { type?: string; clip?: string; title?: string }, path });
+      original(event, path);
+    };
+    const image = path.join(dir, "hello.png");
+    fs.writeFileSync(image, Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]));
+    writeJson(dir, "actions.json", {
+      version: 1,
+      enabled: true,
+      rules: [{
+        id: "banner",
+        name: "Banner",
+        enabled: true,
+        kinds: ["follow"],
+        cooldownMs: 0,
+        userCooldownMs: 0,
+        steps: [{ id: "show", type: "alert", title: "Hello {user}", durationMs: 4000, path: image }],
+      }],
+    });
+    internals.acceptChat(chat({ id: "follow", kind: "system", noticeKind: "follow", username: "ada", displayName: "Ada" }));
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    const shown = frames.filter((frame) => frame.event.type === "overlay-alert");
+    const text = frames.filter((frame) => frame.event.type === "alert");
+    expect(shown).toHaveLength(1);
+    expect(shown[0]?.path).toBe("/ws/alerts");
+    expect(shown[0]?.event).toMatchObject({ media: "image", title: "Hello Ada", durationMs: 4000 });
+    expect(shown[0]?.event.clip).toMatch(/^[a-f0-9]{32}$/);
+    expect(JSON.stringify(shown[0]?.event)).not.toContain(image);
+    expect(text).toHaveLength(1);
+    expect(text[0]?.path).toBe("/ws/events");
+    expect(JSON.stringify(text[0]?.event)).toContain("Hello Ada");
+    expect(frames.filter((frame) => frame.event.type === "alert-play")).toEqual([]);
+    expect(runtime.snapshot().redeems.queue).toEqual({ current: null, pending: [] });
+
+    writeJson(dir, "actions.json", {
+      version: 1,
+      enabled: true,
+      rules: [{
+        id: "banner",
+        name: "Banner",
+        enabled: true,
+        kinds: ["follow"],
+        cooldownMs: 0,
+        userCooldownMs: 0,
+        steps: [{ id: "show", type: "alert", title: "Still here", durationMs: 4000, path: path.join(dir, "notes.png") }],
+      }],
+    });
+    fs.writeFileSync(path.join(dir, "notes.png"), "not an image");
+    internals.acceptChat(chat({ id: "follow-2", kind: "system", noticeKind: "follow", username: "bea", displayName: "Bea", authorId: "8" }));
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    expect(frames.filter((frame) => frame.event.type === "overlay-alert")).toHaveLength(1);
+    expect(frames.filter((frame) => frame.event.type === "alert")).toHaveLength(2);
+    const log = (runtime as unknown as { log: { lines: string[] } }).log.lines.join("\n");
+    expect(log).toContain("not-media");
+    expect(log).not.toContain("notes.png");
+  });
+
   it("publishes a sanitized stream event only while actions are enabled", async () => {
     const { dir, runtime, internals } = desk();
     const server = (runtime as unknown as { server: { broadcast: (event: unknown, path?: string) => void } }).server;

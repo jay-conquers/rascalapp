@@ -12,13 +12,16 @@ describe("overlay action sound", () => {
     expect(page.html).toContain('if (message.type === "alert-stop") hide();');
     expect(page.html).toContain('if (message.type === "alert-play" && message.job) play(message.job);');
     expect(page.html).toContain('const url = "/overlay/media/" + encodeURIComponent(job.rewardId)');
-    const action = page.html.slice(page.html.indexOf("function playActionSound"), page.html.indexOf("function connect"));
+    const action = page.html.slice(page.html.indexOf("var actionQueue"), page.html.indexOf("function connect"));
     expect(action).toContain('"/overlay/action-sound/"');
+    expect(action).toContain('"/overlay/action-clip/"');
     expect(action).not.toContain("finish");
     expect(action).not.toContain("hide(");
+    expect(action).not.toContain("/overlay/alerts/done");
     expect(action).not.toContain("filePath");
     expect(page.html).toContain('if (message.type === "action-sound") playActionSound(message);');
-    expect(page.html.match(/if \(message\.type ===/g)).toHaveLength(4);
+    expect(page.html).toContain('if (message.type === "overlay-alert") playOverlayAlert(message);');
+    expect(page.html.match(/if \(message\.type ===/g)).toHaveLength(5);
   });
 
   it("serves only a held clip on loopback and sends no file path", async () => {
