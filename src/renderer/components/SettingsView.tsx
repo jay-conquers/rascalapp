@@ -5,7 +5,7 @@ import { NOTICE_LABELS, type FeedToggles, type NoticeKind } from "../../shared/f
 import { defaultChatAlert, type ChatAlertSettings } from "../../shared/chat-alert";
 import { TABS_SUMMARY, setTabShown, tabsPlatformSummary } from "../../shared/desk-tabs";
 import { isPlatformEnabled, enableKick, requestPlatformToggle } from "../../shared/platform/selection";
-import { kickRelayStatus } from "../../shared/kick/protocol";
+import { donationWebhookUrls, kickRelayStatus } from "../../shared/kick/protocol";
 import { KICK_RELAY_DOCS_URL } from "../../shared/kick/docs";
 import type { KickDeskState } from "../../shared/kick/desk-state";
 import { KickRelayDialog } from "./KickRelayNotice";
@@ -30,6 +30,28 @@ function Field({ id, label, hint, children }: { id: string; label: string; hint?
       {children}
       {hint ? <span className="count">{hint}</span> : null}
     </label>
+  );
+}
+
+function TipsSetup({ relayUrl }: { relayUrl: string }) {
+  const urls = donationWebhookUrls(relayUrl);
+  return (
+    <>
+      <p className="count">
+        Ko-fi and Fourthwall can notify the relay you run. This window does not store their tokens. This computer does not turn those payments into actions yet.
+      </p>
+      <h4>Ko-fi</h4>
+      <p>1. On the relay, set KOFI_VERIFICATION_TOKEN to the token Ko-fi shows. Leave it on the relay. Do not paste it here.</p>
+      <p>2. In Ko-fi, set the webhook URL to {urls.kofi || "https://<your relay host>/webhooks/kofi"}.</p>
+      <p>3. Ko-fi retries until it gets HTTP 200. Donations are kept. A first subscription payment is kept. Shop orders and commissions are accepted and ignored.</p>
+      <h4>Fourthwall</h4>
+      <p>1. On the relay, set FOURTHWALL_WEBHOOK_SECRET to the shop webhook secret. Leave it on the relay. Do not paste it here.</p>
+      <p>2. In Fourthwall, add a donation webhook to {urls.fourthwall || "https://<your relay host>/webhooks/fourthwall"}.</p>
+      <p>3. Only a completed donation is kept. The signature is checked. The email is not kept.</p>
+      <h4>StreamElements and Streamlabs</h4>
+      <p>Not available yet. There is no token field and no connect button.</p>
+      <p className="count">A verified payment stays in the relay memory for 10 minutes. It is not an action until this computer listens for it.</p>
+    </>
   );
 }
 
@@ -700,6 +722,10 @@ export function SettingsView({
                 Enable actions
               </CheckRow>
               {actionsPaused ? <p className="count">Actions paused because too many ran in one minute. Turn them on again when you are ready.</p> : null}
+            </SettingsSection>
+
+            <SettingsSection id="tips">
+              <TipsSetup relayUrl={settings.kickRelayUrl} />
             </SettingsSection>
 
             <SettingsSection id="moderation">

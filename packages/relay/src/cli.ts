@@ -21,6 +21,8 @@ startRelay({
   host,
   publicKeyPem: publicKeyPem?.trim() ? publicKeyPem : undefined,
   publicKeyUrl: publicKeyUrl?.trim() || undefined,
+  kofiToken: process.env.KOFI_VERIFICATION_TOKEN,
+  fourthwallSecret: process.env.FOURTHWALL_WEBHOOK_SECRET,
 })
   .then((relay) => {
     console.log(`relay listening on ${host}:${relay.port}`);

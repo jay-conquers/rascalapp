@@ -39,6 +39,8 @@ services:
       dockerfile: packages/relay/Dockerfile
     environment:
       RELAY_SECRET: ${RELAY_SECRET:-}
+      KOFI_VERIFICATION_TOKEN: ${KOFI_VERIFICATION_TOKEN:-}
+      FOURTHWALL_WEBHOOK_SECRET: ${FOURTHWALL_WEBHOOK_SECRET:-}
       RELAY_BIND: 0.0.0.0
       RELAY_PORT: "8790"
     expose:

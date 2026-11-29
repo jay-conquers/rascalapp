@@ -1,5 +1,6 @@
 import http from "node:http";
 import type { Duplex } from "node:stream";
+import { parseFourthwallWebhook, parseKofiWebhook, type DonationNotice } from "../../../src/shared/donations.ts";
 import { KICK_WEBHOOK_PATH, RELAY_SOCKET_PATH, relayEvent, type RelayEvent } from "../../../src/shared/kick/protocol.ts";
 import { pemFromPublicKeyBody, secretsMatch, verifyKickSignature } from "../../../src/shared/kick/signature.ts";
 import { acceptKey, encodeServerFrame, MAX_FRAME, readFrames } from "./ws.ts";
@@ -8,6 +9,8 @@ const MAX_BODY = 1_000_000;
 const MAX_KEY_BYTES = 16_384;
 const AUTH_WAIT_MS = 5_000;
 const DEDUP_MS = 10 * 60_000;
+const SPOOL_MS = 10 * 60_000;
+const SPOOL_CAP = 50;
 const KEY_HOUR_MS = 60 * 60_000;
 const KEY_RETRY_MS = 60_000;
 const DEFAULT_MAX_CLIENTS = 32;
@@ -25,6 +28,10 @@ export interface RelayOptions {
   maxClients?: number;
   /** Tests use a short value. An upgraded socket must stay open past it. */
   requestTimeoutMs?: number;
+  /** Ko-fi verification token. Empty means POST /webhooks/kofi answers 404. */
+  kofiToken?: string;
+  /** Fourthwall shop webhook secret. Empty means POST /webhooks/fourthwall answers 404. */
+  fourthwallSecret?: string;
 }
 
 export interface RelayHandle {
@@ -55,7 +62,10 @@ export async function startRelay(options: RelayOptions): Promise<RelayHandle> {
   let fetchedAt = pem ? now() : 0;
   let nextFetchAt = 0;
   const seen = new Map<string, number>();
+  const spool: { at: number; event: RelayEvent }[] = [];
   const clients = new Set<Client>();
+  const kofiToken = options.kofiToken?.trim() ?? "";
+  const fourthwallSecret = options.fourthwallSecret?.trim() ?? "";
 
   async function publicKey(force: boolean): Promise<string> {
     const fresh = Boolean(pem) && (Boolean(options.publicKeyPem) || now() - fetchedAt < KEY_HOUR_MS);
@@ -141,6 +151,7 @@ export async function startRelay(options: RelayOptions): Promise<RelayHandle> {
     if (client.timer) clearTimeout(client.timer);
     client.timer = null;
     sendJson(client, { type: "ready" });
+    replayTips(client);
   }
 
   function accept(req: http.IncomingMessage, socket: Duplex, head: Buffer): void {
@@ -178,6 +189,7 @@ export async function startRelay(options: RelayOptions): Promise<RelayHandle> {
       client.timer.unref?.();
     } else {
       sendJson(client, { type: "ready" });
+      replayTips(client);
     }
     const consume = () => {
       if (client.closed) return;
@@ -255,6 +267,74 @@ export async function startRelay(options: RelayOptions): Promise<RelayHandle> {
     send(res, 204);
   }
 
+  function keepTip(notice: DonationNotice): void {
+    const event = relayEvent({
+      source: notice.provider,
+      id: notice.sourceId,
+      eventType: "tip",
+      version: "1",
+      body: notice,
+    });
+    const at = now();
+    for (let i = spool.length - 1; i >= 0; i -= 1) {
+      if (at - spool[i].at > SPOOL_MS) spool.splice(i, 1);
+    }
+    spool.push({ at, event });
+    while (spool.length > SPOOL_CAP) spool.shift();
+    broadcast(event);
+  }
+
+  function replayTips(client: Client): void {
+    const at = now();
+    for (const item of spool) {
+      if (at - item.at <= SPOOL_MS) sendJson(client, item.event);
+    }
+  }
+
+  async function kofiWebhook(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    if (!kofiToken) {
+      reject(req, res, 404);
+      return;
+    }
+    let raw = "";
+    try {
+      raw = (await readBody(req)).toString("utf8");
+    } catch (err) {
+      const tooBig = err instanceof Error && err.message === "body too large";
+      reject(req, res, tooBig ? 413 : 400);
+      return;
+    }
+    const parsed = parseKofiWebhook(raw, header(req, "content-type"), kofiToken);
+    if (parsed.status !== 200) {
+      reject(req, res, parsed.status);
+      return;
+    }
+    if (parsed.notice?.sourceId && remember(`kofi:${parsed.notice.sourceId}`)) keepTip(parsed.notice);
+    send(res, 200);
+  }
+
+  async function fourthwallWebhook(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    if (!fourthwallSecret) {
+      reject(req, res, 404);
+      return;
+    }
+    let raw = "";
+    try {
+      raw = (await readBody(req)).toString("utf8");
+    } catch (err) {
+      const tooBig = err instanceof Error && err.message === "body too large";
+      reject(req, res, tooBig ? 413 : 400);
+      return;
+    }
+    const parsed = parseFourthwallWebhook(raw, header(req, "x-fourthwall-hmac-sha256"), fourthwallSecret);
+    if (parsed.status !== 200) {
+      reject(req, res, parsed.status);
+      return;
+    }
+    if (parsed.notice?.sourceId && remember(`fourthwall:${parsed.notice.sourceId}`)) keepTip(parsed.notice);
+    send(res, 200);
+  }
+
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     if (req.method === "GET" && url.pathname === "/healthz") {
@@ -264,6 +344,14 @@ export async function startRelay(options: RelayOptions): Promise<RelayHandle> {
     }
     if (req.method === "POST" && url.pathname === KICK_WEBHOOK_PATH) {
       void webhook(req, res);
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/webhooks/kofi") {
+      void kofiWebhook(req, res);
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/webhooks/fourthwall") {
+      void fourthwallWebhook(req, res);
       return;
     }
     reject(req, res, 404);
