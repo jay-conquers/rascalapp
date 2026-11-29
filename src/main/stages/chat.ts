@@ -12,7 +12,8 @@ import {
   uniquePresetId,
 } from "../../shared/chat-overlay";
 import type { TtsPanel } from "../../shared/tts";
-import { readJson, writePrivateJson } from "../../shared/private-file";
+import { assertCanReplace, markReplaced, readUserJson } from "../../shared/config-guard";
+import { writePrivateJson } from "../../shared/private-file";
 import { overlayHelloMessage } from "../redeems/overlay-page";
 import { buildChatOverlayPage } from "../chat/page";
 import type { AppContext, StageModule } from "./types";
@@ -238,15 +239,21 @@ export class ChatOverlayEngine {
   }
 
   private read(): ChatOverlayFile {
-    const raw = readJson(this.filePath);
-    const next = normalizeChatOverlayFile(raw);
-    if (!raw) writePrivateJson(this.filePath, next);
-    return next;
+    const read = readUserJson(this.filePath, { using: "the usual chat overlay" });
+    if (read.kind === "missing") {
+      const next = normalizeChatOverlayFile(undefined);
+      writePrivateJson(this.filePath, next);
+      return next;
+    }
+    if (read.kind !== "ok") return normalizeChatOverlayFile(undefined);
+    return normalizeChatOverlayFile(read.value);
   }
 
   private replace(next: ChatOverlayFile): ChatOverlayFile {
+    assertCanReplace(this.filePath);
     this.data = normalizeChatOverlayFile(next);
     writePrivateJson(this.filePath, this.data);
+    markReplaced(this.filePath);
     this.pushAll();
     return this.file();
   }

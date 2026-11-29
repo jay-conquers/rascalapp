@@ -464,7 +464,12 @@ export class RedeemEngine {
     const filled = countFilledMappings(before, merged);
     if (filled === 0) return;
     this.data.mappings = merged;
-    saveRedeemFile(this.file, this.data);
+    try {
+      saveRedeemFile(this.file, this.data);
+    } catch (err) {
+      this.ctx.log.error("firebot auto-import could not be saved", { message: redactError(err) });
+      return;
+    }
     this.ctx.log.info(`auto-imported ${filled} Firebot mappings`);
   }
 

@@ -18,7 +18,8 @@ import {
 import { appearanceFrom } from "../shared/appearance";
 import type { Settings } from "../shared/types";
 import { readPlatformSetup } from "./platform-setup";
-import { readJson, tightenFile, writePrivateJson } from "../shared/private-file";
+import { fileHold, markReplaced, preserveUnusable, readUserJson } from "../shared/config-guard";
+import { tightenFile, writePrivateJson } from "../shared/private-file";
 
 export const DEFAULT_SETTINGS: Settings = {
   twitchClientId: "",
@@ -38,6 +39,9 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export class SettingsStore {
   readonly file: string;
+  /** In-memory settings while the file on disk is unreadable. */
+  private recovered: Settings | null = null;
+  private notice = "";
 
   constructor(dir: string) {
     this.file = path.join(dir, "settings.json");
@@ -45,15 +49,16 @@ export class SettingsStore {
   }
 
   load(): Settings {
-    const raw = readJson(this.file);
-    const fileExisted = Boolean(raw && typeof raw === "object");
+    if (this.recovered) return this.recovered;
     const dir = path.dirname(this.file);
-    if (!fileExisted) {
-      const setup = readPlatformSetup(dir, {});
-      const selection = setup.twitch || setup.youtube ? migrateFromSetup(setup) : defaultPlatformSelection();
-      return { ...DEFAULT_SETTINGS, platforms: selection };
+    const read = readUserJson(this.file, { using: "default settings" });
+    if (read.kind === "missing") return this.fresh(dir);
+    if (read.kind !== "ok") {
+      this.notice = read.notice;
+      this.recovered = this.fresh(dir);
+      return this.recovered;
     }
-    const record = raw as Record<string, unknown>;
+    const record = read.value;
     const keyPresent = Object.prototype.hasOwnProperty.call(record, "platforms");
     try {
       const rest = { ...record };
@@ -72,14 +77,42 @@ export class SettingsStore {
       if (!keyPresent) writePrivateJson(this.file, next);
       return next;
     } catch {
-      return { ...DEFAULT_SETTINGS, platforms: migrateFromSetup(readPlatformSetup(dir, {})) };
+      this.notice = preserveUnusable(this.file, "default settings");
+      this.recovered = { ...DEFAULT_SETTINGS, platforms: migrateFromSetup(readPlatformSetup(dir, {})) };
+      return this.recovered;
     }
   }
 
-  update(patch: Partial<Settings>): Settings {
+  /**
+   * Save settings writes the file. Other updates, such as remembering the window size,
+   * stay in memory when the file on disk could not be read.
+   */
+  update(patch: Partial<Settings>, options?: { commit?: boolean }): Settings {
     const next = mergeSettings(this.load(), patch);
+    const hold = fileHold(this.file);
+    if (hold === "blocked") {
+      if (options?.commit) throw new Error(this.loadNotice());
+      this.recovered = next;
+      return next;
+    }
+    if (hold === "recover" && !options?.commit) {
+      this.recovered = next;
+      return next;
+    }
     writePrivateJson(this.file, next);
+    markReplaced(this.file);
+    this.recovered = null;
     return next;
+  }
+
+  private loadNotice(): string {
+    return this.notice || "Your settings could not be read, so they were left unchanged.";
+  }
+
+  private fresh(dir: string): Settings {
+    const setup = readPlatformSetup(dir, {});
+    const selection = setup.twitch || setup.youtube ? migrateFromSetup(setup) : defaultPlatformSelection();
+    return { ...DEFAULT_SETTINGS, platforms: selection };
   }
 }
 

@@ -22,6 +22,7 @@ import { Logger } from "./logger";
 import { OverlayServer } from "./server";
 import { SettingsStore } from "./settings";
 import type { RedeemSnapshot } from "../shared/redeems";
+import { configNoticeList } from "../shared/config-guard";
 import { defaultChatOverlayFile } from "../shared/chat-overlay";
 import { getBot } from "./stages/bot";
 import { getChatOverlay } from "./stages/chat";
@@ -59,6 +60,7 @@ export class RuntimeCore {
   protected readonly youtubeSend: YoutubeDesk;
   protected readonly kick: KickConnection;
   protected seq = 0;
+  private loggedFileNotices = false;
   protected stream: StreamInfo | null = null;
   protected streamTimer: NodeJS.Timeout | null = null;
   protected viewerTimer: NodeJS.Timeout | null = null;
@@ -353,6 +355,11 @@ export class RuntimeCore {
 
 
   snapshot(): AppSnapshot {
+    const fileNotices = configNoticeList();
+    if (!this.loggedFileNotices && fileNotices.length > 0) {
+      this.loggedFileNotices = true;
+      for (const message of fileNotices) this.log.error("saved file needs attention", { message });
+    }
     return {
       seq: this.seq,
       messages: this.bus.messages.map((message) => ({ ...message })),
@@ -365,6 +372,7 @@ export class RuntimeCore {
       redeems: getRedeemEngine()?.snapshot() ?? this.emptyRedeems(),
       chatOverlay: getChatOverlay()?.file() ?? defaultChatOverlayFile(),
       version: this.version,
+      fileNotices,
     };
   }
 

@@ -27,9 +27,17 @@ describe("actions file", () => {
     expect(readActionsDisk(dir).refused).toBe(true);
 
     fs.writeFileSync(file, "not json");
-    expect(() => writeActionsEnabled(dir, true)).toThrow(/left unchanged/);
+    const broken = readActionsDisk(dir);
+    expect(broken.enabled).toBe(false);
+    expect(broken.refused).toBe(false);
+    expect(broken.message).toMatch(/copy of the original file/);
+    const backups = fs.readdirSync(dir).filter((name) => name.startsWith("actions.json.bak-"));
+    expect(backups).toHaveLength(1);
+    expect(fs.readFileSync(path.join(dir, backups[0] ?? ""), "utf8")).toBe("not json");
     expect(fs.readFileSync(file, "utf8")).toBe("not json");
-    expect(readActionsDisk(dir).refused).toBe(true);
+    expect(writeActionsEnabled(dir, true).enabled).toBe(true);
+    expect(fs.readFileSync(path.join(dir, backups[0] ?? ""), "utf8")).toBe("not json");
+    expect(JSON.parse(fs.readFileSync(file, "utf8")).enabled).toBe(true);
   });
 
   it("saves an edited rule and keeps a step it does not understand", () => {

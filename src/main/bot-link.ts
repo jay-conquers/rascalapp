@@ -1,6 +1,7 @@
 import path from "node:path";
 import { validateBotServerUrl } from "../../packages/bot/src/model.ts";
-import { readJson, writePrivateJson } from "../shared/private-file";
+import { assertCanReplace, markReplaced, readUserJson } from "../shared/config-guard";
+import { writePrivateJson } from "../shared/private-file";
 import { asRecord } from "../shared/record";
 
 export interface BotLink {
@@ -20,7 +21,8 @@ export function botLinkFile(dir: string): string {
 }
 
 export function loadBotLink(dir: string): BotLink {
-  const row = asRecord(readJson(botLinkFile(dir)));
+  const read = readUserJson(botLinkFile(dir), { using: "the bot on this computer" });
+  const row = read.kind === "ok" ? asRecord(read.value) : null;
   const mode = row?.mode === "server" ? "server" : "embedded";
   return {
     mode,
@@ -35,7 +37,10 @@ export function saveBotLink(dir: string, patch: { mode: "embedded" | "server"; s
   const adminToken = patch.adminToken && patch.adminToken.trim().length > 0 ? patch.adminToken.trim() : current.adminToken;
   if (patch.mode === "server" && adminToken.length < 16) throw new Error("The admin token needs at least 16 characters.");
   const next: BotLink = { mode: patch.mode, serverUrl, adminToken };
-  writePrivateJson(botLinkFile(dir), next);
+  const file = botLinkFile(dir);
+  assertCanReplace(file);
+  writePrivateJson(file, next);
+  markReplaced(file);
   return next;
 }
 

@@ -1,5 +1,5 @@
-import fs from "node:fs";
 import path from "node:path";
+import { assertCanReplace, markReplaced, protectFile, readUserJson } from "../../shared/config-guard";
 import { jsonObject } from "../../shared/record";
 import { writePrivateJson } from "../../shared/private-file";
 
@@ -8,7 +8,7 @@ const TIP_SEEN_CAP = 2_000;
 
 /**
  * Ids of tips already handed to the action runner.
- * A newer file is left unchanged. A broken file is left unchanged.
+ * A newer file is left unchanged. A broken file is copied aside before a later save replaces it.
  */
 export class TipSeen {
   private ids = new Map<string, number>();
@@ -49,8 +49,10 @@ export class TipSeen {
 
   private save(): void {
     if (!this.writable) return;
+    assertCanReplace(this.file);
     const seen = [...this.ids].map(([id, at]) => ({ id, at }));
     writePrivateJson(this.file, { version: 1, seen });
+    markReplaced(this.file);
   }
 }
 
@@ -59,17 +61,15 @@ export function tipSeenFile(dir: string): string {
 }
 
 function loadTipSeen(file: string, now: number): { ids: Map<string, number>; writable: boolean; problem: string } {
-  if (!fs.existsSync(file)) return { ids: new Map(), writable: true, problem: "" };
-  let raw: unknown;
-  try {
-    raw = JSON.parse(fs.readFileSync(file, "utf8"));
-  } catch {
-    return { ids: new Map(), writable: false, problem: "The tip memory could not be read, so it was left unchanged." };
-  }
-  const row = jsonObject(raw);
-  if (!row) return { ids: new Map(), writable: false, problem: "The tip memory could not be read, so it was left unchanged." };
+  const read = readUserJson(file, { using: "an empty tip list" });
+  if (read.kind === "missing") return { ids: new Map(), writable: true, problem: "" };
+  if (read.kind === "blocked") return { ids: new Map(), writable: false, problem: read.notice };
+  if (read.kind === "corrupt") return { ids: new Map(), writable: read.backupPath !== null, problem: read.notice };
+  const row = read.value;
   if ("version" in row && (typeof row.version !== "number" || !Number.isInteger(row.version) || row.version > 1)) {
-    return { ids: new Map(), writable: false, problem: "This tip memory was written by a newer Rascal." };
+    const problem = "This tip memory was written by a newer Rascal.";
+    protectFile(file, problem);
+    return { ids: new Map(), writable: false, problem };
   }
   const ids = new Map<string, number>();
   const list = Array.isArray(row.seen) ? row.seen : [];

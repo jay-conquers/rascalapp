@@ -937,6 +937,18 @@ label.check-row {
   border-top: 1px solid var(--line);
 }
 
+.file-notice {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--bg-raise);
+  color: var(--text);
+  border-bottom: 1px solid var(--line);
+}
+.file-notice p { margin: 0; }
+.file-notice button { justify-self: start; }
+
 .toast {
   position: fixed;
   bottom: 18px;
