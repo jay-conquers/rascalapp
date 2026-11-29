@@ -10,7 +10,8 @@ These are the recommendations. The tradeoffs and the questions that are still op
 
 | Topic | Recommendation |
 |---|---|
-| Where actions run | Desk process only, and only while `actions.json` has `enabled: true`. The headless bot keeps commands, timers, filters, quotes, hooks, and thank-yous. |
+| Where actions run | The runner stays in the desk, and only while `actions.json` has `enabled: true`. The headless bot does not match events. |
+| Chat posting | Decided. Through `BotChat.say`, the same call commands, thank-yous, and timers use. Embedded: a direct method. Remote: `POST /api/action-say` with the admin token. Never `RuntimeChat.sendChat`. |
 | Default | Off. A missing `actions.json` is off. No new EventSub subscription, Kick subscription, socket, or poll starts while it is off. |
 | v1 steps | `chat`, `sound`, `alert`, `webhook`. A `feature` step is reserved and skipped until an allowlist exists. The allowlist is empty. |
 | Config | New `actions.json` plus `action-secrets.json`. No new fields on `settings.json` or `bot.json`. |
@@ -82,6 +83,20 @@ Output listing and fallback live in `src/shared/audio-output.ts`. Playback uses 
 
 `expandTemplate` (`packages/bot/src/template.ts`) substitutes `{user}`, `{amount}`, `{random:…}`, and the channel facts. The replacement value is inserted without a second scan. A `{random:…}` choice is scanned again. Viewer text that lands inside a random choice would be scanned. Action chat must not use this function.
 
+Commands, thank-yous, hook replies, and timers all post through `BotChat.say` (`packages/bot/src/bot-chat.ts`). `say` checks `platformAllowed`, records the line with `noteOutgoing`, then calls `platform.sendMessage`. `postBot` is the thank-you wrapper: it trims to 450 characters and calls `say`. `noteNotice` maps every platform other than YouTube onto Twitch before that post. Action chat does not go through `noteNotice`, and it does not copy that remap. A Kick chat action posts on Kick.
+
+Who `say` posts as:
+
+| Platform | Account | Length the sender enforces |
+|---|---|---|
+| Twitch | `bot.json` `accounts.twitch`. `channel` uses the signed-in channel token through the desk bridge (`bot-state.ts`). `bot` uses the separate bot login. `sendMessage` in `twitch-adapter.ts` trims to 450 and returns without throwing when the broadcaster id or the sender id is empty. | 450 |
+| YouTube | `accounts.youtube`, same two modes. `insertMessage` trims to 200. `ensureChat` throws "YouTube is not live, so the bot cannot post yet." A successful insert costs 20 quota units (`liveChatMessagesInsert`). | 200 |
+| Kick | No second account. `KickChatPlatform` posts as the signed-in Kick user. `connection.send` throws above `KICK_CHAT_MAX` (500). Kick stays off until the enabled-platform list names it (`platformAllowed`). | 500 |
+
+The desk reaches an embedded bot by calling `getBot().service` (`src/main/stages/bot.ts`). In server mode it does not start that process. `RuntimeBot.botOps` (`src/main/runtime-bot.ts`) uses `RemoteBot` (`src/main/bot-remote.ts`), which sends `Authorization: Bearer` with the admin token from `bot-link.json`. The bot accepts that token as its API key (`authorizedLocal` in `packages/bot/src/http.ts`). There is no say route today. The HTTP server allows 600 requests per minute per client address. Portal routes under `/portal/api/` use a moderator cookie, not that key.
+
+`decideChat` ignores a line whose user id is empty or equals the posting identity. Hooks skip a line `echoOfOurs` matches against `noteOutgoing`, including when the bot posts as the channel. The desk composer is a different sender: `RuntimeChat.sendChat` posts as the signed-in desk account, waits 800 ms between sends, and is not used by the bot.
+
 Secrets are written with `writePrivateJson` (`src/shared/private-file.ts`): mode `0600` and directory `0700` on Linux and macOS. Windows keeps the profile ACL (`src/shared/private-mode.ts`). Kick's relay secret is `kick-relay.json`, not `settings.json`. The StreamElements JWT used by the one-shot importer is a bot secret. Logs go through `src/shared/redact.ts`.
 
 Config paths are `src/shared/paths.ts`. Linux uses `$XDG_CONFIG_HOME/rascal` or `~/.config/rascal`. Windows uses `%APPDATA%\Rascal`. macOS uses `~/Library/Application Support/Rascal`.
@@ -101,7 +116,7 @@ Vitest, `npm test`, no network. The files an actions change is most likely to di
 - `tests/redeems.test.ts`, `tests/overlay-handshake.test.ts`, `tests/overlay-pages.test.ts`, `tests/chat-overlay.test.ts`
 - `tests/notices.test.ts`, `tests/eventsub-sockets.test.ts`
 - `tests/chat-alert.test.ts`, `tests/audio-output.test.ts`
-- `tests/chat-hook.test.ts`, `tests/bot.test.ts`, `tests/bot-service.test.ts`, `tests/timers.test.ts`
+- `tests/chat-hook.test.ts`, `tests/bot.test.ts`, `tests/bot-service.test.ts`, `tests/bot-http-api.test.ts`, `tests/timers.test.ts`
 - `tests/kick-relay.test.ts`, `tests/security.test.ts`, `tests/secrets.test.ts`
 - `tests/settings-screen.test.ts`, `tests/moderation.test.ts`, `tests/mod-log.test.ts`
 
@@ -119,6 +134,7 @@ Vitest, `npm test`, no network. The files an actions change is most likely to di
 
 - The overlay page, its layout, its CSS, and its OBS setup. This step only names the socket and the frame.
 - Replacing bot commands, timers, filters, quotes, hooks, or thank-yous.
+- Posting action chat through `RuntimeChat.sendChat` or any other desk-account sender.
 - Changing redeem mappings, the redeem queue, or `/ws/alerts`.
 - Playing action audio through the redeem overlay.
 - A generic "run any Rascal feature" step. Moderation, shell, and "send this viewer text as a command" are out.
@@ -264,7 +280,7 @@ type ActionStep =
 
 v1 caps, applied by the normalizer: 30 rules, 5 steps each, name and command clipped, template text clipped at 450 characters (the thank-you cap), cooldown from 0 to 24 hours, alert duration from 1 second to 30 seconds, sound volume from 0 to 1. `feature` steps are kept in the file but the runner skips them. The normalizer does not delete them, so a later allowlist can start honoring one without a migration.
 
-Empty `platforms` on a chat step means the event's own platform when that platform is twitch, youtube, or kick. A `tip` has platform `donation`, so a chat step on a tip must name at least one real chat platform or the step fails and is logged.
+Empty `platforms` on a chat step means the event's own platform when that platform is twitch, youtube, or kick. A `tip` has platform `donation`, so a chat step on a tip must name at least one real chat platform or the step fails and is logged. Those names are the platforms passed to the bot. They are not a desk send target.
 
 ### Secrets
 
@@ -306,7 +322,70 @@ Loading never writes. A golden fixture `tests/fixtures/config/actions-v1.json` w
 
 ## Execution engine
 
-Proposed home: `src/main/actions/runner.ts`, constructed from the desk runtime only when the normalized file is `enabled`. The headless bot does not construct it. A remote bot is unchanged. Chat actions call `RuntimeChat.sendChat`, so they use the signed-in desk account, the existing 800 ms gap, and the existing length checks (`TWITCH_MESSAGE_MAX` 500, YouTube 200, `KICK_CHAT_MAX` 500). They do not call the bot's say path, so they do not post as the separate bot account.
+Proposed home: `src/main/actions/runner.ts`, constructed from the desk runtime only when the normalized file is `enabled`. The headless bot does not construct it and does not read `actions.json`. A chat step asks the bot to post. It never calls `RuntimeChat.sendChat`, the desk platform `deliver` methods, or the chat box.
+
+### How the runner reaches the bot
+
+One method, implemented on `BotService` in `packages/bot`. No Electron import. `tests/architecture.test.ts` stays as it is, because `packages/bot` still does not import `src/main`, `src/renderer`, or Electron, and `src/shared` still does not import the bot at runtime. The result type can live next to the method. `src/main` already imports the bot. The renderer only sees log strings over IPC.
+
+```ts
+interface ActionSayRequest {
+  text: string;
+  platforms: Array<"twitch" | "youtube" | "kick">;
+}
+
+type ActionSaySkip =
+  | "bot-stopped"
+  | "platform-off"
+  | "no-account"
+  | "cannot-send"
+  | "not-live"
+  | "too-long"
+  | "empty"
+  | "refused"
+  | "unreachable"
+  | "rate"
+  | "error";
+
+interface ActionSayPlatformResult {
+  platform: "twitch" | "youtube" | "kick";
+  posted: boolean;
+  reason: "" | ActionSaySkip;
+  detail: string;
+  sentText: string;
+}
+```
+
+`postActionChat` checks each requested platform, then calls the existing `say` for the ones that pass. `say` is what records `noteOutgoing` and calls `sendMessage`. Command, timer, and thank-you code keeps calling `say` the way it does now. `postActionChat` does not call `decideChat`, `noteNotice`, or `expandTemplate`.
+
+Both setups call that one method:
+
+| Bot link | Call | What it must not do |
+|---|---|---|
+| `embedded` | `getBot().service.postActionChat(...)` in process. | Do not HTTP-loop to the bot's own port. If `getBot()` is null, every platform is `bot-stopped`. |
+| `server` | `RemoteBot` posts `POST /api/action-say` with the admin bearer token, the same header as the other admin routes. | Do not call the embedded service. Do not start a local bot to "help". |
+
+The route is `/api/action-say` only. It is not registered with `apiPath`, so `/portal/api/action-say` does not exist and a moderator cookie cannot post. Auth is the existing API-key check. The body is `{ "text", "platforms" }`. An unknown platform name is HTTP 400 and posts nothing. A stopped bot returns 200 with `bot-stopped` on each platform rather than a transport error, so the desk can show the reason. HTTP 401 and a connection failure become `unreachable` for every requested platform. HTTP 429 becomes `rate` and is not retried.
+
+The desk runner treats any throw, any `posted: false`, and any missing bot as a skip. There is no second sender. In particular, a Twitch bot account that is logged out does not fall through to the channel token, and a YouTube or Kick failure does not fall through to `sendChat`.
+
+`postActionChat` returns a reason instead of copying today's silent returns. `say` still returns immediately when the platform is off, and Twitch `sendMessage` still returns without throwing when the sender id is empty. Those stay, so commands do not change. The action method checks first:
+
+| Check | Skip reason |
+|---|---|
+| Service stopped, or no bot handle | `bot-stopped` |
+| `platformAllowed` is false, including Kick left out of the enabled list | `platform-off` |
+| Platform has no `send` capability | `cannot-send` |
+| `postingIdentity()` is null (no Twitch sender, no YouTube account, no Kick token) | `no-account` |
+| Twitch text longer than 450, YouTube longer than 200, Kick longer than 500 code points | `too-long` |
+| Empty after trim | `empty` |
+| First visible character is `!`, `/`, or `.` | `refused` |
+| YouTube `ensureChat` throws because the broadcast is not live | `not-live` |
+| `sendMessage` throws | `error`, detail from `safeError` |
+
+A platform that passes is posted as whatever account the bot is already configured to use. `accounts.twitch: "channel"` and `accounts.youtube: "channel"` post as the channel, because that is how commands post. That is the bot path. It is not the desk fallback. `accounts.twitch: "bot"` with no separate login is `no-account`, and the channel token is not used. Kick has no second account, so a connected Kick bot posts as its own signed-in Kick user (`kick-tokens.json` on that bot). A missing Kick login is `no-account`. The desk's Kick sender is not used in either case.
+
+Per platform, one result. A YouTube skip does not cancel a Twitch post in the same step. `sentText` is the text `say` actually handed to `sendMessage` (YouTube collapses whitespace). The action log stores the reason and the platform, not `sentText`.
 
 ### Queue and order
 
@@ -334,17 +413,17 @@ A gift bomb of 50 is 50 events. The user cooldown and the global budget are what
 
 Action chat uses a separate interpolator. Placeholders are exactly `{user}`, `{login}`, `{amount}`, `{currency}`, `{text}`, `{count}`, `{platform}`, and `{kind}`. Each value is inserted after sanitizing, and the result is not scanned again. Unknown braces stay as text. There is no `{random}`.
 
-The finished line is refused, and the step fails, when:
+The runner refuses the whole step, and does not call the bot, when the finished line is empty or its first visible character is `!`, `/`, or `.`. That refusal is what stops an action from invoking a bot command or a slash command. Viewer text cannot add a second line because newlines were stripped. Length is per platform inside `postActionChat`, so a 300-character line can post on Twitch and Kick and skip on YouTube with `too-long`.
 
-- it is empty
-- it is longer than the shortest selected platform's limit
-- the first visible character is `!`, `/`, or `.`
+Loop prevention has three layers, and all three stay:
 
-That refusal is what stops an action from invoking a bot command or a Twitch slash command. Viewer text cannot add a second line because newlines were stripped.
+1. `say` calls `noteOutgoing` before `sendMessage`. The echo comes back through the bot's own reader. `decideChat` drops it when the author id is the posting identity. `echoOfOurs` drops it for hooks, including when the posting identity is the channel account. Action code must not add a second send that skips `say`.
+2. The desk's `chat.command` matcher does not trust the bot's memory, because the echo also arrives on the desk's IRC, page reader, or Kick socket. When a result says `posted`, the runner stores `{ platform, sentText }` for two minutes and runs `consumeOutgoing` before a command match. It also skips a line whose author id is the posting identity from the bot snapshot (`platforms[].account` / the ids `alertPosters` already collects). A viewer who copies the text can still match. The posting account cannot.
+3. A chat step does not emit a `StreamEvent`. A webhook response is not posted and is not parsed as an action.
 
-Before `sendChat`, the runner calls the same `noteOutgoing` memory the hooks use, on each platform it is about to post to. Incoming `chat.command` matching runs `consumeOutgoing` first. A line Rascal just posted cannot match a command rule. The runner also keeps the recent outgoing texts for two minutes in its own set, so this still works when the bot process is the one holding hook memory. A `chat` step does not emit a `StreamEvent`. A webhook response is not read as an action and is not posted to chat.
+While the bot posts as the channel, the streamer's own typed lines share that author id, so they do not match `chat.command` actions. Viewer lines still do. The test button does not depend on a chat echo.
 
-`sendChat` throws when the previous send was under 800 ms ago. The chat step waits once for the remainder of that gap and tries once more. A second failure fails the step. It does not spin.
+The desk's 800 ms `sendChat` gap does not apply, and it is not bypassed, because `sendChat` is not called. The bot has no per-message gap of its own. Timers and commands can already post in the same second. Action chat uses the runner's budget instead: 8 chat steps in a rolling 60 seconds, counted when the job is enqueued, including a step whose every platform skips. The worker is serial. A remote 429 is `rate`, with no retry loop. The bot's 600 requests per minute stay in front of `/api/action-say` and are not raised. Twitch, YouTube, and Kick keep the limits inside the existing `sendMessage` implementations. A YouTube post still costs 20 Data API units, the same as a bot command, and only after `ensureChat` finds a live chat.
 
 ### The alert frame and the overlay seam
 
@@ -410,7 +489,7 @@ YouTube quota, if someone later proposes polling chat anyway: `liveChatMessages.
 
 Kick subscription limits stated in the public swagger: 10,000 subscriptions per event type per app, and 1,000 for `chat.message.sent` on an unverified app. Webhooks that fail for more than a day are unsubscribed by Kick. The relay already answers `204` after a verified Kick event. New Kick event types are a separate slice and are not added to `KICK_EVENT_SUBSCRIPTIONS` while actions are off.
 
-Helix chat and Kick chat keep their existing rate behavior because action chat goes through `sendChat`. This design does not raise those limits.
+Action chat uses the bot's existing `sendMessage` limits: Twitch 450, YouTube 200 and 20 quota units, Kick 500. This design does not raise them and does not add a desk send path beside them.
 
 ## Donation adapters
 
@@ -543,13 +622,15 @@ Donation routes, separate from Kick:
 
 ## Security and threat model
 
-Incoming text is hostile. Names, chat, donation messages, redeem input, and webhook bodies are untrusted. The runner's authority is the streamer's: `sendChat` posts as the signed-in channel, and a webhook step can call a network address the streamer configured.
+Incoming text is hostile. Names, chat, donation messages, redeem input, and webhook bodies are untrusted. A chat step's authority is the bot's posting account, which is the channel account only when the bot is already configured that way. A webhook step can call a network address the streamer configured. The runner cannot post as the desk login by catching a bot error.
 
 | Threat | What stops it |
 |---|---|
 | Viewer text runs a command, a slash command, or a second chat line | Sanitizer strips controls and newlines. Interpolator does not rescan. Leading `!` `/` `.` fails the step. `feature` steps do not run. |
 | Viewer text becomes HTML or a script in the desk | The event is plain text. The Actions log and any later overlay render it as text. No `innerHTML`, no overlay URL built from the text. |
-| A chat action retriggers a command rule or a hook | `noteOutgoing` / the runner's outgoing set. The action does not emit a `StreamEvent`. Webhook bodies are not executed. |
+| A chat action retriggers a command, a hook, or another action | `say` records `noteOutgoing`. `decideChat` ignores the posting identity. Hooks use `echoOfOurs`. The desk matcher ignores that identity and the `sentText` just posted. The action does not emit a `StreamEvent`. Webhook bodies are not executed. |
+| A failed bot post is retried as the streamer | No desk fallback. `posted: false`, a missing bot, and a remote 401 are log lines. `sendChat` is not on this path. |
+| A portal moderator calls the say route | `/api/action-say` is admin-key only. It is not mounted under `/portal/api/`. |
 | A donation provider's follow or sub event double-fires with Twitch | Adapters accept tip types only. |
 | Shared chat on another channel fires a local alert | Raw `notice_type` prefix `shared_chat_` is dropped. |
 | Forged Ko-fi or Fourthwall POST | Token compare or HMAC before parse. Failed checks are not broadcast. The desktop still ignores a relay source it did not ask for. |
@@ -601,7 +682,7 @@ The Actions panel, matching the bot editors more than the settings form:
 - **Send test event**, with a kind picker and an optional amount. Runs the matcher with `test: true`.
 - The rule list. Each rule shows name, kinds, platforms, cooldown, and enabled. Add, edit, delete. A rule is off until the streamer enables it, the same default as hooks.
 - The editor: kinds (checkboxes from the closed list), platforms, optional command, optional reward title, optional minimum amount and currency, cooldowns, allow-test, and up to five steps.
-- Chat step: template field with the placeholder names listed beside it, and platform checks.
+- Chat step: template field with the placeholder names listed beside it, and platform checks. Under the checks, a live warning from the bot snapshot the desk already loads. Examples: "The bot has no Twitch account, so this step will not post." "Twitch is set to the channel account, so this posts as the streamer, the same as a command." "Kick posts as the signed-in Kick account. There is no second Kick account." "YouTube posts only while that broadcast is live, and each post spends 20 Data API units." "The bot server is not linked." The warning is the same condition `postActionChat` uses. It is not a second policy.
 - Sound step: the existing file picker and the existing output-device picker component, storing into the step and into `sound.outputDeviceId`. A test-sound button plays that file at the step's volume.
 - Alert step: title template and duration.
 - Webhook step: URL and a secret field that never round-trips the stored secret. It shows "Secret saved" or "No secret".
@@ -621,14 +702,14 @@ While `actions.json` is missing or `enabled` is false, observable behavior match
 | `settings.json`, `bot.json`, `redeems.json`, `chat-overlay.json` | No new keys. Normalizers untouched until a slice has a reason, and the early slices have none. |
 | Chat column, notice toggles, `deskOnly`, mod log | `acceptChat` keeps its order. The Twitch action mapper is a second call beside `chatFromNotification`, not a change to what that function returns. Shared-chat lines still render. |
 | Message chime | `playChatChime` and `shouldPlayChatAlert` untouched. Sound actions call a sibling. |
-| Thank-yous, commands, timers, filters, quotes, hooks | Bot files untouched. Actions do not call `decideChat` or `decideChatHook`. |
+| Thank-yous, commands, timers, filters, quotes, hooks | `decideChat`, `noteNotice`, and the command `say` path stay. The new method is additive and calls `say`. Actions do not call `decideChat` or `decideChatHook`. |
 | Redeems and `/ws/alerts` | No new frame types. Redeem audio still comes from OBS. |
 | Chat overlay and `/api/chat/recent` | Untouched. `/ws/events` is additive and only in its own slice. |
 | Kick login, the three subscriptions, signature verification | `KICK_EVENT_SUBSCRIPTIONS` unchanged until the Kick-events slice, which is gated. Unknown sources stay ignored. |
 | YouTube quota | No new Data API call for alerts. |
 | Twitch scopes | No new scope. No forced re-login. |
 | Overlay bind address and CSP | Still loopback. No new public port. |
-| Headless bot and the moderator portal | They do not read `actions.json`. |
+| Headless bot and the moderator portal | They do not read `actions.json`. The new route is absent from `/portal/api/`. A headless bot that receives `/api/action-say` can post a line, and nothing in v1 calls that route unless the desk runner is enabled. |
 | Dependencies and license | No package changes. AGPL-3.0-only stays. |
 
 ### Regression checks
@@ -671,9 +752,11 @@ Pure tests, no timers that wait for real minutes:
 - Webhook URL cases already in the hook tests, reused against the action step: metadata address, redirect refusal, unsigned body when no secret, HMAC when a secret is set.
 - Relay: bad Ko-fi token 401, bad Fourthwall HMAC 401, duplicate id suppressed, Kick path still verifies and broadcasts with donation env unset.
 
-The test button is covered by calling the runner with `test: true` and asserting the log line and that `sendChat` was not called when `allowTest` is false.
+The test button is covered by calling the runner with `test: true` and asserting the log line and that `postActionChat` was not called when `allowTest` is false. A separate test asserts `RuntimeChat.sendChat` and the desk `deliver` methods are never called from the runner, including when every platform returns `no-account`.
 
-A simulator is a vitest helper that feeds a list of `StreamEvent` values and records the `sendChat`, sound, alert, and webhook calls. It is the stand-in for a live raid. No Twitch, YouTube, Kick, or payment account.
+`postActionChat` tests, with a fake platform registry: platform off, missing identity, YouTube not live, over-length per platform, leading `!`, and a successful `say` that records `noteOutgoing`. The HTTP test covers admin-key required, portal path 404, and a 400 on an unknown platform. The architecture test still scans `packages/bot/src` for Electron and `src/main` imports.
+
+A simulator is a vitest helper that feeds a list of `StreamEvent` values and records the `postActionChat`, sound, alert, and webhook calls. It is the stand-in for a live raid. No Twitch, YouTube, Kick, or payment account.
 
 Manual pass, after the UI slice, on one platform first: turn the feature on, send a test event, hear the sound on the chosen device, hide the tab and confirm the runner still pauses when the checkbox goes off, then turn it off and confirm a test event does nothing. Real money is not part of the test. Provider dashboard test buttons are used only to capture fixtures, with `allowTest` off so they cannot post.
 
@@ -697,13 +780,13 @@ Acceptance: version 99 does not produce an enabled runtime config. A chat templa
 
 Risk: low. Keep the normalizer from rewriting unknown step types.
 
-### PR 3. Desk runner, still default off
+### PR 3. Desk runner and bot say, still default off
 
-Construct the runner only when `enabled` is true. Wire Twitch, YouTube, and redeem producers. Chat step through `sendChat`. Test-event IPC. No tab yet. The Settings checkbox can land here or in PR 6. If it lands here, it is the only UI, and it defaults off.
+Add `postActionChat` and `POST /api/action-say` on the bot, then the desk runner. Wire Twitch, YouTube, and redeem producers. The chat step calls the embedded service or `RemoteBot`, chosen the same way `botOps` chooses today. Test-event IPC. No tab yet. The Settings checkbox can land here or in PR 6. If it lands here, it is the only UI, and it defaults off.
 
-Acceptance: a fixture with no `actions.json` shows unchanged EventSub and Kick subscribe lists. A fixture with `enabled: true` and one chat rule posts one line and does not post again inside the cooldown. The 800 ms gap is respected.
+Acceptance: a fixture with no `actions.json` shows unchanged EventSub and Kick subscribe lists, and the new route is the only HTTP addition. A fixture with `enabled: true` and one chat rule calls `postActionChat` once and does not call it again inside the cooldown. A `no-account` result is a log line and does not call `sendChat`. An echoed line from the posting identity does not match `chat.command`. `npm test` includes the architecture test.
 
-Risk: medium. A mistake in `acceptChat` would hide notices or double-thank. Do not change `acceptChat`'s control flow. Call the producer from `NoticeSocket`, the YouTube reader path, and the redeem engine, behind `if (runner)`.
+Risk: medium. A mistake in `acceptChat` would hide notices or double-thank. Do not change `acceptChat`'s control flow. Call the producer from `NoticeSocket`, the YouTube reader path, and the redeem engine, behind `if (runner)`. Do not change `say`'s behavior for commands. The new route must not be reachable from the portal.
 
 ### PR 4. Sound step
 
@@ -725,7 +808,7 @@ Risk: medium. Overlay routing regressions. Keep the path list explicit in `serve
 
 The panel described above, the checkbox if it was not in PR 3, and the hideable tab gated on `enabled`.
 
-Acceptance: with the flag off, `DESK_TABS` does not show Actions and settings save does not gain fields. With the flag on, the tab hides from the bar without stopping a running queue until the checkbox is cleared. Test button with `allowTest` false does not call `sendChat`.
+Acceptance: with the flag off, `DESK_TABS` does not show Actions and settings save does not gain fields. With the flag on, the tab hides from the bar without stopping a running queue until the checkbox is cleared. Test button with `allowTest` false does not call `postActionChat`. The editor warning is shown when the bot snapshot has no account for a checked platform.
 
 Risk: medium for the settings screen tests. Update them in this PR.
 
@@ -769,13 +852,14 @@ Acceptance: with the flag off, the subscribe lists are exactly today's. With the
 
 Risk: high for Kick, because a bad subscribe can error `ensureSubscriptions`. On a Kick error, keep the previous three subscriptions and log the new type. Do not remove `chat.message.sent` if a new type is refused.
 
+## Recorded decisions
+
+1. **Chat actions post through the bot.** Decided by the owner for v1. The runner calls `BotChat.say` via `postActionChat`. An embedded bot is a direct method call. A remote bot is `POST /api/action-say` with the admin token. The account is whatever `accounts.twitch`, `accounts.youtube`, and the Kick login already use for commands, thank-yous, and timers. A missing or disabled bot account is a visible skip and an editor warning. The desk composer is not a fallback.
+
 ## Open questions
 
-1. **Should a chat action be able to post as the separate bot account?**
-   Recommendation: no. v1 uses `sendChat` and the signed-in channel. Tradeoff: bot commands can post as the bot, so an action and a command will not look identical. Using the bot account would couple the runner to `BotService` and to the remote-bot HTTP API, and a remote bot could also post if both are connected.
-
 2. **Should actions run when the desk app is closed and only the headless bot is up?**
-   Recommendation: no for v1. Sounds and the overlay socket are desk features. Tradeoff: a Ko-fi tip that arrives while the desk is quit is spooled at most 10 minutes in relay memory, then dropped. A later slice can teach the bot the `chat` and `webhook` steps. That slice should keep a single dedupe file so the desk and the bot cannot both post.
+   Recommendation: still no for v1. Routing chat through the bot does not change that. The runner, the sound device, the alert socket, and the donation sockets stay in the desk. The new say route can post a line the desk hands it, and nothing matches events inside the headless process. Moving the matcher into the bot would let a chat step run while the desk is quit, and it would split a single rule: the bot could speak, and the desk would still be required for the sound and the alert. One dedupe file would also be required so a desk that reconnects cannot post the line the bot already posted. That split is not clearly better than keeping the whole rule in the desk. Tradeoff, unchanged: a Ko-fi tip that arrives while the desk is quit is spooled at most 10 minutes in relay memory, then dropped. This stays open.
 
 3. **Is a 60-step breaker right during a large raid or a gift bomb?**
    Recommendation: ship the defaults (60 steps, 8 chats, per minute) and the per-actor cooldown, and expect the owner to pick the raid numbers before PR 3 merges. Tradeoff: a high ceiling protects a busy raid and weakens the runaway stop. A low ceiling pauses the whole feature, including sounds, because there is one switch.
