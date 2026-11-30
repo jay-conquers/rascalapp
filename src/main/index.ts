@@ -392,14 +392,14 @@ function registerIpc(runtime: Runtime): void {
       if (result.canceled) return null;
       const file = result.filePaths[0];
       if (!file) return null;
-      readChatSoundFile(file);
+      readChatSoundFile(file, runtime.host.media);
       return file;
     }),
   );
   ipcMain.handle("app:chat-sound-read", (_event, filePath: unknown) =>
     guard(() => {
       if (typeof filePath !== "string") throw new Error("Choose a local audio file.");
-      return readChatSoundFile(filePath).bytes;
+      return readChatSoundFile(filePath, runtime.host.media).bytes;
     }),
   );
   ipcMain.handle("app:pick-media", (_event, kind: unknown) =>
