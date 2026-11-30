@@ -47,7 +47,7 @@ export class RedeemEngine {
   constructor(private readonly ctx: AppContext) {
     this.overlay = buildAlertsPage(ctx.version);
     this.file = path.join(path.dirname(ctx.settings.file), "redeems.json");
-    this.data = loadRedeemFile(this.file, defaultSoundFolder());
+    this.data = loadRedeemFile(this.file, defaultSoundFolder(), ctx.host.files);
     this.eventsub = new EventSubClient({
       subscribe: async (sessionId) => {
         const user = this.user();
@@ -204,7 +204,7 @@ export class RedeemEngine {
     );
     if (index >= 0) this.data.mappings[index] = mapping;
     else this.data.mappings.push(mapping);
-    saveRedeemFile(this.file, this.data);
+    saveRedeemFile(this.file, this.data, this.ctx.host.files);
     this.publish();
     return this.snapshot();
   }
@@ -223,7 +223,7 @@ export class RedeemEngine {
       enabled: true,
       placement: undefined,
     });
-    saveRedeemFile(this.file, this.data);
+    saveRedeemFile(this.file, this.data, this.ctx.host.files);
     await this.loadRewards();
     this.publish();
     return this.snapshot();
@@ -235,7 +235,7 @@ export class RedeemEngine {
     await this.ctx.helix.updateCustomReward(user.userId, rewardId, patch);
     const mapping = this.data.mappings.find((item) => item.rewardId === rewardId);
     if (mapping && patch.title) mapping.title = patch.title.trim();
-    if (mapping) saveRedeemFile(this.file, this.data);
+    if (mapping) saveRedeemFile(this.file, this.data, this.ctx.host.files);
     await this.loadRewards();
     this.publish();
     return this.snapshot();
@@ -251,7 +251,7 @@ export class RedeemEngine {
     const previous = this.data.mappings;
     this.data.mappings = planned.mappings;
     try {
-      saveRedeemFile(this.file, this.data);
+      saveRedeemFile(this.file, this.data, this.ctx.host.files);
     } catch (err) {
       this.data.mappings = previous;
       throw err;
@@ -355,7 +355,7 @@ export class RedeemEngine {
         changed = true;
       }
     }
-    if (changed) saveRedeemFile(this.file, this.data);
+    if (changed) saveRedeemFile(this.file, this.data, this.ctx.host.files);
   }
 
   private onRedemption(redemption: EventSubRedemption): void {
@@ -376,7 +376,7 @@ export class RedeemEngine {
     const owned = this.manageable.has(redemption.rewardId);
     if (mapping && !mapping.rewardId) {
       mapping.rewardId = redemption.rewardId;
-      saveRedeemFile(this.file, this.data);
+      saveRedeemFile(this.file, this.data, this.ctx.host.files);
     }
     if (!mapping || !mapping.enabled || mapping.action === "none") {
       if (owned) void this.fulfill(redemption.rewardId, redemption.redemptionId);

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { readBrandEnv } from "../../../src/shared/brand.ts";
 import { parseKickClient, parseKickRelay, parseKickTokens, type KickClientFile, type KickRelayFile, type KickTokens } from "../../../src/shared/kick/account.ts";
-import { assertCanReplace, canDelete, markReplaced, readUserJson } from "../../../src/shared/config-guard.ts";
+import { defaultConfigGuard, type ConfigGuard } from "../../../src/shared/config-guard.ts";
 import { tightenFile, writePrivateJson } from "../../../src/shared/private-file.ts";
 import { normalizeEnabledIds } from "../../../src/shared/platform/selection.ts";
 import { normalizeBotFile, type BotFile } from "./model.ts";
@@ -53,7 +53,10 @@ export class BotStore {
   readonly kickRelayFile: string;
   readonly enabledPlatformsFile: string;
 
-  constructor(dir: string) {
+  constructor(
+    dir: string,
+    private readonly files: ConfigGuard = defaultConfigGuard,
+  ) {
     this.configFile = path.join(dir, "bot.json");
     this.tokenFile = path.join(dir, "bot-tokens.json");
     this.secretFile = path.join(dir, "bot-secrets.json");
@@ -75,28 +78,28 @@ export class BotStore {
    * platform stays connected. A saved list is what the desk last chose.
    */
   loadEnabledPlatforms(): string[] | null {
-    const row = asRecord(stored(this.enabledPlatformsFile, "every platform turned on"));
+    const row = asRecord(this.readStored(this.enabledPlatformsFile, "every platform turned on"));
     if (!row || !Array.isArray(row.enabled)) return null;
     const enabled = normalizeEnabledIds(row.enabled.filter((id): id is string => typeof id === "string"));
     return enabled.length > 0 ? enabled : ["twitch"];
   }
 
   saveEnabledPlatforms(ids: readonly string[]): void {
-    replaceJson(this.enabledPlatformsFile, { enabled: [...ids] });
+    this.writeStored(this.enabledPlatformsFile, { enabled: [...ids] });
   }
 
   loadConfig(): BotFile {
-    return normalizeBotFile(stored(this.configFile, "a fresh bot setup"));
+    return normalizeBotFile(this.readStored(this.configFile, "a fresh bot setup"));
   }
 
   saveConfig(file: BotFile): BotFile {
     const next = normalizeBotFile(file);
-    replaceJson(this.configFile, next);
+    this.writeStored(this.configFile, next);
     return next;
   }
 
   loadTokens(): BotTokens | null {
-    return this.loadTokenRecord(stored(this.tokenFile, "a signed-out bot"));
+    return this.loadTokenRecord(this.readStored(this.tokenFile, "a signed-out bot"));
   }
 
   private loadTokenRecord(value: unknown): BotTokens | null {
@@ -114,47 +117,47 @@ export class BotStore {
   }
 
   saveTokens(tokens: BotTokens): void {
-    replaceJson(this.tokenFile, tokens);
+    this.writeStored(this.tokenFile, tokens);
   }
 
   clearTokens(): void {
-    removeStored(this.tokenFile);
+    this.dropStored(this.tokenFile);
   }
 
   loadYoutubeTokens(): YoutubeBotTokens | null {
-    return readYoutubeTokens(stored(this.youtubeTokenFile, "a signed-out bot"));
+    return readYoutubeTokens(this.readStored(this.youtubeTokenFile, "a signed-out bot"));
   }
 
   saveYoutubeTokens(tokens: YoutubeBotTokens): void {
-    replaceJson(this.youtubeTokenFile, tokens);
+    this.writeStored(this.youtubeTokenFile, tokens);
   }
 
   clearYoutubeTokens(): void {
-    removeStored(this.youtubeTokenFile);
+    this.dropStored(this.youtubeTokenFile);
   }
 
   loadDeskTwitchTokens(): BotTokens | null {
-    return this.loadTokenRecord(stored(this.deskTwitchTokenFile, "a signed-out session"));
+    return this.loadTokenRecord(this.readStored(this.deskTwitchTokenFile, "a signed-out session"));
   }
 
   saveDeskTwitchTokens(tokens: BotTokens): void {
-    replaceJson(this.deskTwitchTokenFile, tokens);
+    this.writeStored(this.deskTwitchTokenFile, tokens);
   }
 
   loadDeskYoutubeTokens(): YoutubeBotTokens | null {
-    return readYoutubeTokens(stored(this.deskYoutubeTokenFile, "a signed-out session"));
+    return readYoutubeTokens(this.readStored(this.deskYoutubeTokenFile, "a signed-out session"));
   }
 
   saveDeskYoutubeTokens(tokens: YoutubeBotTokens): void {
-    replaceJson(this.deskYoutubeTokenFile, tokens);
+    this.writeStored(this.deskYoutubeTokenFile, tokens);
   }
 
   clearDeskYoutubeTokens(): void {
-    removeStored(this.deskYoutubeTokenFile);
+    this.dropStored(this.deskYoutubeTokenFile);
   }
 
   loadGoogleClient(): GoogleClientFile {
-    const row = asRecord(stored(this.googleClientFile, "no saved Google client"));
+    const row = asRecord(this.readStored(this.googleClientFile, "no saved Google client"));
     return {
       clientId: typeof row?.clientId === "string" ? row.clientId.trim() : "",
       clientSecret: typeof row?.clientSecret === "string" ? row.clientSecret : "",
@@ -163,14 +166,14 @@ export class BotStore {
 
   saveGoogleClient(client: GoogleClientFile): void {
     const previous = this.loadGoogleClient();
-    replaceJson(this.googleClientFile, {
+    this.writeStored(this.googleClientFile, {
       clientId: client.clientId.trim(),
       clientSecret: client.clientSecret || previous.clientSecret,
     });
   }
 
   loadKickClient(): KickClientFile {
-    const fromFile = parseKickClient(stored(this.kickClientFile, "no saved Kick app"));
+    const fromFile = parseKickClient(this.readStored(this.kickClientFile, "no saved Kick app"));
     return {
       clientId: readBrandEnv("KICK_CLIENT_ID")?.trim() || fromFile.clientId,
       clientSecret: readBrandEnv("KICK_CLIENT_SECRET") ?? fromFile.clientSecret,
@@ -178,19 +181,19 @@ export class BotStore {
   }
 
   loadKickTokens(): KickTokens | null {
-    return parseKickTokens(stored(this.kickTokenFile, "a signed-out Kick session"));
+    return parseKickTokens(this.readStored(this.kickTokenFile, "a signed-out Kick session"));
   }
 
   saveKickTokens(tokens: KickTokens): void {
-    replaceJson(this.kickTokenFile, tokens);
+    this.writeStored(this.kickTokenFile, tokens);
   }
 
   clearKickTokens(): void {
-    removeStored(this.kickTokenFile);
+    this.dropStored(this.kickTokenFile);
   }
 
   loadKickRelay(): KickRelayFile {
-    const fromFile = parseKickRelay(stored(this.kickRelayFile, "no saved relay secret"));
+    const fromFile = parseKickRelay(this.readStored(this.kickRelayFile, "no saved relay secret"));
     const secret = readBrandEnv("KICK_RELAY_SECRET") ?? fromFile.secret;
     return { secret };
   }
@@ -199,12 +202,12 @@ export class BotStore {
   loadKickRelayUrl(): string {
     const fromEnv = readBrandEnv("KICK_RELAY_URL")?.trim();
     if (fromEnv) return fromEnv;
-    const settings = asRecord(stored(path.join(path.dirname(this.configFile), "settings.json"), "no saved relay address"));
+    const settings = asRecord(this.readStored(path.join(path.dirname(this.configFile), "settings.json"), "no saved relay address"));
     return typeof settings?.kickRelayUrl === "string" ? settings.kickRelayUrl.trim() : "";
   }
 
   loadSecrets(): BotSecrets {
-    const read = readUserJson(this.secretFile, { using: "a new bot key for this session" });
+    const read = this.files.readUserJson(this.secretFile, { using: "a new bot key for this session" });
     const row = read.kind === "ok" ? asRecord(read.value) : null;
     const apiKey = secretFromEnv("BOT_API_KEY") || (typeof row?.apiKey === "string" && row.apiKey.length >= 16 ? row.apiKey : generateSecret());
     const sessionSecret =
@@ -214,32 +217,32 @@ export class BotStore {
     const secrets = { apiKey, sessionSecret, seJwt };
     const changed = !row || row.apiKey !== apiKey || row.sessionSecret !== sessionSecret;
     const blocked = read.kind === "blocked" || (read.kind === "corrupt" && read.backupPath === null);
-    if (changed && !blocked) replaceJson(this.secretFile, secrets);
+    if (changed && !blocked) this.writeStored(this.secretFile, secrets);
     return secrets;
   }
 
   saveSecrets(secrets: BotSecrets): void {
-    replaceJson(this.secretFile, secrets);
+    this.writeStored(this.secretFile, secrets);
   }
-}
 
-function stored(file: string, using: string): unknown {
-  const read = readUserJson(file, { using });
-  return read.kind === "ok" ? read.value : null;
-}
+  private readStored(file: string, using: string): unknown {
+    const read = this.files.readUserJson(file, { using });
+    return read.kind === "ok" ? read.value : null;
+  }
 
-function replaceJson(file: string, value: unknown): void {
-  assertCanReplace(file);
-  writePrivateJson(file, value);
-  markReplaced(file);
-}
+  private writeStored(file: string, value: unknown): void {
+    this.files.assertCanReplace(file);
+    writePrivateJson(file, value);
+    this.files.markReplaced(file);
+  }
 
-function removeStored(file: string): void {
-  if (!canDelete(file)) return;
-  try {
-    fs.rmSync(file);
-  } catch {
-    // Already gone.
+  private dropStored(file: string): void {
+    if (!this.files.canDelete(file)) return;
+    try {
+      fs.rmSync(file);
+    } catch {
+      // Already gone.
+    }
   }
 }
 

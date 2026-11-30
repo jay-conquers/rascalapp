@@ -1,6 +1,6 @@
 import http from "node:http";
 import { describe, expect, it } from "vitest";
-import { actionSoundFrame, holdActionSound, registerActionSoundRoute } from "../src/main/actions/overlay-sound";
+import { ActionClips, actionSoundFrame } from "../src/main/actions/overlay-sound";
 import { Logger } from "../src/main/logger";
 import { buildAlertsPage } from "../src/main/redeems/overlay-page";
 import { OverlayServer } from "../src/main/server";
@@ -26,11 +26,12 @@ describe("overlay action sound", () => {
 
   it("serves only a held clip on loopback and sends no file path", async () => {
     const server = new OverlayServer(() => [], new Logger(null));
-    registerActionSoundRoute(server);
+    const clips = new ActionClips();
+    clips.register(server);
     const port = await server.start(0);
     const wav = buildChimeWav();
     const secretPath = "/tmp/rascal-private-action.wav";
-    const id = holdActionSound(wav, "audio/wav");
+    const id = clips.hold(wav, "audio/wav");
     const frame = actionSoundFrame(id, 1.4);
     expect(frame).toEqual({ type: "action-sound", id, volume: 1 });
     expect(JSON.stringify(frame)).not.toContain(secretPath);

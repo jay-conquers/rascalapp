@@ -18,7 +18,7 @@ import {
 import { appearanceFrom } from "../shared/appearance";
 import type { Settings } from "../shared/types";
 import { readPlatformSetup } from "./platform-setup";
-import { fileHold, markReplaced, preserveUnusable, readUserJson } from "../shared/config-guard";
+import { defaultConfigGuard, type ConfigGuard } from "../shared/config-guard";
 import { tightenFile, writePrivateJson } from "../shared/private-file";
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -43,7 +43,10 @@ export class SettingsStore {
   private recovered: Settings | null = null;
   private notice = "";
 
-  constructor(dir: string) {
+  constructor(
+    dir: string,
+    private readonly files: ConfigGuard = defaultConfigGuard,
+  ) {
     this.file = path.join(dir, "settings.json");
     tightenFile(this.file);
   }
@@ -51,7 +54,7 @@ export class SettingsStore {
   load(): Settings {
     if (this.recovered) return this.recovered;
     const dir = path.dirname(this.file);
-    const read = readUserJson(this.file, { using: "default settings" });
+    const read = this.files.readUserJson(this.file, { using: "default settings" });
     if (read.kind === "missing") return this.fresh(dir);
     if (read.kind !== "ok") {
       this.notice = read.notice;
@@ -77,7 +80,7 @@ export class SettingsStore {
       if (!keyPresent) writePrivateJson(this.file, next);
       return next;
     } catch {
-      this.notice = preserveUnusable(this.file, "default settings");
+      this.notice = this.files.preserveUnusable(this.file, "default settings");
       this.recovered = { ...DEFAULT_SETTINGS, platforms: migrateFromSetup(readPlatformSetup(dir, {})) };
       return this.recovered;
     }
@@ -89,7 +92,7 @@ export class SettingsStore {
    */
   update(patch: Partial<Settings>, options?: { commit?: boolean }): Settings {
     const next = mergeSettings(this.load(), patch);
-    const hold = fileHold(this.file);
+    const hold = this.files.fileHold(this.file);
     if (hold === "blocked") {
       if (options?.commit) throw new Error(this.loadNotice());
       this.recovered = next;
@@ -100,7 +103,7 @@ export class SettingsStore {
       return next;
     }
     writePrivateJson(this.file, next);
-    markReplaced(this.file);
+    this.files.markReplaced(this.file);
     this.recovered = null;
     return next;
   }

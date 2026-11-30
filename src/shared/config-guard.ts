@@ -22,9 +22,6 @@ export interface ConfigIo {
   writeFile(file: string, data: Buffer): void;
 }
 
-const holds = new Map<string, ConfigHold>();
-const notices = new Map<string, string>();
-
 const nodeIo: ConfigIo = {
   readFile: (file) => fs.readFileSync(file),
   readdir: (dir) => fs.readdirSync(dir),
@@ -45,7 +42,15 @@ export function backupStamp(now: Date): string {
   return `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}T${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}${pad(now.getUTCSeconds())}${pad(now.getUTCMilliseconds(), 3)}Z`;
 }
 
-export function readUserJson(file: string, options?: { now?: Date; using?: string; io?: ConfigIo }): UserJson {
+/**
+ * Notices and replace-holds for one desk. Two desks in one process do not share this list.
+ * The exported functions below use `defaultConfigGuard`, which is what tests and a single desk use.
+ */
+export class ConfigGuard {
+  private readonly holds = new Map<string, ConfigHold>();
+  private readonly notices = new Map<string, string>();
+
+  readUserJson(file: string, options?: { now?: Date; using?: string; io?: ConfigIo }): UserJson {
   const io = options?.io ?? nodeIo;
   const using = options?.using ?? "the usual starting values";
   const id = path.resolve(file);
@@ -55,92 +60,99 @@ export function readUserJson(file: string, options?: { now?: Date; using?: strin
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     if (code === "ENOENT") {
-      setHold(id, "ok");
+      this.setHold(id, "ok");
       return { kind: "missing" };
     }
     const notice =
       code === "EACCES" || code === "EPERM"
         ? `${label(file)} could not be read because the computer refused access. The file was left unchanged. Rascal is using ${using} for now, and it will not save over that file.`
         : `${label(file)} could not be read. The file was left unchanged. Rascal is using ${using} for now, and it will not save over that file.`;
-    setHold(id, "blocked", notice);
+    this.setHold(id, "blocked", notice);
     return { kind: "blocked", notice };
   }
   const text = bytes.toString("utf8");
-  if (text.trim() === "") return preserve(file, bytes, "empty", using, options?.now ?? new Date(), io);
+  if (text.trim() === "") return this.preserve(file, bytes, "empty", using, options?.now ?? new Date(), io);
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
-    return preserve(file, bytes, "invalid", using, options?.now ?? new Date(), io);
+    return this.preserve(file, bytes, "invalid", using, options?.now ?? new Date(), io);
   }
-  if (!isPlainObject(value)) return preserve(file, bytes, "shape", using, options?.now ?? new Date(), io);
-  setHold(id, "ok");
+  if (!isPlainObject(value)) return this.preserve(file, bytes, "shape", using, options?.now ?? new Date(), io);
+  this.setHold(id, "ok");
   return { kind: "ok", value };
 }
 
 /** A readable file from a newer Rascal stays on disk and must not be replaced. */
-export function protectFile(file: string, notice: string): void {
-  setHold(path.resolve(file), "blocked", notice);
+protectFile(file: string, notice: string): void {
+  this.setHold(path.resolve(file), "blocked", notice);
 }
 
 /** The file parsed, but Rascal cannot use it. Copy it before a later save replaces it. */
-export function preserveUnusable(file: string, using: string, now = new Date(), io: ConfigIo = nodeIo): string {
+preserveUnusable(file: string, using: string, now = new Date(), io: ConfigIo = nodeIo): string {
   let bytes: Buffer;
   try {
     bytes = io.readFile(file);
   } catch {
     const notice = `${label(file)} could not be used, and it could not be copied. The file was left unchanged. Rascal is using ${using} for now, and it will not save over that file.`;
-    setHold(path.resolve(file), "blocked", notice);
+    this.setHold(path.resolve(file), "blocked", notice);
     return notice;
   }
   const backupPath = copyAside(file, bytes, now, io);
   const notice = backupPath
     ? `Rascal could not use ${label(file)}. A copy of the original file is at ${backupPath}. Rascal is using ${using} for now. The next save writes a new ${path.basename(file)} and leaves that copy in place.`
     : `Rascal could not use ${label(file)}, and it could not make a copy. The file was left unchanged. Rascal is using ${using} for now, and it will not save over that file.`;
-  setHold(path.resolve(file), backupPath ? "recover" : "blocked", notice);
+  this.setHold(path.resolve(file), backupPath ? "recover" : "blocked", notice);
   return notice;
 }
 
-export function fileHold(file: string): ConfigHold {
-  return holds.get(path.resolve(file)) ?? "ok";
+fileHold(file: string): ConfigHold {
+  return this.holds.get(path.resolve(file)) ?? "ok";
 }
 
-export function configNotice(file: string): string {
-  return notices.get(path.resolve(file)) ?? "";
+configNotice(file: string): string {
+  return this.notices.get(path.resolve(file)) ?? "";
 }
 
-export function configNoticeList(): string[] {
-  return [...notices.values()];
+configNoticeList(): string[] {
+  return [...this.notices.values()];
 }
 
-export function assertCanReplace(file: string): void {
-  if (fileHold(file) === "blocked") {
-    throw new Error(configNotice(file) || `${path.basename(file)} could not be read, so it was left unchanged.`);
+assertCanReplace(file: string): void {
+  if (this.fileHold(file) === "blocked") {
+    throw new Error(this.configNotice(file) || `${path.basename(file)} could not be read, so it was left unchanged.`);
   }
 }
 
-export function markReplaced(file: string): void {
-  holds.set(path.resolve(file), "ok");
+markReplaced(file: string): void {
+  this.holds.set(path.resolve(file), "ok");
 }
 
 /** Logout may remove a file we successfully read. An unreadable file stays. */
-export function canDelete(file: string): boolean {
-  return fileHold(file) === "ok";
+canDelete(file: string): boolean {
+  return this.fileHold(file) === "ok";
 }
 
-export function clearConfigGuards(): void {
-  holds.clear();
-  notices.clear();
+clear(): void {
+  this.holds.clear();
+  this.notices.clear();
 }
 
-function preserve(file: string, bytes: Buffer, reason: "empty" | "invalid" | "shape", using: string, now: Date, io: ConfigIo): UserJson {
+private preserve(file: string, bytes: Buffer, reason: "empty" | "invalid" | "shape", using: string, now: Date, io: ConfigIo): UserJson {
   const id = path.resolve(file);
   const backupPath = copyAside(file, bytes, now, io);
   const notice = backupPath
     ? `Rascal could not read ${label(file)}. A copy of the original file is at ${backupPath}. Rascal is using ${using} for now. The next save writes a new ${path.basename(file)} and leaves that copy in place.`
     : `Rascal could not read ${label(file)}, and it could not make a copy. The file was left unchanged. Rascal is using ${using} for now, and it will not save over that file.`;
-  setHold(id, backupPath ? "recover" : "blocked", notice);
+  this.setHold(id, backupPath ? "recover" : "blocked", notice);
   return { kind: "corrupt", reason, backupPath, notice };
+}
+
+private setHold(id: string, hold: ConfigHold, notice = ""): void {
+  this.holds.set(id, hold);
+  if (hold === "ok") this.notices.delete(id);
+  else this.notices.set(id, notice);
+}
 }
 
 function copyAside(file: string, bytes: Buffer, now: Date, io: ConfigIo): string | null {
@@ -174,12 +186,6 @@ function copyAside(file: string, bytes: Buffer, now: Date, io: ConfigIo): string
     }
   }
   return null;
-}
-
-function setHold(id: string, hold: ConfigHold, notice = ""): void {
-  holds.set(id, hold);
-  if (hold === "ok") notices.delete(id);
-  else notices.set(id, notice);
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -225,4 +231,47 @@ function label(file: string): string {
     default:
       return path.basename(file);
   }
+}
+
+/** Shared by callers that are not tied to one desk. A desk passes its own guard instead. */
+export const defaultConfigGuard = new ConfigGuard();
+
+export function readUserJson(file: string, options?: { now?: Date; using?: string; io?: ConfigIo }): UserJson {
+  return defaultConfigGuard.readUserJson(file, options);
+}
+
+export function protectFile(file: string, notice: string): void {
+  defaultConfigGuard.protectFile(file, notice);
+}
+
+export function preserveUnusable(file: string, using: string, now = new Date(), io: ConfigIo = nodeIo): string {
+  return defaultConfigGuard.preserveUnusable(file, using, now, io);
+}
+
+export function fileHold(file: string): ConfigHold {
+  return defaultConfigGuard.fileHold(file);
+}
+
+export function configNotice(file: string): string {
+  return defaultConfigGuard.configNotice(file);
+}
+
+export function configNoticeList(): string[] {
+  return defaultConfigGuard.configNoticeList();
+}
+
+export function assertCanReplace(file: string): void {
+  defaultConfigGuard.assertCanReplace(file);
+}
+
+export function markReplaced(file: string): void {
+  defaultConfigGuard.markReplaced(file);
+}
+
+export function canDelete(file: string): boolean {
+  return defaultConfigGuard.canDelete(file);
+}
+
+export function clearConfigGuards(): void {
+  defaultConfigGuard.clear();
 }

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { assertCanReplace, canDelete, markReplaced, readUserJson } from "../shared/config-guard";
+import { defaultConfigGuard, type ConfigGuard } from "../shared/config-guard";
 import { tightenFile, writePrivateJson } from "../shared/private-file";
 
 export interface StoredTokens {
@@ -17,22 +17,25 @@ export class TokenStore {
   readonly file: string;
   current: StoredTokens | null = null;
 
-  constructor(dir: string) {
+  constructor(
+    dir: string,
+    private readonly files: ConfigGuard = defaultConfigGuard,
+  ) {
     this.file = path.join(dir, "tokens.json");
     tightenFile(this.file);
     this.current = this.read();
   }
 
   save(tokens: StoredTokens): void {
-    assertCanReplace(this.file);
+    this.files.assertCanReplace(this.file);
     this.current = tokens;
     writePrivateJson(this.file, tokens);
-    markReplaced(this.file);
+    this.files.markReplaced(this.file);
   }
 
   clear(): void {
     this.current = null;
-    if (!canDelete(this.file)) return;
+    if (!this.files.canDelete(this.file)) return;
     try {
       fs.unlinkSync(this.file);
     } catch {
@@ -41,7 +44,7 @@ export class TokenStore {
   }
 
   private read(): StoredTokens | null {
-    const read = readUserJson(this.file, { using: "a signed-out session" });
+    const read = this.files.readUserJson(this.file, { using: "a signed-out session" });
     if (read.kind !== "ok") return null;
     const raw = read.value;
     const row = raw as Partial<StoredTokens>;

@@ -1,5 +1,6 @@
 import { BotService, type BotSnapshot, type ChannelTokenBridge } from "./service.ts";
 import { startHttp } from "./http.ts";
+import type { ConfigGuard } from "../../../src/shared/config-guard.ts";
 import { BotStore } from "./store.ts";
 
 export type { BotSnapshot, BotLoginPrompt, PlatformSection } from "./service.ts";
@@ -29,8 +30,10 @@ export async function startBot(options: {
   strictPort?: boolean;
   /** Desk selection. Omit it and a bot with no saved list connects Twitch and YouTube, not Kick. */
   enabledPlatforms?: readonly string[];
+  /** File notices for this desk. Omitted callers keep the process default. */
+  files?: ConfigGuard;
 }): Promise<BotHandle> {
-  const store = new BotStore(options.dir);
+  const store = new BotStore(options.dir, options.files);
   const file = store.loadConfig();
   const host = options.host || file.bindHost || "127.0.0.1";
   const preferred = options.port || file.portalPort;

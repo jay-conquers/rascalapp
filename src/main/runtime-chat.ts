@@ -20,7 +20,7 @@ import type { CategoryHit, ChatMessage, ModAction, StreamInfo, StreamUpdate } fr
 import { stoppedActionSay, type ActionSayPlatform } from "../../packages/bot/src/action-say.ts";
 import { actionsAreEnabled, readActionsDisk, writeActionsEnabled, writeActionsRules } from "./actions/file";
 import { readAlertClip } from "./actions/alert-clip";
-import { actionSoundFrame, holdActionSound, registerActionSoundRoute } from "./actions/overlay-sound";
+import { actionSoundFrame } from "./actions/overlay-sound";
 import { readChatSoundFile } from "./chat-sound-file";
 import { overlayAlertMessage } from "../shared/event-frame";
 import { editorRule, planEditorTest } from "../shared/actions-form";
@@ -33,9 +33,6 @@ import { loadKickRelay } from "./kick/files";
 import { sendActionWebhook } from "./actions/webhook";
 import { loadBotLink } from "./bot-link";
 import { RemoteBot } from "./bot-remote";
-import { getBot } from "./stages/bot";
-import { getChatOverlay } from "./stages/chat";
-import { getRedeemEngine } from "./stages/redemptions";
 import { RuntimeCore } from "./runtime-core";
 
 export class RuntimeChat extends RuntimeCore {
@@ -338,7 +335,7 @@ export class RuntimeChat extends RuntimeCore {
   }
 
   private actionPostingIds(): string[] {
-    const posters = getBot()?.service.alertPosters();
+    const posters = this.host.bot?.service.alertPosters();
     if (!posters) return [];
     return [...posters.botIds, ...posters.botNames, ...posters.selfIds, ...posters.selfNames];
   }
@@ -354,7 +351,7 @@ export class RuntimeChat extends RuntimeCore {
   private async mustPlayActionSound(sound: { path: string; volume: number }): Promise<void> {
     const file = readChatSoundFile(sound.path);
     this.ensureActionClipRoute();
-    const id = holdActionSound(file.bytes, file.mime);
+    const id = this.host.clips.hold(file.bytes, file.mime);
     this.server.broadcast(actionSoundFrame(id, sound.volume), "/ws/alerts");
   }
 
@@ -387,7 +384,7 @@ export class RuntimeChat extends RuntimeCore {
   }): Promise<void> {
     const file = readAlertClip(clip.path);
     this.ensureActionClipRoute();
-    const id = holdActionSound(file.bytes, file.mime);
+    const id = this.host.clips.hold(file.bytes, file.mime);
     const box = file.kind === "video" && clip.placement ? placementBox(clip.placement) : null;
     this.server.broadcast(overlayAlertMessage({
       media: file.kind,
@@ -405,11 +402,11 @@ export class RuntimeChat extends RuntimeCore {
   private ensureActionClipRoute(): void {
     if (this.actionSoundRoute) return;
     this.actionSoundRoute = true;
-    registerActionSoundRoute(this.server);
+    this.host.clips.register(this.server);
   }
 
   private async postActionLine(text: string, platforms: ActionSayPlatform[]) {
-    const link = loadBotLink(path.dirname(this.settings.file));
+    const link = loadBotLink(path.dirname(this.settings.file), this.host.files);
     if (link.mode === "server") {
       if (!link.serverUrl || link.adminToken.length < 16) return stoppedActionSay(platforms, "bot-stopped");
       try {
@@ -421,7 +418,7 @@ export class RuntimeChat extends RuntimeCore {
         return stoppedActionSay(platforms, "unreachable");
       }
     }
-    const bot = getBot();
+    const bot = this.host.bot;
     if (!bot) return stoppedActionSay(platforms, "bot-stopped");
     return bot.service.postActionChat(text, platforms);
   }
@@ -438,7 +435,7 @@ export class RuntimeChat extends RuntimeCore {
       alreadyThanked,
     })) return;
     if (key) this.markCheerThanked(key, message.timestamp);
-    getBot()?.service.noteNotice({
+    this.host.bot?.service.noteNotice({
       platform: message.platform,
       kind: message.noticeKind,
       user: message.displayName || message.username,
@@ -499,7 +496,7 @@ export class RuntimeChat extends RuntimeCore {
     add(selfNames, desk.account);
     add(selfIds, desk.channelId);
     add(selfIds, this.settings.load().youtubeChannelId);
-    const posters = getBot()?.service.alertPosters();
+    const posters = this.host.bot?.service.alertPosters();
     if (posters) {
       selfNames.push(...posters.selfNames);
       selfIds.push(...posters.selfIds);
@@ -690,7 +687,7 @@ export class RuntimeChat extends RuntimeCore {
         },
       };
       this.emit({ type: "status", status: this.status });
-      getBot()?.service.setYoutubeLive({ live: false, known: false });
+      this.host.bot?.service.setYoutubeLive({ live: false, known: false });
     }
     if (kick) {
       const wasOff = this.status.kick.detail === "Kick is off.";
@@ -704,8 +701,8 @@ export class RuntimeChat extends RuntimeCore {
       this.status = { ...this.status, kick: { state: "idle", detail: "Kick is off.", viewers: null, account: this.status.kick.account } };
       this.emit({ type: "status", status: this.status });
     }
-    getRedeemEngine()?.setPlatformEnabled(twitch);
-    getChatOverlay()?.refresh();
+    this.host.redeems?.setPlatformEnabled(twitch);
+    this.host.chat?.refresh();
   }
 
   private moderationContext(): ModerationContext {
@@ -825,13 +822,13 @@ export class RuntimeChat extends RuntimeCore {
   }
 
   actionsState() {
-    const disk = readActionsDisk(path.dirname(this.settings.file));
+    const disk = readActionsDisk(path.dirname(this.settings.file), this.host.files);
     const activity = this.actionRunner().activity();
     return { ...disk, paused: activity.paused, log: activity.log, allowPrivateHttp: process.env.RASCAL_HOOK_PRIVATE_HTTP === "1" };
   }
 
   actionsSetEnabled(enabled: boolean) {
-    writeActionsEnabled(path.dirname(this.settings.file), enabled);
+    writeActionsEnabled(path.dirname(this.settings.file), enabled, this.host.files);
     if (enabled) this.actionRunner().clearBreaker();
     this.syncTips();
     return this.actionsState();
@@ -839,7 +836,7 @@ export class RuntimeChat extends RuntimeCore {
 
   actionsSave(rules: unknown) {
     if (!Array.isArray(rules)) throw new Error("Could not save actions.");
-    writeActionsRules(path.dirname(this.settings.file), rules);
+    writeActionsRules(path.dirname(this.settings.file), rules, this.host.files);
     return this.actionsState();
   }
 
@@ -865,8 +862,9 @@ export class RuntimeChat extends RuntimeCore {
     this.tips = new TipClient({
       dir,
       relayUrl: () => readBrandEnv("KICK_RELAY_URL")?.trim() || this.settings.load().kickRelayUrl,
-      relaySecret: () => loadKickRelay(dir).secret,
-      actionsEnabled: () => actionsAreEnabled(dir),
+      relaySecret: () => loadKickRelay(dir, this.host.files).secret,
+      actionsEnabled: () => actionsAreEnabled(dir, this.host.files),
+      files: this.host.files,
       onTip: (event) => {
         this.actionRunner().offerStream(event);
         this.tips?.sync();

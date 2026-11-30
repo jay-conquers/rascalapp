@@ -1,20 +1,14 @@
 import { RedeemEngine } from "../redeems/engine";
 import type { AppContext, StageModule } from "./types";
 
-let engine: RedeemEngine | null = null;
-
-export function getRedeemEngine(): RedeemEngine | null {
-  return engine;
-}
-
 export const redemptionsStage: StageModule = {
   id: "redemptions",
   async start(ctx: AppContext) {
-    engine = new RedeemEngine(ctx);
-    await engine.start();
+    ctx.host.redeems = new RedeemEngine(ctx);
+    await ctx.host.redeems.start();
   },
-  async stop() {
-    await engine?.stop();
-    engine = null;
+  async stop(ctx: AppContext) {
+    await ctx.host.redeems?.stop();
+    ctx.host.redeems = null;
   },
 };

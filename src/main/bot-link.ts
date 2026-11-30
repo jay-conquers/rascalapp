@@ -1,6 +1,6 @@
 import path from "node:path";
 import { validateBotServerUrl } from "../../packages/bot/src/model.ts";
-import { assertCanReplace, markReplaced, readUserJson } from "../shared/config-guard";
+import { defaultConfigGuard, type ConfigGuard } from "../shared/config-guard";
 import { writePrivateJson } from "../shared/private-file";
 import { asRecord } from "../shared/record";
 
@@ -20,8 +20,8 @@ export function botLinkFile(dir: string): string {
   return path.join(dir, "bot-link.json");
 }
 
-export function loadBotLink(dir: string): BotLink {
-  const read = readUserJson(botLinkFile(dir), { using: "the bot on this computer" });
+export function loadBotLink(dir: string, files: ConfigGuard = defaultConfigGuard): BotLink {
+  const read = files.readUserJson(botLinkFile(dir), { using: "the bot on this computer" });
   const row = read.kind === "ok" ? asRecord(read.value) : null;
   const mode = row?.mode === "server" ? "server" : "embedded";
   return {
@@ -31,16 +31,20 @@ export function loadBotLink(dir: string): BotLink {
   };
 }
 
-export function saveBotLink(dir: string, patch: { mode: "embedded" | "server"; serverUrl: string; adminToken?: string }): BotLink {
-  const current = loadBotLink(dir);
+export function saveBotLink(
+  dir: string,
+  patch: { mode: "embedded" | "server"; serverUrl: string; adminToken?: string },
+  files: ConfigGuard = defaultConfigGuard,
+): BotLink {
+  const current = loadBotLink(dir, files);
   const serverUrl = patch.mode === "server" ? validateBotServerUrl(patch.serverUrl) : patch.serverUrl.trim();
   const adminToken = patch.adminToken && patch.adminToken.trim().length > 0 ? patch.adminToken.trim() : current.adminToken;
   if (patch.mode === "server" && adminToken.length < 16) throw new Error("The admin token needs at least 16 characters.");
   const next: BotLink = { mode: patch.mode, serverUrl, adminToken };
   const file = botLinkFile(dir);
-  assertCanReplace(file);
+  files.assertCanReplace(file);
   writePrivateJson(file, next);
-  markReplaced(file);
+  files.markReplaced(file);
   return next;
 }
 
