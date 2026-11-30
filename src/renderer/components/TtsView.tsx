@@ -376,6 +376,21 @@ function BuiltinFields({
         Skip lines containing
         <input value={blocked} onChange={(event) => setBlocked(event.target.value)} placeholder="comma separated" />
       </label>
+      <CheckRow
+        checked={saved.events}
+        disabled={busy}
+        onChange={(events) => void run(() => api()!.saveTtsSettings({ events }))}
+      >
+        Read thank-you lines for follows, subs, raids, cheers, redeems, and Super Chats
+      </CheckRow>
+      <CheckRow
+        checked={saved.readSubMessage}
+        disabled={busy}
+        onChange={(readSubMessage) => void run(() => api()!.saveTtsSettings({ readSubMessage }))}
+      >
+        Read the subscriber's message
+      </CheckRow>
+      <p className="form-note">Gifted subs from the same person in a few seconds are read as one line. A new YouTube member is read only while that channel is live.</p>
       <p className="form-note">Mods can type !tts skip, !tts clear, or !tts followed by a line. The combined /overlay page plays the audio and shows the card. /overlay/tts is an extra page, not required.</p>
       <button type="submit" className="primary" disabled={busy}>Save built-in voice</button>
     </form>

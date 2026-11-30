@@ -115,6 +115,8 @@ export interface RascalApi {
     maxQueue?: number;
     cooldownMs?: number;
     blockedWords?: string[];
+    events?: boolean;
+    readSubMessage?: boolean;
   }): Promise<TtsPanel>;
   botState(): Promise<BotSnapshot>;
   botLogin(): Promise<BotSnapshot>;

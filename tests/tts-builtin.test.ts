@@ -2,12 +2,16 @@ import { describe, expect, it } from "vitest";
 import { BuiltinQueue } from "../src/main/tts/builtin-queue";
 import {
   DEFAULT_BUILTIN_TTS,
+  addGift,
   applyPronunciations,
+  giftLine,
   parseTtsChatCommand,
   piperArgs,
   piperReleaseAsset,
   readSpeakerMap,
+  renderEventLine,
   screenTtsLine,
+  shouldSpeakEvent,
   speakerIdForName,
 } from "../src/shared/tts-builtin";
 
@@ -60,6 +64,22 @@ describe("built-in speech settings", () => {
     expect(parseTtsChatCommand("!tts clear")).toEqual({ kind: "clear" });
     expect(parseTtsChatCommand("!TTS hello there")).toEqual({ kind: "say", text: "hello there" });
     expect(parseTtsChatCommand("hello")).toBeNull();
+  });
+});
+
+describe("thank-you lines", () => {
+  it("fills templates, groups gifts, and reads a new YouTube member only while live", () => {
+    expect(renderEventLine("raid", { user: "Ace", amount: "12", text: "" })).toBe("Ace raided with 12 viewers.");
+    expect(renderEventLine("cheer", { user: "Ace", amount: "100", text: "" })).toBe("Ace cheered 100.");
+    expect(shouldSpeakEvent({ kind: "membership", platform: "youtube", youtubeLive: false, enabled: true })).toBe(false);
+    expect(shouldSpeakEvent({ kind: "membership", platform: "youtube", youtubeLive: true, enabled: true })).toBe(true);
+    expect(shouldSpeakEvent({ kind: "raid", platform: "twitch", youtubeLive: false, enabled: true })).toBe(true);
+    const first = addGift([], "Ace", 1000, 4000);
+    const second = addGift(first.batches, "Ace", 2000, 4000);
+    expect(second.ready).toEqual([]);
+    expect(second.batches[0]?.count).toBe(2);
+    const later = addGift(second.batches, "Bee", 7000, 4000);
+    expect(later.ready.map(giftLine)).toEqual(["Ace gifted 2 subs."]);
   });
 });
 

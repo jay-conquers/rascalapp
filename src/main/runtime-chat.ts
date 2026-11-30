@@ -26,7 +26,7 @@ import { overlayAlertMessage } from "../shared/event-frame";
 import { editorRule, planEditorTest } from "../shared/actions-form";
 import { alertClipKind } from "../shared/alert-media";
 import { placementBox, type VideoPlacement } from "../shared/redeems";
-import { parseTtsChatCommand } from "../shared/tts-builtin";
+import { addGift, giftLine, parseTtsChatCommand, renderEventLine, shouldSpeakEvent, type GiftBatch } from "../shared/tts-builtin";
 import { ActionRunner } from "./actions/runner";
 import { TipClient } from "./actions/tip-client";
 import { readBrandEnv } from "../shared/brand";
@@ -459,6 +459,47 @@ export class RuntimeChat extends RuntimeCore {
       amount: message.amount,
       text: message.plainText,
     });
+    this.speakNotice(message);
+  }
+
+  private giftBatches: GiftBatch[] = [];
+  private giftTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Thank-you lines for the built-in voice. Gifted subs from one person are grouped. */
+  private speakNotice(message: ChatMessage): void {
+    const chat = this.host.chat;
+    if (!chat || !message.noticeKind) return;
+    const settings = chat.readTts();
+    if (!settings.events) return;
+    if (message.noticeKind === "subgift") {
+      const grouped = addGift(this.giftBatches, message.displayName || message.username, message.timestamp, 4000);
+      this.giftBatches = grouped.batches;
+      for (const batch of grouped.ready) this.offerEventLine(giftLine(batch), message.platform);
+      if (this.giftTimer) clearTimeout(this.giftTimer);
+      this.giftTimer = setTimeout(() => {
+        for (const batch of this.giftBatches) this.offerEventLine(giftLine(batch), message.platform);
+        this.giftBatches = [];
+        this.giftTimer = null;
+      }, 4000);
+      return;
+    }
+    if (!shouldSpeakEvent({
+      kind: message.noticeKind,
+      platform: message.platform,
+      youtubeLive: this.status.youtube.state === "live",
+      enabled: settings.events,
+    })) return;
+    const userText = settings.readSubMessage && (message.noticeKind === "sub" || message.noticeKind === "resub") ? message.plainText : "";
+    const line = renderEventLine(message.noticeKind, {
+      user: message.displayName || message.username,
+      amount: message.amount ?? "",
+      text: message.noticeKind === "redemption" ? (message.amount || message.plainText) : userText,
+    });
+    this.offerEventLine(line, message.platform);
+  }
+
+  private offerEventLine(text: string, platform: ChatMessage["platform"]): void {
+    void this.host.chat?.inject({ platform, user: "", text });
   }
 
 
