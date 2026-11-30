@@ -234,9 +234,8 @@ export class BotEditing extends BotState {
 
 
   async importSe(jwt?: string): Promise<void> {
-    const typed = typeof jwt === "string" ? jwt.trim() : "";
-    const token = typed || this.secrets.seJwt.trim();
-    if (!token) throw new Error("Paste a StreamElements JWT. None is stored yet.");
+    const token = typeof jwt === "string" ? jwt.trim() : "";
+    if (!token) throw new Error("Paste a StreamElements JWT. It is used for this read and is not saved.");
     if (token.split(".").length < 3) throw new Error("That does not look like a StreamElements JWT.");
     const fetchImpl = this.fetchImpl();
     let channel = channelIdFromJwt(token);
@@ -255,8 +254,6 @@ export class BotEditing extends BotState {
     if (!commandsRes.ok) throw new Error("StreamElements did not return commands.");
     const imported = importStreamElements(await commandsRes.json(), timersRes.ok ? await timersRes.json() : []);
     this.mergeImport(imported.commands, imported.timers);
-    this.secrets = { ...this.secrets, seJwt: token };
-    this.store.saveSecrets(this.secrets);
     this.deps.log("info", "imported streamelements bot data", { commands: String(imported.commands.length), timers: String(imported.timers.length) });
   }
 

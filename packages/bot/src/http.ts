@@ -238,7 +238,7 @@ export async function startHttp(service: BotService, options: HttpOptions): Prom
       return;
     }
     if (method === "POST" && url.pathname === "/api/import/streamelements") {
-      // An empty or missing jwt reuses the one already stored. A new value replaces it after a successful import.
+      // The JWT is used for this read only. It is not written to bot-secrets.json.
       await service.importSe(text(body.jwt).trim());
       sendJson(res, 200, service.snapshot(port));
       return;

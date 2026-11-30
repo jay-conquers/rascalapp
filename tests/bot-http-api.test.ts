@@ -147,8 +147,9 @@ describe("bot http api", () => {
     const jwt = `header.${Buffer.from(JSON.stringify({ channel: "a".repeat(24) })).toString("base64url")}.sig-SECRET`;
     const imported = await post("/api/import/streamelements", { jwt });
     expect(imported.json.commands.map((item: { name: string }) => item.name)).toEqual(["one", "two", "se"]);
-    expect(imported.json.seJwtSet).toBe(true);
+    expect(imported.json.seJwtSet).toBe(false);
     expect(imported.text).not.toContain("sig-SECRET");
+    expect(readJson(dir, "bot-secrets.json").seJwt).toBe("");
     expect((await post("/api/import/tokens", { accessToken: "a", refreshToken: "r", userId: BOT_USER_ID, login: BOT_LOGIN })).json.botLogin).toBe(BOT_LOGIN);
     expect((await post("/api/import/youtube-tokens", { accessToken: "ya29.a", refreshToken: "r", channelId: YT_BOT_CHANNEL, title: "Bot" })).json.platforms[1].separateAccount).toBe("Bot");
     expect(readJson(dir, "bot-youtube-tokens.json").channelId).toBe(YT_BOT_CHANNEL);
