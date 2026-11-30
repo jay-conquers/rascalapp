@@ -9,6 +9,7 @@ import type { ChatOverlayFile } from "../shared/chat-overlay";
 import type { TtsPanel } from "../shared/tts";
 import type { ShortcutHooks } from "./stages/chat";
 import { startStages, stopStages } from "./stages";
+import { overlayEndpoint } from "../shared/overlay-address";
 import { RuntimeBot } from "./runtime-bot";
 
 export class Runtime extends RuntimeBot {
@@ -17,7 +18,7 @@ export class Runtime extends RuntimeBot {
     const port = await this.server.start(settings.overlayPort);
     this.status = {
       ...this.status,
-      overlay: { listening: true, host: this.server.host, port },
+      overlay: overlayEndpoint(true, this.server.host, port),
     };
     await startStages(this.stageContext());
     this.registerEmoteRoute();

@@ -1,3 +1,4 @@
+import { api } from "../api";
 import type { Dispatch, SetStateAction } from "react";
 import type { BotSnapshot } from "../../shared/api";
 import { CheckRow } from "./CheckRow";
@@ -78,15 +79,15 @@ export function BotHooks(props: {
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
-                    const result = await window.rascal!.botTestHook(hook.id);
+                    const result = await api()!.botTestHook(hook.id);
                     setHookNote(`${hook.name}: ${result.ok ? `HTTP ${result.status}` : "failed"} in ${result.ms}ms. ${result.detail}`);
-                    return window.rascal!.botState();
+                    return api()!.botState();
                   })
                 }
               >
                 Test
               </button>
-              <button type="button" className="ghost" disabled={busy} onClick={() => void run(() => window.rascal!.botDeleteHook(hook.id))}>
+              <button type="button" className="ghost" disabled={busy} onClick={() => void run(() => api()!.botDeleteHook(hook.id))}>
                 Delete
               </button>
             </li>
@@ -156,7 +157,7 @@ export function BotHooks(props: {
           disabled={busy}
           onClick={() =>
             void run(() =>
-              window.rascal!.botSaveHook({
+              api()!.botSaveHook({
                 id: hookId || undefined,
                 name: hookName,
                 trigger: hookTrigger,

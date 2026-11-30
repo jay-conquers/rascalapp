@@ -77,6 +77,11 @@ describe("desk runtime snapshot", () => {
       },
       redeems: { status: "Starting…", overlayUrl: "http://127.0.0.1:4777/overlay/alerts", rewards: [], queue: { current: null, pending: [] } },
     });
+    expect(snap.status.overlay.urls).toEqual({
+      combined: "http://127.0.0.1:4777/overlay",
+      alerts: "http://127.0.0.1:4777/overlay/alerts",
+      chat: "http://127.0.0.1:4777/overlay/chat",
+    });
     expect(snap.settings).toMatchObject({ twitchClientId: "", twitchChannel: "", overlayPort: 4777, sendTargets: { twitch: true, youtube: false } });
     expect(snap.chatOverlay.presets.map((preset) => preset.id)).toEqual(["default", "vertical"]);
   });

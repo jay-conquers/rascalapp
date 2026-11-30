@@ -1,3 +1,4 @@
+import { api } from "../api";
 import { useState } from "react";
 import { visiblePlatforms, enableKick, requestPlatformToggle, type PlatformSelection } from "../../shared/platform/selection";
 import { RascalMark } from "./icons";
@@ -70,7 +71,7 @@ export function FirstRunPlatforms({
       {notice ? (
         <KickRelayDialog
           confirmLabel="Continue"
-          onOpenDocs={(url) => void window.rascal?.openExternal(url)}
+          onOpenDocs={(url) => void api()?.openExternal(url)}
           onCancel={() => setNotice(false)}
           onConfirm={() => {
             setDraft(enableKick(draft));

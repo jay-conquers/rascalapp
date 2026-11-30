@@ -177,7 +177,13 @@ export interface ConnectionStatus {
     viewers?: number | null;
     account?: string | null;
   };
-  overlay: { listening: boolean; host: string; port: number };
+  overlay: {
+    listening: boolean;
+    host: string;
+    port: number;
+    /** Combined, alerts, and chat pages. Supplied by the desk, not built in the window. */
+    urls: { combined: string; alerts: string; chat: string };
+  };
 }
 
 export interface CategoryHit {

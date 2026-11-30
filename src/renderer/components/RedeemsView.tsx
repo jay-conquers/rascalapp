@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { brand } from "../../shared/brand";
+import { allows, api } from "../api";
 import { CheckRow } from "./CheckRow";
 import { overlayLinks } from "../../shared/overlay-address";
 import {
@@ -16,10 +17,14 @@ import {
 export function RedeemsView({
   state,
   onLogin,
+  alertsUrl = "",
 }: {
   state: RedeemSnapshot;
   onLogin: () => void;
+  /** Alerts page from the desk, used when the redeem snapshot has not published one yet. */
+  alertsUrl?: string;
 }) {
+  const page = state.overlayUrl || alertsUrl;
   const [selected, setSelected] = useState(state.rewards[0]?.id ?? "");
   const reward = state.rewards.find((item) => item.id === selected) ?? state.rewards[0] ?? null;
 
@@ -34,20 +39,20 @@ export function RedeemsView({
           <h2>Channel points</h2>
           <p>{state.status}</p>
           <p className="count">
-            OBS browser source: <code>{overlayLinks(state.overlayUrl || "http://127.0.0.1:4777/overlay/alerts").combined}</code>
+            OBS browser source: <code>{overlayLinks(page).combined}</code>
           </p>
           <p className="count">
-            Alerts only: <code>{state.overlayUrl || "http://127.0.0.1:4777/overlay/alerts"}</code>
+            Alerts only: <code>{page}</code>
           </p>
         </div>
         <div className="form-actions">
-          <button type="button" className="ghost" onClick={() => void run(() => window.rascal!.refreshRedeems())}>
+          <button type="button" className="ghost" onClick={() => void run(() => api()!.refreshRedeems())}>
             Refresh
           </button>
-          <button type="button" className="ghost" onClick={() => void run(() => window.rascal!.skipAlert())}>
+          <button type="button" className="ghost" onClick={() => void run(() => api()!.skipAlert())}>
             Skip current
           </button>
-          <button type="button" className="ghost" onClick={() => void run(() => window.rascal!.clearAlerts())}>
+          <button type="button" className="ghost" onClick={() => void run(() => api()!.clearAlerts())}>
             Clear queue
           </button>
         </div>
@@ -153,7 +158,7 @@ function RewardEditor({
       className="reward-editor"
       onSubmit={(event) => {
         event.preventDefault();
-        void run(() => window.rascal!.saveRedeem(mapping));
+        void run(() => api()!.saveRedeem(mapping));
       }}
     >
       <h3>{reward.title}</h3>
@@ -177,20 +182,22 @@ function RewardEditor({
             placeholder={mapping.action === "sound" ? soundFolder : "Choose a file"}
             onChange={(event) => setMapping({ ...mapping, filePath: event.target.value })}
           />
-          <button
-            type="button"
-            className="ghost"
-            onClick={() => {
-              void window.rascal
-                ?.pickMediaFile(mapping.action === "sound" ? "sound" : "video")
-                .then((file) => {
-                  if (file) setMapping((current) => ({ ...current, filePath: file }));
-                })
-                .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not open a file."));
-            }}
-          >
-            Browse
-          </button>
+          {allows(api()?.capabilities, "filePicker") ? (
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                void api()
+                  ?.pickMediaFile(mapping.action === "sound" ? "sound" : "video")
+                  .then((file) => {
+                    if (file) setMapping((current) => ({ ...current, filePath: file }));
+                  })
+                  .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not open a file."));
+              }}
+            >
+              Browse
+            </button>
+          ) : null}
         </span>
       </label>
       {mapping.action === "video" && (
@@ -240,7 +247,7 @@ function RewardEditor({
                 `No overlay connected - add the OBS browser source (${overlayLinks(overlayUrl).combined}). The test stays queued and plays when OBS connects.`,
               );
             }
-            void run(() => window.rascal!.testRedeem(reward.id, mapping));
+            void run(() => api()!.testRedeem(reward.id, mapping));
           }}
         >
           Test
@@ -267,7 +274,7 @@ function RewardEditor({
             disabled={!canManage}
             onClick={() =>
               void run(() =>
-                window.rascal!.updateReward(reward.id, { title, cost: Number(cost), enabled: twitchEnabled }),
+                api()!.updateReward(reward.id, { title, cost: Number(cost), enabled: twitchEnabled }),
               )
             }
           >
@@ -397,7 +404,7 @@ function CreateReward({ canManage }: { canManage: boolean }) {
       onSubmit={(event) => {
         event.preventDefault();
         void run(async () => {
-          await window.rascal!.createReward(title, Number(cost));
+          await api()!.createReward(title, Number(cost));
           setTitle("");
         });
       }}

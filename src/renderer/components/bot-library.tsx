@@ -1,3 +1,4 @@
+import { api } from "../api";
 import type { Dispatch, SetStateAction } from "react";
 import type { BotSnapshot } from "../../shared/api";
 import type { ShoutoutSettings, ThanksSettings } from "../../../packages/bot/src/model";
@@ -48,7 +49,7 @@ export function BotLibrary(props: {
         <CheckRow checked={shoutout.helix} disabled={busy} onChange={(helix) => setShoutout({ ...shoutout, helix })}>
           Also send a Twitch shoutout when the bot token has moderator:manage:shoutouts
         </CheckRow>
-        <button type="button" className="ghost" disabled={busy} onClick={() => void run(() => window.rascal!.botSaveExtras({ shoutout }))}>
+        <button type="button" className="ghost" disabled={busy} onClick={() => void run(() => api()!.botSaveExtras({ shoutout }))}>
           Save shoutout
         </button>
       </section>
@@ -84,7 +85,7 @@ export function BotLibrary(props: {
                 setError("Paste a JSON list of quotes.");
                 return;
               }
-              void run(() => window.rascal!.botSaveExtras({ quotes })).then(() => setQuoteImport(""));
+              void run(() => api()!.botSaveExtras({ quotes })).then(() => setQuoteImport(""));
             } catch {
               setError("That quote list could not be read.");
             }
@@ -118,7 +119,7 @@ export function BotLibrary(props: {
           </div>
         ))}
         <p className="form-note">Variables: {"{user}"} {"{amount}"} {"{count}"}</p>
-        <button type="button" className="ghost" disabled={busy} onClick={() => void run(() => window.rascal!.botSaveExtras({ thanks }))}>
+        <button type="button" className="ghost" disabled={busy} onClick={() => void run(() => api()!.botSaveExtras({ thanks }))}>
           Save thank-yous
         </button>
       </section>
@@ -134,12 +135,12 @@ export function BotLibrary(props: {
             timer={timer}
             busy={busy}
             enabledIds={enabled}
-            onSave={(input) => run(() => window.rascal!.botSaveTimer(input))}
-            onDelete={() => run(() => window.rascal!.botDeleteTimer(timer.id))}
+            onSave={(input) => run(() => api()!.botSaveTimer(input))}
+            onDelete={() => run(() => api()!.botDeleteTimer(timer.id))}
           />
         ))}
         <h3>New timer</h3>
-        <TimerEditor busy={busy} timer={null} enabledIds={enabled} onSave={(input) => run(() => window.rascal!.botSaveTimer(input))} />
+        <TimerEditor busy={busy} timer={null} enabledIds={enabled} onSave={(input) => run(() => api()!.botSaveTimer(input))} />
       </section>
 
       <section className="bot-card">
@@ -148,23 +149,23 @@ export function BotLibrary(props: {
           target={state.filters.platforms}
           disabled={busy}
           enabledIds={enabled}
-          onChange={(platforms) => void run(() => window.rascal!.botSaveFilters({ platforms }))}
+          onChange={(platforms) => void run(() => api()!.botSaveFilters({ platforms }))}
         />
         <CheckRow
           checked={state.filters.links.enabled}
-          onChange={(enabled) => void run(() => window.rascal!.botSaveFilters({ links: { enabled, action: "delete", timeoutSec: 30 } }))}
+          onChange={(enabled) => void run(() => api()!.botSaveFilters({ links: { enabled, action: "delete", timeoutSec: 30 } }))}
         >
           Delete links unless a mod used !permit
         </CheckRow>
         <CheckRow
           checked={state.filters.caps.enabled}
-          onChange={(enabled) => void run(() => window.rascal!.botSaveFilters({ caps: { ...state.filters.caps, enabled } }))}
+          onChange={(enabled) => void run(() => api()!.botSaveFilters({ caps: { ...state.filters.caps, enabled } }))}
         >
           Caps limit ({state.filters.caps.maxPercent}% after {state.filters.caps.minLength} letters)
         </CheckRow>
         <CheckRow
           checked={state.filters.symbols.enabled}
-          onChange={(enabled) => void run(() => window.rascal!.botSaveFilters({ symbols: { ...state.filters.symbols, enabled } }))}
+          onChange={(enabled) => void run(() => api()!.botSaveFilters({ symbols: { ...state.filters.symbols, enabled } }))}
         >
           Symbol spam limit
         </CheckRow>
@@ -185,7 +186,7 @@ export function BotLibrary(props: {
                 const [word, action, seconds] = line.split(",").map((part) => part.trim());
                 return { word, action: action === "timeout" || action === "ban" ? action : "delete", timeoutSec: Number(seconds) || 60 };
               });
-            void run(() => window.rascal!.botSaveFilters({ blacklist }));
+            void run(() => api()!.botSaveFilters({ blacklist }));
           }}
         >
           Save blacklist
