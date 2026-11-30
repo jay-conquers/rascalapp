@@ -42,4 +42,59 @@ describe("package boundaries", () => {
       expect(text, file).not.toMatch(/from "[^"]*\/main\//);
     }
   });
+
+  it("the renderer does not reach a shared module that needs Node", () => {
+    const reached = reachable(sourceFiles("src/renderer"));
+    const nodeShared = [...reached].filter((file) => isNodeShared(file));
+    expect(nodeShared, "split the Node part out of shared before the window imports it").toEqual([]);
+  });
+
+  it("only the window file in src/main imports Electron", () => {
+    const importers: string[] = [];
+    for (const file of sourceFiles("src/main")) {
+      const text = readFileSync(file, "utf8");
+      const value = valueImports(file).some((spec) => spec === "electron" || spec.startsWith("electron/"));
+      const dynamic = /import\(\s*["']electron(?:\/[^"']*)?["']\s*\)/.test(text) || /require\(\s*["']electron(?:\/[^"']*)?["']\s*\)/.test(text);
+      if (value || dynamic) importers.push(path.relative(process.cwd(), file).split(path.sep).join("/"));
+    }
+    expect(importers.sort()).toEqual(["src/main/index.ts"]);
+  });
 });
+
+/** Files a value import can load, including re-exports. Type-only imports are skipped. */
+function reachable(starts: string[]): Set<string> {
+  const seen = new Set<string>();
+  const queue = [...starts];
+  while (queue.length > 0) {
+    const file = queue.pop();
+    if (!file || seen.has(file)) continue;
+    seen.add(file);
+    for (const spec of valueImports(file)) {
+      const next = resolveSource(file, spec);
+      if (next) queue.push(next);
+    }
+  }
+  return seen;
+}
+
+function resolveSource(from: string, spec: string): string | null {
+  if (!spec.startsWith(".")) return null;
+  const base = path.resolve(path.dirname(from), spec);
+  const candidates = spec.endsWith(".ts") || spec.endsWith(".tsx")
+    ? [base]
+    : [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts")];
+  return candidates.find((candidate) => {
+    try {
+      return statSync(candidate).isFile();
+    } catch {
+      return false;
+    }
+  }) ?? null;
+}
+
+function isNodeShared(file: string): boolean {
+  const rel = path.relative(process.cwd(), file).split(path.sep).join("/");
+  if (!rel.startsWith("src/shared/")) return false;
+  if (rel === "src/shared/paths.ts" || rel === "src/shared/config-guard.ts") return true;
+  return valueImports(file).some((spec) => spec.startsWith("node:"));
+}
