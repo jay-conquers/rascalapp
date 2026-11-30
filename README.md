@@ -39,7 +39,7 @@ On Linux, `chmod +x Rascal-0.15.0.AppImage` and run it. If FUSE 2 is missing, in
 - **Emotes** from Twitch, YouTube, and Kick. BetterTTV, FrankerFaceZ, and 7TV are on by default for Twitch and YouTube, each with its own switch. They are not applied to Kick.
 - **Message chime** for new viewer messages, under Settings → Alerts. It stays off until you turn it on, plays while the window is in the background, and skips your own messages, the bot, duplicates, and chat history. **Output device** routes that chime only. Pick **System default** or another output, then **Refresh devices** and **Test sound**. An unplugged device falls back to the system default. Use an output OBS does not capture. TTS and redeem alerts stay on their own outputs.
 - **Bot** with commands, keyword triggers, timers, filters, quotes, and a moderator portal. Built-ins include `!followage`, `!accountage`, `!so`, `!quote`, and `!cmds`. Optional thank-you lines for follows, subs, gifts, cheers, raids, and redeems stay off until you turn them on. Each command, timer, and the filter set can target Twitch, YouTube, Kick, or a combination. A command with no platform target runs on Twitch. A timer can run live, offline, or both. The bot posts as the signed-in channel or as a separate Twitch or YouTube account. Kick posts as the account you signed in with. It runs inside the app or as its own process.
-- **Redeems and overlays.** Map a Twitch channel-point reward to a video, a sound, or nothing. Import a Firebot v5 `channel-rewards.json` without writing it back. Rascal only edits rewards it created. OBS browser sources serve alerts and chat, including a vertical preset.
+- **Redeems and overlays.** Map a Twitch channel-point reward to a video, a sound, or nothing. Import is one preview under Settings → App. It can read Twitch channel point rewards with the Twitch login, and Nightbot or StreamElements commands and timers from a paste or a one-time token. A Firebot `channel-rewards.json` can be pasted to copy local sound and video paths. Nothing is written until you confirm, and a file you already set is left alone. Rascal only edits rewards it created. OBS browser sources serve alerts and chat, including a vertical preset.
 - **Text-to-speech** panel for a local HTTP TTS service you run. Rascal does not ship that service.
 - **Stream info** edits the title on every platform that is on. Twitch and Kick also edit the category. YouTube has no game field, so the game title stays in YouTube Studio. A **YouTube Studio** button beside the title opens the current livestream, the channel's livestreaming page, or Studio home. One checkbox can apply a title to every enabled platform. A failure on one platform does not stop the others.
 - **Actions.** Off until you turn them on under Settings → Alerts. A follow, subscription, cheer, raid, channel-point redeem, YouTube paid chat, chat command, or tip can post through the bot, play on the alert overlay, or call an address you choose. Ko-fi and Fourthwall tips use the relay you already run. Their tokens stay on the relay.
@@ -64,13 +64,15 @@ On Linux and macOS, secret files are mode `0600` and their directory is mode `07
 
 Default alert media is `~/Streaming/Rascal-Assets/Sounds` on Linux, and `Rascal-Assets/Sounds` inside Music on Windows and macOS (Documents if Music is missing). A `soundFolder` saved in `redeems.json` is left as it is.
 
-Firebot import reads the Main profile and does not write it back. The startup import switch is under Settings → App, and only while Twitch is on. On Linux, `$XDG_CONFIG_HOME` replaces `~/.config` when it is set.
+Import is under Settings → App. Preview the list, then confirm. Rascal does not read a Firebot folder on startup and does not store a StreamElements JWT or a Nightbot token from that screen.
 
-| System | Firebot v5 rewards file |
-|---|---|
-| Linux | `~/.config/Firebot/v5/profiles/Main/channel-rewards.json` |
-| Windows | `%APPDATA%\Firebot\v5\profiles\Main\channel-rewards.json` |
-| macOS | `~/Library/Application Support/Firebot/v5/profiles/Main/channel-rewards.json` |
+| Source | What can be imported | What cannot |
+|---|---|---|
+| Twitch | Channel point custom rewards, through Helix Get Custom Reward and the existing login. The scope is `channel:read:redemptions` or `channel:manage:redemptions`. A login that has neither asks you to reconnect and leaves chat and moderation working. | Sound and video files. Twitch does not store them. The import does not create or edit rewards, and it does not create actions. |
+| Nightbot | Custom commands and timers, from pasted JSON or a one-time token with the `commands` and `timers` scopes. `*/N * * * *` timers become live timers. | Default commands, which have no message. Other cron lines. Channel point rewards. |
+| StreamElements | Commands and timers, from pasted JSON or a one-time JWT. The headless import route uses a JWT the same way. | Channel point rewards. The JWT is not saved. |
+| Firebot | Local sound and video paths from a pasted v5 `channel-rewards.json`. | Writing that file back. The usual Main profile file is still `~/.config/Firebot/v5/profiles/Main/channel-rewards.json` on Linux, `%APPDATA%\Firebot\v5\profiles\Main\channel-rewards.json` on Windows, and `~/Library/Application Support/Firebot/v5/profiles/Main/channel-rewards.json` on macOS. |
+| YouTube, Kick, Streamlabs, Fossabot, Moobot | Nothing. YouTube memberships and Super Chat are live events, not a command or reward list. | A direct import. |
 
 ### Twitch
 

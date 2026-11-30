@@ -12,7 +12,7 @@ export const TWITCH_SCOPE_REASONS = [
   ["user:write:chat", "Send chat from this desk"],
   ["user:read:chat", "EventSub notices: subs, raids, watch streaks, mod anniversaries"],
   ["channel:manage:broadcast", "Change title, category, and tags"],
-  ["channel:read:redemptions", "Hear channel point redeems"],
+  ["channel:read:redemptions", "Hear channel point redeems and import the reward list"],
   ["channel:manage:redemptions", "Create rewards this app owns"],
   ["moderator:read:followers", "Show new follows in the desk"],
   [BITS_READ_SCOPE, "Cheers from EventSub. Power-ups are not read."],

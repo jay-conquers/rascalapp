@@ -72,6 +72,16 @@ export class RemoteBot {
     return this.send("POST", "/api/import/json", body);
   }
 
+  async addImported(body: unknown): Promise<{ commandsAdded: number; timersAdded: number; skipped: string[] }> {
+    const json: unknown = await this.send("POST", "/api/import/add", body);
+    const row = json && typeof json === "object" ? (json as { commandsAdded?: unknown; timersAdded?: unknown; skipped?: unknown }) : {};
+    return {
+      commandsAdded: typeof row.commandsAdded === "number" ? row.commandsAdded : 0,
+      timersAdded: typeof row.timersAdded === "number" ? row.timersAdded : 0,
+      skipped: Array.isArray(row.skipped) ? row.skipped.filter((item): item is string => typeof item === "string") : [],
+    };
+  }
+
   exportConfig(): Promise<unknown> {
     return this.send("GET", "/api/export");
   }

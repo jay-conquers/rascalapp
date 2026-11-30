@@ -67,8 +67,6 @@ export function BotView({ enabledIds }: { enabledIds?: readonly string[] } = {})
   const [level, setLevel] = useState("everyone");
   const [cooldown, setCooldown] = useState("5");
   const [words, setWords] = useState("");
-  const [jwt, setJwt] = useState("");
-  const [jsonText, setJsonText] = useState("");
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"embedded" | "server">("embedded");
   const [desk, setDesk] = useState<YoutubeDeskState>(EMPTY_DESK);
@@ -411,10 +409,6 @@ export function BotView({ enabledIds }: { enabledIds?: readonly string[] } = {})
         setThanks={setThanks}
         words={words}
         setWords={setWords}
-        jwt={jwt}
-        setJwt={setJwt}
-        jsonText={jsonText}
-        setJsonText={setJsonText}
         enabledIds={enabled}
       />
     </section>

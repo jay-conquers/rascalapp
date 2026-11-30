@@ -2,6 +2,7 @@ import type { ChatOverlayFile, ChatOverlayStyle } from "./chat-overlay";
 import type { RedeemMapping, RedeemSnapshot } from "./redeems";
 export type { BotSnapshot } from "../../packages/bot/src/index";
 import type { BotSnapshot } from "../../packages/bot/src/index";
+import type { ImportApplyResult, ImportPreview } from "../../packages/bot/src/import-preview";
 import type { KickDeskState } from "./kick/desk-state";
 import type { YoutubeDeskState } from "./youtube/desk-state";
 import type { TtsPanel } from "./tts";
@@ -72,7 +73,9 @@ export interface RascalApi {
   saveRedeem(mapping: RedeemMapping): Promise<RedeemSnapshot>;
   createReward(title: string, cost: number): Promise<RedeemSnapshot>;
   updateReward(rewardId: string, patch: { title?: string; cost?: number; enabled?: boolean }): Promise<RedeemSnapshot>;
-  importFirebot(): Promise<RedeemSnapshot>;
+  importTwitchPreview(): Promise<ImportPreview>;
+  importAccount(secret: string): Promise<ImportPreview>;
+  importApply(payload: unknown): Promise<ImportApplyResult>;
   testRedeem(rewardId: string, mapping?: RedeemMapping): Promise<void>;
   skipAlert(): Promise<RedeemSnapshot>;
   clearAlerts(): Promise<RedeemSnapshot>;

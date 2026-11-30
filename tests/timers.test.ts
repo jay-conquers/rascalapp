@@ -200,7 +200,7 @@ describe("streamelements import", () => {
     expect(JSON.stringify(imported)).not.toContain("hidden");
   });
 
-  it("stores a pasted jwt at mode 0600 and does not log it", async () => {
+  it("reads a pasted jwt once, does not store it, and does not log it", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-se-"));
     const store = new BotStore(dir);
     const secret = "jwt-TESTSECRET-not-real";
@@ -222,16 +222,17 @@ describe("streamelements import", () => {
     const saved = service.snapshot(0);
     expect(saved.timers).toHaveLength(2);
     expect(saved.timers[0]?.messages).toHaveLength(3);
-    expect(saved.seJwtSet).toBe(true);
+    expect(saved.seJwtSet).toBe(false);
     expect(logs.join("\n")).not.toContain(secret);
     expect(logs.join("\n")).not.toContain(jwt);
     const secrets = fs.readFileSync(store.secretFile, "utf8");
-    expect(secrets).toContain(secret);
+    expect(secrets).not.toContain(secret);
+    expect(secrets).not.toContain(jwt);
     expectPrivateMode(store.secretFile, 0o600);
     expect(channelIdFromJwt(jwt)).toBe("a".repeat(24));
   });
 
-  it("reuses the stored jwt when the import is empty and replaces it when a new one is pasted", async () => {
+  it("does not reuse or store a jwt on a later import", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-se-again-"));
     const store = new BotStore(dir);
     const secret = "jwt-TESTSECRET-not-real";
@@ -252,20 +253,22 @@ describe("streamelements import", () => {
       fetchImpl,
       log: (_level, message, extra) => logs.push(`${message} ${JSON.stringify(extra ?? {})}`),
     });
-    await expect(service.importSe("")).rejects.toThrow(/None is stored yet/);
-    await expect(service.importSe("   ")).rejects.toThrow(/None is stored yet/);
+    await expect(service.importSe("")).rejects.toThrow(/not saved/);
+    await expect(service.importSe("   ")).rejects.toThrow(/not saved/);
     await service.importSe(first);
+    expect(service.snapshot(0).seJwtSet).toBe(false);
     logs.length = 0;
     authorizations.length = 0;
-    await service.importSe("");
-    await service.importSe(undefined);
-    expect(authorizations.some((value) => value.endsWith(secret) && !value.includes(replacement))).toBe(true);
+    await expect(service.importSe("")).rejects.toThrow(/not saved/);
+    await expect(service.importSe(undefined)).rejects.toThrow(/not saved/);
+    expect(authorizations).toEqual([]);
     expect(logs.join("\n")).not.toContain(secret);
     expect(logs.join("\n")).not.toContain(first);
     await service.importSe(`  ${second}  `);
     const secrets = fs.readFileSync(store.secretFile, "utf8");
-    expect(secrets).toContain(replacement);
+    expect(secrets).not.toContain(replacement);
     expect(secrets).not.toContain(secret);
+    expect(service.snapshot(0).seJwtSet).toBe(false);
     expect(logs.join("\n")).not.toContain(replacement);
     expectPrivateMode(store.secretFile, 0o600);
 
@@ -279,13 +282,20 @@ describe("streamelements import", () => {
         });
       authorizations.length = 0;
       const missing = await post(undefined);
-      expect(missing.ok).toBe(true);
+      expect(missing.ok).toBe(false);
       const blank = await post({ jwt: "  " });
-      expect(blank.ok).toBe(true);
+      expect(blank.ok).toBe(false);
       const text = await (await post({ jwt: "" })).text();
       expect(text).not.toContain(replacement);
       expect(text).not.toContain(secret);
-      expect(authorizations.some((value) => value.endsWith(replacement))).toBe(true);
+      const again = await post({ jwt: second });
+      expect(again.ok).toBe(true);
+      const againText = await again.text();
+      expect(againText).not.toContain(replacement);
+      expect(againText).not.toContain(secret);
+      const after = fs.readFileSync(store.secretFile, "utf8");
+      expect(after).not.toContain(replacement);
+      expect(after).not.toContain(secret);
     } finally {
       await httpServer.close();
     }

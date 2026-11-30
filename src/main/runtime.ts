@@ -1,7 +1,10 @@
+import type { ImportApplyResult, ImportPreview } from "../../packages/bot/src/import-preview";
 import { brand } from "../shared/brand";
+import { fetchAccountImport, previewTwitchLogin } from "./import-sources";
 import { isPlatformEnabled } from "../shared/platform/selection";
 import { redactError } from "../shared/redact";
-import type { RedeemMapping, RedeemSnapshot } from "../shared/redeems";
+import { jsonObject } from "../shared/record";
+import { clampVolume, normalizePlacement, type ImportedMapping, type RedeemMapping, type RedeemSnapshot, type TwitchRewardRef } from "../shared/redeems";
 import type { ChatOverlayFile } from "../shared/chat-overlay";
 import type { TtsPanel } from "../shared/tts";
 import { getChatOverlay } from "./stages/chat";
@@ -75,8 +78,56 @@ export class Runtime extends RuntimeBot {
   }
 
 
-  importFirebot(): Promise<RedeemSnapshot> {
-    return this.engine().importFirebot();
+  importTwitchPreview(): Promise<ImportPreview> {
+    return previewTwitchLogin(this.auth.state(), (userId) => this.helix.listCustomRewards(userId, false));
+  }
+
+
+  importAccount(secret: string): Promise<ImportPreview> {
+    return fetchAccountImport(secret);
+  }
+
+
+  async applyImport(payload: unknown): Promise<ImportApplyResult> {
+    const row = jsonObject(payload) ?? {};
+    const commands = Array.isArray(row.commands) ? row.commands.slice(0, 200) : [];
+    const timers = Array.isArray(row.timers) ? row.timers.slice(0, 100) : [];
+    const effects = cleanEffects(row.effects);
+    const twitch = cleanTwitchRewards(row.twitchRewards);
+    const result: ImportApplyResult = {
+      commandsAdded: 0,
+      timersAdded: 0,
+      rewardsAdded: 0,
+      rewardsFilled: 0,
+      rewardsLeft: 0,
+      skipped: [],
+      error: "",
+    };
+    if (commands.length === 0 && timers.length === 0 && effects.length === 0 && twitch.length === 0) {
+      result.error = "Nothing to import.";
+      return result;
+    }
+    if (commands.length > 0 || timers.length > 0) {
+      try {
+        const added = await this.botOps().addImported({ commands, timers });
+        result.commandsAdded = added.commandsAdded;
+        result.timersAdded = added.timersAdded;
+        result.skipped = added.skipped;
+      } catch (err) {
+        result.error = redactError(err);
+      }
+    }
+    if (effects.length > 0 || twitch.length > 0) {
+      try {
+        const rewards = this.engine().applyImported(effects, twitch);
+        result.rewardsAdded = rewards.added;
+        result.rewardsFilled = rewards.filled;
+        result.rewardsLeft = rewards.left;
+      } catch (err) {
+        result.error = [result.error, redactError(err)].filter(Boolean).join(" ");
+      }
+    }
+    return result;
   }
 
 
@@ -148,4 +199,40 @@ export class Runtime extends RuntimeBot {
     return engine;
   }
 
+}
+
+function cleanEffects(value: unknown): ImportedMapping[] {
+  if (!Array.isArray(value)) return [];
+  const out: ImportedMapping[] = [];
+  for (const item of value.slice(0, 50)) {
+    const row = jsonObject(item);
+    if (!row) continue;
+    const title = typeof row.title === "string" ? row.title.trim().slice(0, 80) : "";
+    const filePath = typeof row.filePath === "string" ? row.filePath.trim() : "";
+    const action = row.action === "video" || row.action === "sound" ? row.action : null;
+    if (!title || !filePath || !action || filePath.length > 500 || /^https?:\/\//i.test(filePath)) continue;
+    out.push({
+      twitchId: typeof row.twitchId === "string" ? row.twitchId.trim().slice(0, 80) : "",
+      title,
+      action,
+      filePath,
+      volume: clampVolume(row.volume),
+      placement: action === "video" ? normalizePlacement(row.placement) : undefined,
+    });
+  }
+  return out;
+}
+
+function cleanTwitchRewards(value: unknown): TwitchRewardRef[] {
+  if (!Array.isArray(value)) return [];
+  const out: TwitchRewardRef[] = [];
+  for (const item of value.slice(0, 50)) {
+    const row = jsonObject(item);
+    if (!row || typeof row.id !== "string" || typeof row.title !== "string") continue;
+    const id = row.id.trim();
+    const title = row.title.trim().slice(0, 80);
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id) || !title) continue;
+    out.push({ id, title });
+  }
+  return out;
 }

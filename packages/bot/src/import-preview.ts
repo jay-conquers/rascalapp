@@ -1,0 +1,467 @@
+import { normalizeCommand, normalizeTimer, type BotCommand, type BotTimer, type UserLevel } from "./model.ts";
+import { importStreamElements } from "./se.ts";
+import { explainFirebotImport, type ImportedMapping } from "../../../src/shared/redeems.ts";
+import { jsonObject } from "../../../src/shared/record.ts";
+
+export type ImportSource = "nightbot" | "streamelements" | "firebot" | "rascal" | "twitch" | "mixed" | "none";
+
+export interface TwitchRewardDraft {
+  id: string;
+  title: string;
+  cost: number;
+  enabled: boolean;
+}
+
+export interface ImportPreview {
+  source: ImportSource;
+  commands: BotCommand[];
+  timers: BotTimer[];
+  effects: ImportedMapping[];
+  twitchRewards: TwitchRewardDraft[];
+  skipped: string[];
+  notes: string[];
+  /** The Twitch login is missing both reward scopes. Nothing was requested. */
+  needsReconnect: boolean;
+}
+
+export interface ImportApplyResult {
+  commandsAdded: number;
+  timersAdded: number;
+  rewardsAdded: number;
+  rewardsFilled: number;
+  rewardsLeft: number;
+  skipped: string[];
+  error: string;
+}
+
+const EMPTY: ImportPreview = {
+  source: "none",
+  commands: [],
+  timers: [],
+  effects: [],
+  twitchRewards: [],
+  skipped: [],
+  notes: [],
+  needsReconnect: false,
+};
+
+/** Read pasted JSON. A token string is refused here so it is not copied into the preview. */
+export function previewImport(payload: unknown): ImportPreview {
+  let value = payload;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
+      return noteOnly("Paste exported JSON in this box. A StreamElements JWT or Nightbot token goes in the token field and is not saved.");
+    }
+    try {
+      value = JSON.parse(trimmed) as unknown;
+    } catch {
+      return noteOnly("That JSON could not be read.");
+    }
+  }
+  return previewValue(value);
+}
+
+/** Rewards returned by Helix Get Custom Reward. No sound or video is included. */
+export function previewTwitchRewards(rewards: readonly TwitchRewardDraft[]): ImportPreview {
+  const twitchRewards: TwitchRewardDraft[] = [];
+  const skipped: string[] = [];
+  for (const reward of rewards) {
+    const id = reward.id.trim();
+    const title = reward.title.trim();
+    if (!id || !title) {
+      pushSkip(skipped, "A Twitch reward had no title or id.");
+      continue;
+    }
+    if (twitchRewards.length >= 50) {
+      pushSkip(skipped, "Further items were skipped.");
+      break;
+    }
+    twitchRewards.push({
+      id: id.slice(0, 80),
+      title: title.slice(0, 80),
+      cost: Number.isFinite(reward.cost) ? Math.max(0, Math.round(reward.cost)) : 0,
+      enabled: reward.enabled !== false,
+    });
+  }
+  const notes = twitchRewards.length > 0 ? twitchNotes() : ["Twitch returned no custom rewards."];
+  return {
+    ...EMPTY,
+    source: twitchRewards.length > 0 ? "twitch" : "none",
+    twitchRewards,
+    skipped,
+    notes,
+  };
+}
+
+function previewValue(payload: unknown): ImportPreview {
+  const notes: string[] = [];
+  const skipped: string[] = [];
+  const seen = new Set<string>();
+  const note = (text: string): void => {
+    if (seen.has(text) || notes.length >= 12) return;
+    seen.add(text);
+    notes.push(text);
+  };
+  const root = jsonObject(payload);
+  if (
+    root &&
+    (typeof root.jwt === "string" ||
+      typeof root.seJwt === "string" ||
+      typeof root.access_token === "string" ||
+      typeof root.accessToken === "string")
+  ) {
+    note("A token in that file was ignored and was not saved.");
+  }
+
+  const firebot = explainFirebotImport(payload);
+  for (const line of firebot.skipped) pushSkip(skipped, line);
+  const effects = firebot.imported.slice(0, 50);
+  if (firebot.imported.length > 50) pushSkip(skipped, "Further items were skipped.");
+
+  const twitchRewards = readHelixRewards(payload, skipped);
+  const commandRows = rowsFor(payload, "commands");
+  const timerRows = rowsFor(payload, "timers");
+  const seCommands: unknown[] = [];
+  const seTimers: unknown[] = [];
+  const commands: BotCommand[] = [];
+  const timers: BotTimer[] = [];
+  let nightbotCommands = 0;
+  let nightbotTimers = 0;
+  let rascalCommands = 0;
+  let rascalTimers = 0;
+
+  for (const value of commandRows) {
+    const row = jsonObject(value);
+    if (!row) {
+      pushSkip(skipped, "A command was not an object.");
+      continue;
+    }
+    if (isDefaultNightbot(row)) {
+      pushSkip(skipped, `Nightbot built-in ${labelName(row)} has no message to copy.`);
+      continue;
+    }
+    if (isNightbotCommand(row)) {
+      const mapped = mapNightbotCommand(row, note);
+      if (!mapped) {
+        pushSkip(skipped, `Nightbot command ${labelName(row)} has no message to copy.`);
+        continue;
+      }
+      if (commands.length >= 200) {
+        pushSkip(skipped, "Further items were skipped.");
+        continue;
+      }
+      commands.push(mapped);
+      nightbotCommands += 1;
+      continue;
+    }
+    if (isSeCommand(row)) {
+      seCommands.push(row);
+      continue;
+    }
+    if (isRascalCommand(row)) {
+      const mapped = normalizeCommand(row);
+      if (!mapped?.response.trim()) {
+        pushSkip(skipped, `Command ${labelName(row)} has no response.`);
+        continue;
+      }
+      if (commands.length >= 200) {
+        pushSkip(skipped, "Further items were skipped.");
+        continue;
+      }
+      commands.push(mapped);
+      rascalCommands += 1;
+      continue;
+    }
+    pushSkip(skipped, `Skipped ${labelName(row)} because it had no message to copy.`);
+  }
+
+  for (const value of timerRows) {
+    const row = jsonObject(value);
+    if (!row) {
+      pushSkip(skipped, "A timer was not an object.");
+      continue;
+    }
+    if (isNightbotTimer(row)) {
+      const mapped = mapNightbotTimer(row, skipped);
+      if (!mapped) continue;
+      if (timers.length >= 100) {
+        pushSkip(skipped, "Further items were skipped.");
+        continue;
+      }
+      timers.push(mapped);
+      nightbotTimers += 1;
+      continue;
+    }
+    if (isSeTimer(row)) {
+      seTimers.push(row);
+      continue;
+    }
+    if (isRascalTimer(row)) {
+      const mapped = normalizeTimer(row);
+      if (!mapped) {
+        pushSkip(skipped, `Timer ${labelName(row)} has no message.`);
+        continue;
+      }
+      if (timers.length >= 100) {
+        pushSkip(skipped, "Further items were skipped.");
+        continue;
+      }
+      timers.push(mapped);
+      rascalTimers += 1;
+      continue;
+    }
+  }
+
+  if (seCommands.length > 0 || seTimers.length > 0) {
+    const imported = importStreamElements({ commands: seCommands }, { timers: seTimers });
+    for (const command of imported.commands) {
+      if (!command.response.trim()) {
+        pushSkip(skipped, `Command !${command.name} has no response.`);
+        continue;
+      }
+      if (commands.length >= 200) {
+        pushSkip(skipped, "Further items were skipped.");
+        continue;
+      }
+      commands.push(command);
+    }
+    for (const timer of imported.timers) {
+      if (timers.length >= 100) {
+        pushSkip(skipped, "Further items were skipped.");
+        continue;
+      }
+      timers.push(timer);
+    }
+  }
+
+  if (nightbotCommands > 0) note("Nightbot commands start on Twitch. Change a command if it should also run elsewhere.");
+  if (nightbotTimers > 0) {
+    note("Nightbot timers are copied as live timers.");
+    note("Nightbot line counts are per 5 minutes. Rascal waits for that many chat lines since the timer last posted.");
+  }
+  if (effects.length > 0) note("Firebot paths are copied onto empty redeems. A redeem that already has a file is left alone.");
+  if (twitchRewards.length > 0) notes.push(...twitchNotes().filter((line) => !notes.includes(line)));
+
+  const kinds = new Set<ImportSource>();
+  if (effects.length > 0 || firebot.skipped.length > 0) kinds.add("firebot");
+  if (twitchRewards.length > 0) kinds.add("twitch");
+  if (nightbotCommands > 0 || nightbotTimers > 0) kinds.add("nightbot");
+  if (seCommands.length > 0 || seTimers.length > 0) kinds.add("streamelements");
+  if (rascalCommands > 0 || rascalTimers > 0) kinds.add("rascal");
+  const source: ImportSource = kinds.size === 0 ? "none" : kinds.size === 1 ? [...kinds][0]! : "mixed";
+  if (source === "none") note("That JSON did not contain commands, timers, or rewards.");
+  return { source, commands, timers, effects, twitchRewards, skipped, notes, needsReconnect: false };
+}
+
+function twitchNotes(): string[] {
+  return [
+    "Twitch does not include sound or video files. Each reward is saved as a redeem with no file.",
+    "Rewards you already saved are left as they are, including any file you set.",
+    "This does not create rewards on Twitch and does not create actions.",
+  ];
+}
+
+function readHelixRewards(payload: unknown, skipped: string[]): TwitchRewardDraft[] {
+  const root = jsonObject(payload);
+  const list = Array.isArray(payload)
+    ? payload
+    : root && Array.isArray(root.data)
+      ? root.data
+      : root && Array.isArray(root.rewards)
+        ? root.rewards
+        : [];
+  const out: TwitchRewardDraft[] = [];
+  for (const value of list) {
+    if (!isHelixReward(value)) continue;
+    const row = jsonObject(value);
+    if (!row || typeof row.id !== "string" || typeof row.title !== "string") continue;
+    if (out.length >= 50) {
+      pushSkip(skipped, "Further items were skipped.");
+      break;
+    }
+    out.push({
+      id: row.id.trim().slice(0, 80),
+      title: row.title.trim().slice(0, 80),
+      cost: typeof row.cost === "number" && Number.isFinite(row.cost) ? Math.max(0, Math.round(row.cost)) : 0,
+      enabled: row.is_enabled !== false,
+    });
+  }
+  return out;
+}
+
+function isHelixReward(value: unknown): boolean {
+  const row = jsonObject(value);
+  if (!row || "effects" in row || "twitchData" in row) return false;
+  return (
+    typeof row.id === "string" &&
+    typeof row.title === "string" &&
+    typeof row.cost === "number" &&
+    (typeof row.is_enabled === "boolean" || typeof row.broadcaster_id === "string")
+  );
+}
+
+function rowsFor(payload: unknown, key: "commands" | "timers"): unknown[] {
+  if (Array.isArray(payload)) {
+    if (key === "commands") return payload.some((item) => isCommandRow(item)) ? payload : [];
+    return payload.some((item) => isTimerRow(item)) && !payload.some((item) => isCommandRow(item)) ? payload : [];
+  }
+  const root = jsonObject(payload);
+  if (!root) return [];
+  if (Array.isArray(root[key])) return root[key];
+  if (key === "commands" && Array.isArray(root.docs)) return root.docs;
+  return [];
+}
+
+function isCommandRow(value: unknown): boolean {
+  const row = jsonObject(value);
+  if (!row || isTimerRow(row) || "effects" in row || "twitchData" in row || isHelixReward(row)) return false;
+  return typeof row.name === "string" || typeof row.command === "string";
+}
+
+function isTimerRow(value: unknown): boolean {
+  const row = jsonObject(value);
+  if (!row) return false;
+  return typeof row.interval === "string" || typeof row.intervalSec === "number" || jsonObject(row.online) !== null || jsonObject(row.offline) !== null;
+}
+
+function isDefaultNightbot(row: Record<string, unknown>): boolean {
+  return typeof row._name === "string" && text(row.message).length === 0 && text(row.response).length === 0;
+}
+
+function isNightbotCommand(row: Record<string, unknown>): boolean {
+  if (typeof row.accessLevel === "number" || typeof row.command === "string" || typeof row.reply === "string") return false;
+  return typeof row.userLevel === "string" || typeof row.coolDown === "number";
+}
+
+function isSeCommand(row: Record<string, unknown>): boolean {
+  return (
+    typeof row.accessLevel === "number" ||
+    typeof row.command === "string" ||
+    typeof row.reply === "string" ||
+    jsonObject(row.cooldown) !== null ||
+    typeof row.enabledOnline === "boolean"
+  );
+}
+
+function isRascalCommand(row: Record<string, unknown>): boolean {
+  return typeof row.name === "string" && typeof row.response === "string";
+}
+
+function isNightbotTimer(row: Record<string, unknown>): boolean {
+  return typeof row.interval === "string" && !isSeTimer(row);
+}
+
+function isSeTimer(row: Record<string, unknown>): boolean {
+  return jsonObject(row.online) !== null || jsonObject(row.offline) !== null || typeof row.onlineInterval === "number" || typeof row.chatLines === "number";
+}
+
+function isRascalTimer(row: Record<string, unknown>): boolean {
+  return typeof row.intervalSec === "number" && (typeof row.message === "string" || Array.isArray(row.messages));
+}
+
+function mapNightbotCommand(row: Record<string, unknown>, note: (text: string) => void): BotCommand | null {
+  const name = text(row.name);
+  const message = text(row.message);
+  if (!name || !message) return null;
+  if (/\$[({]\s*channel\s*[)}]/.test(message)) note("Nightbot $(channel) is left as written. Rascal does not fill that variable.");
+  return normalizeCommand({
+    id: text(row._id) || name,
+    name,
+    response: message,
+    enabled: true,
+    cooldownSec: numberOr(row.coolDown, 30),
+    userCooldownSec: 15,
+    level: nightbotLevel(row.userLevel, note),
+    aliases: [],
+    count: numberOr(row.count, 0),
+    platforms: "twitch",
+  });
+}
+
+function mapNightbotTimer(row: Record<string, unknown>, skipped: string[]): BotTimer | null {
+  const name = text(row.name).slice(0, 40) || "timer";
+  const message = text(row.message);
+  if (!message) {
+    pushSkip(skipped, `Timer ${name} has no message.`);
+    return null;
+  }
+  const seconds = cronEveryMinutes(text(row.interval));
+  if (seconds == null) {
+    pushSkip(skipped, `${name}: timer interval ${text(row.interval).slice(0, 40)} is not every N minutes.`);
+    return null;
+  }
+  return normalizeTimer({
+    id: text(row._id) || name,
+    name,
+    enabled: row.enabled !== false,
+    messages: [message],
+    message,
+    mode: "live",
+    intervalSec: seconds,
+    minChatLines: numberOr(row.lines, 0),
+    offlineIntervalSec: seconds,
+    offlineMinChatLines: numberOr(row.lines, 0),
+    platforms: "twitch",
+  });
+}
+
+function nightbotLevel(value: unknown, note: (text: string) => void): UserLevel {
+  const level = text(value).toLowerCase();
+  if (!level || level === "everyone") return "everyone";
+  if (level === "regular") {
+    note("Nightbot regular is treated as everyone.");
+    return "everyone";
+  }
+  if (level === "subscriber") return "sub";
+  if (level === "vip" || level === "twitch_vip") return "vip";
+  if (level === "soop_vip") {
+    note("SOOP VIP is treated as VIP.");
+    return "vip";
+  }
+  if (level === "moderator") return "mod";
+  if (level === "owner") return "broadcaster";
+  if (level === "admin") {
+    note("Nightbot admin is treated as broadcaster.");
+    return "broadcaster";
+  }
+  note(`Nightbot user level ${level.slice(0, 40)} is treated as everyone.`);
+  return "everyone";
+}
+
+/** Nightbot's every-N-minutes cron, in seconds. Any other cron is refused. */
+export function cronEveryMinutes(interval: string): number | null {
+  const match = interval.trim().match(/^\*\/(\d+)\s+\*\s+\*\s+\*\s+\*$/);
+  if (!match) return null;
+  const minutes = Number(match[1]);
+  if (!Number.isInteger(minutes) || minutes < 1) return null;
+  const seconds = minutes * 60;
+  if (seconds < 15 || seconds > 86400) return null;
+  return seconds;
+}
+
+function noteOnly(text: string): ImportPreview {
+  return { ...EMPTY, notes: [text] };
+}
+
+function pushSkip(skipped: string[], text: string): void {
+  if (skipped.includes("Further items were skipped.")) return;
+  if (skipped.length >= 40) {
+    skipped.push("Further items were skipped.");
+    return;
+  }
+  skipped.push(text);
+}
+
+function labelName(row: Record<string, unknown>): string {
+  return (text(row.name) || text(row.command) || text(row._name) || "item").slice(0, 40);
+}
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function numberOr(value: unknown, fallback: number): number {
+  const number = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : Number.NaN;
+  return Number.isFinite(number) ? Math.round(number) : fallback;
+}

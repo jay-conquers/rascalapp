@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { alertStallMs, DEFAULT_VIDEO_PLACEMENT, importFirebotRewards, mergeImported, normalizePlacement, placementBox } from "../src/shared/redeems";
+import { alertStallMs, DEFAULT_VIDEO_PLACEMENT, importFirebotRewards, mergeImported, normalizePlacement, placementBox, planRewardImport } from "../src/shared/redeems";
 import { normalizeMapping } from "../src/main/redeems/store";
 import { parseEventSubFrame } from "../src/main/redeems/eventsub";
 import { AlertQueue } from "../src/main/redeems/queue";
@@ -70,6 +70,34 @@ describe("firebot import", () => {
       action: "video",
     });
     expect(merged.find((item) => item.title === "Rip")?.action).toBe("sound");
+  });
+
+  it("adds a Twitch reward without touching a file that is already saved", () => {
+    const existing = {
+      rewardId: "keep",
+      title: "Already mapped",
+      action: "video" as const,
+      filePath: "/tmp/keep.mp4",
+      volume: 20,
+      maxDurationMs: null,
+      enabled: true,
+    };
+    const planned = planRewardImport(
+      [existing],
+      importFirebotRewards(firebot),
+      [
+        { id: "keep", title: "Already mapped" },
+        { id: "hydrate", title: "Hydrate" },
+      ],
+      [{ id: "keep", title: "Already mapped" }],
+    );
+    expect(planned.mappings.find((item) => item.title === "Already mapped")).toMatchObject({ filePath: "/tmp/keep.mp4", volume: 20, action: "video" });
+    expect(planned.mappings.find((item) => item.title === "Hydrate")).toMatchObject({ rewardId: "hydrate", action: "none", filePath: "", enabled: true });
+    expect(planned.added).toBeGreaterThan(0);
+    expect(planned.left).toBe(1);
+    const again = planRewardImport(planned.mappings, [], [{ id: "hydrate", title: "Hydrate" }], []);
+    expect(again.changed).toBe(false);
+    expect(again.mappings.find((item) => item.rewardId === "hydrate")?.filePath).toBe("");
   });
 
   it("reads a top-level id map and matches twitchData.id before title", () => {

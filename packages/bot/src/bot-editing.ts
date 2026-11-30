@@ -234,9 +234,8 @@ export class BotEditing extends BotState {
 
 
   async importSe(jwt?: string): Promise<void> {
-    const typed = typeof jwt === "string" ? jwt.trim() : "";
-    const token = typed || this.secrets.seJwt.trim();
-    if (!token) throw new Error("Paste a StreamElements JWT. None is stored yet.");
+    const token = typeof jwt === "string" ? jwt.trim() : "";
+    if (!token) throw new Error("Paste a StreamElements JWT. It is used for this read and is not saved.");
     if (token.split(".").length < 3) throw new Error("That does not look like a StreamElements JWT.");
     const fetchImpl = this.fetchImpl();
     let channel = channelIdFromJwt(token);
@@ -255,8 +254,6 @@ export class BotEditing extends BotState {
     if (!commandsRes.ok) throw new Error("StreamElements did not return commands.");
     const imported = importStreamElements(await commandsRes.json(), timersRes.ok ? await timersRes.json() : []);
     this.mergeImport(imported.commands, imported.timers);
-    this.secrets = { ...this.secrets, seJwt: token };
-    this.store.saveSecrets(this.secrets);
     this.deps.log("info", "imported streamelements bot data", { commands: String(imported.commands.length), timers: String(imported.timers.length) });
   }
 
@@ -268,6 +265,50 @@ export class BotEditing extends BotState {
     const timers = imported.timers.length ? imported.timers : (Array.isArray(row.timers) ? row.timers.map(normalizeTimer).filter((item): item is BotTimer => item !== null) : []);
     if (commands.length === 0 && timers.length === 0) throw new Error("That JSON did not contain commands or timers.");
     this.mergeImport(commands, timers);
+  }
+
+
+  /**
+   * Add commands and timers whose names are not already saved.
+   * An existing command or timer is left as it is, including its response.
+   */
+  addImported(payload: unknown): { commandsAdded: number; timersAdded: number; skipped: string[] } {
+    const row = asRecord(payload) ?? {};
+    const commands = Array.isArray(row.commands)
+      ? row.commands.map(normalizeCommand).filter((item): item is BotCommand => item !== null && item.response.trim().length > 0).slice(0, 200)
+      : [];
+    const timers = Array.isArray(row.timers)
+      ? row.timers.map(normalizeTimer).filter((item): item is BotTimer => item !== null).slice(0, 100)
+      : [];
+    const haveCommands = new Set(this.file.commands.map((command) => command.name));
+    const haveTimers = new Set(this.file.timers.map((timer) => timer.name.toLowerCase()));
+    const skipped: string[] = [];
+    const addCommands: BotCommand[] = [];
+    const addTimers: BotTimer[] = [];
+    for (const command of commands) {
+      if (haveCommands.has(command.name)) {
+        skipped.push(`Command !${command.name} is already saved.`);
+        continue;
+      }
+      haveCommands.add(command.name);
+      addCommands.push(command);
+    }
+    for (const timer of timers) {
+      if (haveTimers.has(timer.name.toLowerCase())) {
+        skipped.push(`Timer ${timer.name} is already saved.`);
+        continue;
+      }
+      haveTimers.add(timer.name.toLowerCase());
+      addTimers.push(timer);
+    }
+    if (addCommands.length > 0 || addTimers.length > 0) {
+      this.file = this.store.saveConfig({
+        ...this.file,
+        commands: [...this.file.commands, ...addCommands],
+        timers: [...this.file.timers, ...addTimers],
+      });
+    }
+    return { commandsAdded: addCommands.length, timersAdded: addTimers.length, skipped };
   }
 
 

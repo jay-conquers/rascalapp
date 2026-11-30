@@ -224,8 +224,14 @@ describe("settings screen sections", () => {
 
     expect(app).toContain('data-testid="settings-version"');
     expect(app).toContain("0.14.2");
-    expect(app).toContain('data-setting="autoImportFirebot"');
-    expect(app).toContain("Import Firebot reward files on startup");
+    expect(app).not.toContain('data-setting="autoImportFirebot"');
+    expect(app).not.toContain("Import Firebot reward files on startup");
+    expect(app).toContain('data-testid="import-panel"');
+    expect(app).toContain("Nothing is written until you confirm");
+    expect(app).toContain("Read Twitch channel rewards");
+    expect(app).toContain("It is not saved");
+    expect(app).toContain("YouTube memberships and Super Chat");
+    expect(app).not.toContain("The JWT is stored");
 
     expect(advanced).toContain("Tokens stay in the config folder");
     expect(advanced).toContain("RASCAL_BOT_API_KEY");
@@ -293,6 +299,7 @@ describe("settings screen sections", () => {
     expect(platforms).toContain("examplechannel");
     expect(platforms).toContain("This login is missing a permission. Log out and log in again to grant it.");
     expect(platforms).not.toContain("Reconnect Twitch to enable cheer events.");
+    expect(platforms).not.toContain("Reconnect Twitch to read channel point rewards.");
     expect(platforms).not.toContain("moderator:read:followers");
     expect(platforms).toContain('aria-label="Log out of Twitch"');
     expect(platforms).toContain(">Log out<");
@@ -306,7 +313,25 @@ describe("settings screen sections", () => {
     expect(platforms).toContain('data-testid="twitch-cheer-scope"');
     expect(platforms).toContain("Reconnect Twitch to enable cheer events. Chat, redeems, and moderation keep working until you do.");
     expect(platforms).not.toContain("This login is missing a permission. Log out and log in again to grant it.");
+    expect(platforms).not.toContain('data-testid="twitch-redeem-scope"');
     expect(platforms).toContain('aria-label="Log out of Twitch"');
+  });
+
+  it("asks to reconnect Twitch when the saved login cannot read channel point rewards", () => {
+    const signedIn = htmlFor(settings, { ...LOGGED_IN, missingScopes: ["channel:read:redemptions"] });
+    const platforms = section(signedIn, "platforms");
+    expect(platforms).toContain('data-testid="twitch-redeem-scope"');
+    expect(platforms).toContain("Reconnect Twitch to read channel point rewards. Chat and moderation keep working until you do.");
+    expect(platforms).not.toContain("This login is missing a permission. Log out and log in again to grant it.");
+    expect(platforms).toContain('aria-label="Log out of Twitch"');
+  });
+
+  it("keeps both reconnect notes when cheer and channel point scopes are missing", () => {
+    const signedIn = htmlFor(settings, { ...LOGGED_IN, missingScopes: ["bits:read", "channel:read:redemptions"] });
+    const platforms = section(signedIn, "platforms");
+    expect(platforms).toContain('data-testid="twitch-cheer-scope"');
+    expect(platforms).toContain('data-testid="twitch-redeem-scope"');
+    expect(platforms).not.toContain("This login is missing a permission. Log out and log in again to grant it.");
   });
 
   it("hides Twitch and Kick controls when those platforms are off, and still locks Chat", () => {
@@ -320,6 +345,8 @@ describe("settings screen sections", () => {
     expect(youtubeOnly).not.toContain('data-testid="settings-client-id"');
     expect(youtubeOnly).not.toContain('data-testid="kick-settings"');
     expect(youtubeOnly).not.toContain("Import Firebot reward files on startup");
+    expect(youtubeOnly).toContain('data-testid="import-panel"');
+    expect(youtubeOnly).not.toContain("Read Twitch channel rewards");
     expect(youtubeOnly).not.toContain('aria-label="Log in to Twitch"');
     expect(youtubeOnly).not.toContain("Kick client ID");
     expect(youtubeOnly).toContain('data-setting="youtubeChannelId"');

@@ -130,14 +130,27 @@ export function clampVolume(value: unknown): number {
  * this only interprets the JSON. Match twitchData.id first, then title.
  */
 export function importFirebotRewards(payload: unknown): ImportedMapping[] {
+  return explainFirebotImport(payload).imported;
+}
+
+/** Firebot sound and video paths. Rewards with no local file are listed and not imported. */
+export function explainFirebotImport(payload: unknown): { imported: ImportedMapping[]; skipped: string[] } {
   const imported: ImportedMapping[] = [];
+  const skipped: string[] = [];
   for (const reward of rewardRecords(payload)) {
+    if (!("effects" in reward) && !("twitchData" in reward) && !("twitch" in reward)) continue;
     const title = rewardTitle(reward);
     const effect = pickEffect(reward);
-    if (!title || !effect) continue;
+    if (!title || !effect) {
+      skipped.push(`${title || "A reward"} has no local sound or video.`);
+      continue;
+    }
     const action = effectKind(effect);
     const filePath = effectPath(effect);
-    if (!action || !filePath) continue;
+    if (!action || !filePath) {
+      skipped.push(`${title} has no local sound or video.`);
+      continue;
+    }
     imported.push({
       twitchId: rewardTwitchId(reward),
       title,
@@ -147,7 +160,61 @@ export function importFirebotRewards(payload: unknown): ImportedMapping[] {
       placement: action === "video" ? firebotPlacement(effect) : undefined,
     });
   }
-  return imported;
+  return { imported, skipped };
+}
+
+/**
+ * Add redeems from an import. An existing file path is not replaced.
+ * A Twitch reward that is already saved is left as it is, including its file.
+ */
+export function planRewardImport(
+  mappings: RedeemMapping[],
+  effects: ImportedMapping[],
+  twitch: TwitchRewardRef[],
+  known: TwitchRewardRef[],
+): { mappings: RedeemMapping[]; added: number; filled: number; left: number; changed: boolean } {
+  const before = mappings.map((mapping) => ({ ...mapping }));
+  const next = mergeImported(
+    before.map((mapping) => ({ ...mapping })),
+    effects,
+    known,
+  );
+  let left = 0;
+  for (const reward of twitch) {
+    const id = reward.id.trim();
+    const title = reward.title.trim();
+    if (!id || !title) continue;
+    const existing = next.find((mapping) => mapping.rewardId === id || sameTitle(mapping.title, title));
+    if (existing) {
+      if (!existing.rewardId) existing.rewardId = id;
+      left += 1;
+      continue;
+    }
+    next.push({
+      rewardId: id,
+      title,
+      action: "none",
+      filePath: "",
+      volume: 100,
+      maxDurationMs: null,
+      enabled: true,
+    });
+  }
+  let filled = 0;
+  for (const item of next) {
+    if (!item.filePath) continue;
+    const previous = before.find(
+      (mapping) => (item.rewardId && mapping.rewardId === item.rewardId) || sameTitle(mapping.title, item.title),
+    );
+    if (previous && !previous.filePath) filled += 1;
+  }
+  return {
+    mappings: next,
+    added: next.length - before.length,
+    filled,
+    left,
+    changed: JSON.stringify(before) !== JSON.stringify(next),
+  };
 }
 
 /** How many mappings gained a file. Existing paths are not counted. */

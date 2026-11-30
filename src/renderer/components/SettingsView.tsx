@@ -12,6 +12,7 @@ import { KickRelayDialog } from "./KickRelayNotice";
 import { playChatChime } from "../chat-sound";
 import { SETTINGS_SECTIONS, TWITCH_SCOPE_REASONS, settingsFormDirty, settingsFormPatch, settingsSectionLabel, type SettingsFormDraft, type SettingsSectionId } from "../settings-form";
 import { AlertOutputPicker } from "./AlertOutputPicker";
+import { ImportPanel } from "./ImportPanel";
 import { CheckRow } from "./CheckRow";
 import { TabPicker } from "./DeskTabs";
 import { PlatformPicker } from "./PlatformPicker";
@@ -106,7 +107,6 @@ export function SettingsView({
   const [kickDesk, setKickDesk] = useState<KickDeskState | null>(null);
   const [kickNotice, setKickNotice] = useState(false);
   const [port, setPort] = useState(String(settings.overlayPort));
-  const [autoImport, setAutoImport] = useState(settings.autoImportFirebot !== false);
   const [feed, setFeed] = useState<FeedToggles>(settings.feed);
   const [alert, setAlert] = useState<ChatAlertSettings>(settings.chatAlert ?? defaultChatAlert());
   const [error, setError] = useState<string | null>(null);
@@ -125,7 +125,7 @@ export function SettingsView({
     youtubeChannelId: youtube,
     kickRelayUrl: kickUrl,
     overlayPort: port,
-    autoImportFirebot: autoImport,
+    autoImportFirebot: settings.autoImportFirebot !== false,
     feed,
     chatAlert: alert,
   };
@@ -381,7 +381,12 @@ export function SettingsView({
                             Reconnect Twitch to enable cheer events. Chat, redeems, and moderation keep working until you do.
                           </p>
                         )}
-                        {auth.missingScopes.some((scope) => scope !== "bits:read") && (
+                        {auth.missingScopes.includes("channel:read:redemptions") && (
+                          <p className="form-error" data-testid="twitch-redeem-scope">
+                            Reconnect Twitch to read channel point rewards. Chat and moderation keep working until you do.
+                          </p>
+                        )}
+                        {auth.missingScopes.some((scope) => scope !== "bits:read" && scope !== "channel:read:redemptions") && (
                           <p className="form-error">This login is missing a permission. Log out and log in again to grant it.</p>
                         )}
                         <button type="button" className="ghost" aria-label="Log out of Twitch" onClick={onLogout}>
@@ -766,19 +771,7 @@ export function SettingsView({
               <p>
                 Version <span data-testid="settings-version">{version}</span>
               </p>
-              {twitchOn ? (
-                <CheckRow
-                  id="settings-auto-import"
-                  setting="autoImportFirebot"
-                  checked={autoImport}
-                  onChange={(checked) => {
-                    setAutoImport(checked);
-                    setSaved(false);
-                  }}
-                >
-                  Import Firebot reward files on startup
-                </CheckRow>
-              ) : null}
+              <ImportPanel twitchOn={twitchOn} onLogin={onLogin} />
             </SettingsSection>
 
             <SettingsSection id="advanced">
@@ -832,7 +825,7 @@ export function SettingsView({
                     ))}
                   </ul>
                   <p className="count">
-                    An older login can be missing the moderator read scopes, user:read:chat, moderator:read:followers, and bits:read. Log in again and approve the new prompt. Chat, redeems, and moderation keep working before you do. Twitch only lets an app manage rewards it created.
+                    An older login can be missing the moderator read scopes, user:read:chat, moderator:read:followers, bits:read, or channel:read:redemptions. Log in again and approve the new prompt. Chat and moderation keep working before you do. Redeems wait until channel:read:redemptions is granted. Twitch only lets an app manage rewards it created. Listing rewards also accepts channel:manage:redemptions.
                   </p>
                 </div>
               ) : null}
@@ -914,7 +907,7 @@ export function SettingsView({
 
             <div className="settings-savebar">
               <p className="count">
-                Saves channels, the relay address, the overlay port, emotes, notices, the message sound and its output device, and Firebot import. Platforms, tabs, the relay secret, the Kick app, and the bot connection save with their own controls.
+                Saves channels, the relay address, the overlay port, emotes, notices, and the message sound and its output device. Platforms, tabs, the relay secret, the Kick app, import, and the bot connection save with their own controls.
               </p>
             </div>
           </form>
