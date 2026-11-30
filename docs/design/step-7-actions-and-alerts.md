@@ -68,6 +68,7 @@ Kick events are webhooks. The desk and the bot connect out to a relay. The relay
 
 | Path | Role |
 |---|---|
+| `GET /overlay` | Chat and alerts together. `?layer=chat` or `?layer=alerts` shows one. Alert audio stays in the top page. |
 | `GET /overlay/alerts`, `/ws/alerts` | Redeem video and sound queue. Frames are `overlay-hello`, `alert-play`, and `alert-stop`. |
 | `GET /overlay/chat`, `/ws/overlay-chat` | Chat overlay. |
 | `GET /api/chat/recent` | Recent chat, without `deskOnly` lines. |

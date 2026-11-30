@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { brand } from "../../shared/brand";
 import { CheckRow } from "./CheckRow";
+import { overlayLinks } from "../../shared/overlay-address";
 import {
   DEFAULT_VIDEO_PLACEMENT,
   PLACEMENT_PRESETS,
@@ -33,7 +34,10 @@ export function RedeemsView({
           <h2>Channel points</h2>
           <p>{state.status}</p>
           <p className="count">
-            OBS browser source: <code>{state.overlayUrl || "http://127.0.0.1:4777/overlay/alerts"}</code>
+            OBS browser source: <code>{overlayLinks(state.overlayUrl || "http://127.0.0.1:4777/overlay/alerts").combined}</code>
+          </p>
+          <p className="count">
+            Alerts only: <code>{state.overlayUrl || "http://127.0.0.1:4777/overlay/alerts"}</code>
           </p>
         </div>
         <div className="form-actions">
@@ -55,7 +59,7 @@ export function RedeemsView({
       )}
       {state.overlayCount === 0 && (
         <div className="banner" data-testid="overlay-banner">
-          <p>No overlay connected - add the OBS browser source ({state.overlayUrl})</p>
+          <p>No overlay connected - add the OBS browser source ({overlayLinks(state.overlayUrl).combined}). Alerts only: {state.overlayUrl}</p>
         </div>
       )}
       {state.scopeMissing && (
@@ -233,7 +237,7 @@ function RewardEditor({
           onClick={() => {
             if (overlayCount === 0) {
               window.alert(
-                `No overlay connected - add the OBS browser source (${overlayUrl}). The test stays queued and plays when OBS connects.`,
+                `No overlay connected - add the OBS browser source (${overlayLinks(overlayUrl).combined}). The test stays queued and plays when OBS connects.`,
               );
             }
             void run(() => window.rascal!.testRedeem(reward.id, mapping));

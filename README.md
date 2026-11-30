@@ -112,9 +112,14 @@ Add a browser source. The pages are loopback only. Use 1920×1080, leave custom 
 
 | Source | URL |
 |---|---|
+| Chat and alerts | `http://127.0.0.1:4777/overlay` |
+| Chat only, on that page | `http://127.0.0.1:4777/overlay?layer=chat` |
+| Alerts only, on that page | `http://127.0.0.1:4777/overlay?layer=alerts` |
 | Alerts | `http://127.0.0.1:4777/overlay/alerts` |
 | Chat | `http://127.0.0.1:4777/overlay/chat` |
 | Vertical chat | `http://127.0.0.1:4777/overlay/chat?preset=vertical` |
+
+`/overlay` draws chat and alerts in one browser source. Alert sound stays in that page, so Control audio via OBS still works. `?preset=vertical` on `/overlay` uses the vertical chat box. `/overlay/alerts` and `/overlay/chat` stay as they are for sources you already added. A page counts as connected when it can show alerts, and the count drops when that page closes.
 
 ## Build from source
 

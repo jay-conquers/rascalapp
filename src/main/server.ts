@@ -165,7 +165,7 @@ export class OverlayServer {
       }
       if (method === "GET" && (url.pathname === "/overlays" || url.pathname === "/overlays/")) {
         res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
-        res.end(`${brand.displayName} overlays: /overlay/alerts and /overlay/chat\n`);
+        res.end(`${brand.displayName} overlays: /overlay, /overlay/alerts, and /overlay/chat\n`);
         return;
       }
       sendJson(res, 404, { error: "Not found" });

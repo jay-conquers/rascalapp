@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { ServerResponse } from "node:http";
 import type { ChatOverlayFile } from "../../shared/chat-overlay";
 import { filterEnabled } from "../../shared/platform/selection";
 import {
@@ -15,6 +16,8 @@ import type { TtsPanel } from "../../shared/tts";
 import { assertCanReplace, markReplaced, readUserJson } from "../../shared/config-guard";
 import { writePrivateJson } from "../../shared/private-file";
 import { overlayHelloMessage } from "../redeems/overlay-page";
+import { buildCombinedOverlay, overlayLayer } from "../redeems/combined-overlay";
+import { getRedeemEngine } from "./redemptions";
 import { buildChatOverlayPage } from "../chat/page";
 import type { AppContext, StageModule } from "./types";
 import { TtsClient } from "../tts/client";
@@ -66,14 +69,27 @@ export class ChatOverlayEngine {
 
   async start(): Promise<void> {
     const server = this.ctx.server;
-    server.registerRoute("GET", "/overlay/chat", (_req, res) => {
-      const html = this.page.html;
+    const sendPage = (res: ServerResponse, html: string): void => {
       res.writeHead(200, {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store",
         "Content-Length": Buffer.byteLength(html),
       });
       res.end(html);
+    };
+    server.registerRoute("GET", "/overlay/chat", (_req, res) => {
+      sendPage(res, this.page.html);
+    });
+    server.registerRoute("GET", "/overlay", (_req, res, url) => {
+      sendPage(
+        res,
+        buildCombinedOverlay({
+          alertsHtml: getRedeemEngine()?.alertsPage() ?? "",
+          chatHtml: this.page.html,
+          layer: overlayLayer(url.searchParams.get("layer")),
+          preset: url.searchParams.get("preset") ?? "",
+        }),
+      );
     });
     this.removeOpen = server.onSocketOpen((pathname, info) => {
       if (pathname !== "/ws/overlay-chat") return;

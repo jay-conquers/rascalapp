@@ -12,6 +12,7 @@ import {
   type ChatOverlayFile,
   type ChatOverlayStyle,
 } from "../../shared/chat-overlay";
+import { overlayLinks } from "../../shared/overlay-address";
 import { visiblePlatforms } from "../../shared/platform/selection";
 import type { ChatMessage } from "../../shared/types";
 import { CheckRow } from "./CheckRow";
@@ -116,7 +117,10 @@ export function ChatOverlayView({
     };
   }, []);
 
-  const presetUrl = draft.id === "default" ? overlayUrl : `${overlayUrl}?preset=${encodeURIComponent(draft.id)}`;
+  const links = overlayLinks(overlayUrl);
+  const presetQuery = draft.id === "default" ? "" : `?preset=${encodeURIComponent(draft.id)}`;
+  const presetUrl = `${links.combined}${presetQuery}`;
+  const chatOnlyUrl = `${links.chat}${presetQuery}`;
   const rect = chatBoxRect(draft.box);
   const allowed = enabledIds ?? visiblePlatforms().map((entry) => entry.id);
   const visibleMessages = messages.filter((message) => allowed.includes(message.platform));
@@ -223,6 +227,9 @@ export function ChatOverlayView({
             {copied ? "Copied" : "Copy"}
           </button>
         </div>
+        <p className="count">
+          Chat only: <code>{chatOnlyUrl}</code>
+        </p>
       </header>
 
       <div className="overlay-layout">
