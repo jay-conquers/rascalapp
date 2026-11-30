@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { brand } from "../../shared/brand";
+import { overlayAsset } from "../../shared/overlay-address";
 
 export interface OverlayHello {
   type: "hello";
@@ -23,11 +24,18 @@ export function bakeOverlayPage(template: string, version: string): { html: stri
   return { html: template.replaceAll("__VERSION__", version).replaceAll("__HASH__", hash), hash };
 }
 
-export function buildAlertsPage(version: string): { html: string; hash: string } {
-  return bakeOverlayPage(pageTemplate, version);
+export function buildAlertsPage(version: string, prefix = ""): { html: string; hash: string } {
+  return bakeOverlayPage(pageTemplate(prefix), version);
 }
 
-const pageTemplate = `<!doctype html>
+function pageTemplate(prefix: string): string {
+  const donePath = overlayAsset(prefix, "/overlay/alerts/done");
+  const logPath = overlayAsset(prefix, "/overlay/alerts/log");
+  const mediaPath = overlayAsset(prefix, "/overlay/media/");
+  const clipPath = overlayAsset(prefix, "/overlay/action-clip/");
+  const soundPath = overlayAsset(prefix, "/overlay/action-sound/");
+  const socketPath = overlayAsset(prefix, "/ws/alerts");
+  return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
@@ -81,7 +89,7 @@ const pageTemplate = `<!doctype html>
       const id = jobId;
       hide();
       if (!id) return;
-      fetch("/overlay/alerts/done", {
+      fetch("${donePath}", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: id })
@@ -110,7 +118,7 @@ const pageTemplate = `<!doctype html>
     }
 
     function reportMissingBox(job) {
-      fetch("/overlay/alerts/log", {
+      fetch("${logPath}", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -125,7 +133,7 @@ const pageTemplate = `<!doctype html>
     function play(job) {
       hide();
       jobId = job.id;
-      const url = "/overlay/media/" + encodeURIComponent(job.rewardId) + "?job=" + encodeURIComponent(job.id);
+      const url = "${mediaPath}" + encodeURIComponent(job.rewardId) + "?job=" + encodeURIComponent(job.id);
       const volume = Math.max(0, Math.min(1, Number(job.volume) || 0));
       const el = job.media === "audio" ? audio : job.media === "image" ? image : video;
       if (el !== audio) {
@@ -208,7 +216,7 @@ const pageTemplate = `<!doctype html>
       if (media === "image") {
         placeAction(actionImage, job.box);
         actionImage.onerror = advance;
-        actionImage.src = "/overlay/action-clip/" + clip;
+        actionImage.src = "${clipPath}" + clip;
         return;
       }
       var el = media === "video" ? actionVideo : actionAudio;
@@ -216,7 +224,7 @@ const pageTemplate = `<!doctype html>
       el.onended = advance;
       el.onerror = advance;
       el.volume = Math.max(0, Math.min(1, Number(job.volume) || 0));
-      el.src = (media === "audio" && job.type === "action-sound" ? "/overlay/action-sound/" : "/overlay/action-clip/") + clip;
+      el.src = (media === "audio" && job.type === "action-sound" ? "${soundPath}" : "${clipPath}") + clip;
       el.play().catch(advance);
     }
 
@@ -250,7 +258,7 @@ const pageTemplate = `<!doctype html>
     }
 
     function connect() {
-      const socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/alerts");
+      const socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "${socketPath}");
       socket.onmessage = function (event) {
         if (reloading) return;
         let message;
@@ -282,3 +290,4 @@ const pageTemplate = `<!doctype html>
   </script>
 </body>
 </html>`;
+}
