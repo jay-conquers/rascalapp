@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.16.0
 
-- The bot portal: the channel owner can change hooks, export and import, and log the bot account in or out. A moderator can edit commands, timers, quotes, and filters, and can view the bot. The desktop admin token is unchanged. A moderator who used those owner routes before will now be refused.
+Internal groundwork for a future web dashboard, and a portal permission change.
+
+- Each desk keeps its own engines, file notices, and alert files. The window talks to the desk through one client. Overlay pages can take a base path. The desktop path is empty, so existing OBS browser sources stay as they are.
+- In the bot portal, the channel owner can change hooks, export or import, and log the bot account in or out. A moderator can edit commands, timers, quotes, and filters, and can view the bot. The desktop admin token is unchanged. A moderator who used those owner routes before is now refused. A portal login survives a restart for 12 hours.
+- Linux x64 AppImage, unsigned Windows x64 NSIS installer, and unsigned macOS Apple Silicon (arm64) DMG. An Intel Mac build is not produced.
 
 ## 0.15.1
 
