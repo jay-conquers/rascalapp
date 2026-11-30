@@ -1,5 +1,5 @@
 import path from "node:path";
-import { assertCanReplace, markReplaced, protectFile, readUserJson } from "../../shared/config-guard";
+import { defaultConfigGuard, type ConfigGuard } from "../../shared/config-guard";
 import { jsonObject } from "../../shared/record";
 import { writePrivateJson } from "../../shared/private-file";
 
@@ -15,8 +15,12 @@ export class TipSeen {
   private writable = true;
   readonly problem: string;
 
-  constructor(private readonly file: string, private readonly now: () => number) {
-    const loaded = loadTipSeen(file, now());
+  constructor(
+    private readonly file: string,
+    private readonly now: () => number,
+    private readonly files: ConfigGuard = defaultConfigGuard,
+  ) {
+    const loaded = loadTipSeen(file, now(), files);
     this.ids = loaded.ids;
     this.writable = loaded.writable;
     this.problem = loaded.problem;
@@ -49,10 +53,10 @@ export class TipSeen {
 
   private save(): void {
     if (!this.writable) return;
-    assertCanReplace(this.file);
+    this.files.assertCanReplace(this.file);
     const seen = [...this.ids].map(([id, at]) => ({ id, at }));
     writePrivateJson(this.file, { version: 1, seen });
-    markReplaced(this.file);
+    this.files.markReplaced(this.file);
   }
 }
 
@@ -60,15 +64,15 @@ export function tipSeenFile(dir: string): string {
   return path.join(dir, "action-seen.json");
 }
 
-function loadTipSeen(file: string, now: number): { ids: Map<string, number>; writable: boolean; problem: string } {
-  const read = readUserJson(file, { using: "an empty tip list" });
+function loadTipSeen(file: string, now: number, files: ConfigGuard): { ids: Map<string, number>; writable: boolean; problem: string } {
+  const read = files.readUserJson(file, { using: "an empty tip list" });
   if (read.kind === "missing") return { ids: new Map(), writable: true, problem: "" };
   if (read.kind === "blocked") return { ids: new Map(), writable: false, problem: read.notice };
   if (read.kind === "corrupt") return { ids: new Map(), writable: read.backupPath !== null, problem: read.notice };
   const row = read.value;
   if ("version" in row && (typeof row.version !== "number" || !Number.isInteger(row.version) || row.version > 1)) {
     const problem = "This tip memory was written by a newer Rascal.";
-    protectFile(file, problem);
+    files.protectFile(file, problem);
     return { ids: new Map(), writable: false, problem };
   }
   const ids = new Map<string, number>();

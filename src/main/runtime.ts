@@ -7,8 +7,7 @@ import { jsonObject } from "../shared/record";
 import { clampVolume, normalizePlacement, type ImportedMapping, type RedeemMapping, type RedeemSnapshot, type TwitchRewardRef } from "../shared/redeems";
 import type { ChatOverlayFile } from "../shared/chat-overlay";
 import type { TtsPanel } from "../shared/tts";
-import { getChatOverlay } from "./stages/chat";
-import { getRedeemEngine } from "./stages/redemptions";
+import type { ShortcutHooks } from "./stages/chat";
 import { startStages, stopStages } from "./stages";
 import { RuntimeBot } from "./runtime-bot";
 
@@ -186,15 +185,21 @@ export class Runtime extends RuntimeBot {
   }
 
 
+  setShortcutHooks(hooks: ShortcutHooks | null): void {
+    this.host.shortcuts = hooks;
+    this.host.chat?.applyShortcuts();
+  }
+
+
   protected engine() {
-    const engine = getRedeemEngine();
+    const engine = this.host.redeems;
     if (!engine) throw new Error("Channel points are still starting.");
     return engine;
   }
 
 
   protected chat() {
-    const engine = getChatOverlay();
+    const engine = this.host.chat;
     if (!engine) throw new Error("Chat overlay is still starting.");
     return engine;
   }

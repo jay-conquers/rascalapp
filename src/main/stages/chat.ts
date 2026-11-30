@@ -13,11 +13,9 @@ import {
   uniquePresetId,
 } from "../../shared/chat-overlay";
 import type { TtsPanel } from "../../shared/tts";
-import { assertCanReplace, markReplaced, readUserJson } from "../../shared/config-guard";
 import { writePrivateJson } from "../../shared/private-file";
 import { overlayHelloMessage } from "../redeems/overlay-page";
 import { buildCombinedOverlay, overlayLayer } from "../redeems/combined-overlay";
-import { getRedeemEngine } from "./redemptions";
 import { buildChatOverlayPage } from "../chat/page";
 import type { AppContext, StageModule } from "./types";
 import { TtsClient } from "../tts/client";
@@ -26,18 +24,6 @@ export interface ShortcutHooks {
   status(): { supported: boolean; detail: string };
   apply(actions: { skip: () => void; togglePause: () => void }): { enabled: boolean; detail: string };
   clear(): void;
-}
-
-let hooks: ShortcutHooks | null = null;
-let current: ChatOverlayEngine | null = null;
-
-export function setChatShortcutHooks(next: ShortcutHooks | null): void {
-  hooks = next;
-  current?.applyShortcuts();
-}
-
-export function getChatOverlay(): ChatOverlayEngine | null {
-  return current;
 }
 
 export class ChatOverlayEngine {
@@ -84,7 +70,7 @@ export class ChatOverlayEngine {
       sendPage(
         res,
         buildCombinedOverlay({
-          alertsHtml: getRedeemEngine()?.alertsPage() ?? "",
+          alertsHtml: this.ctx.host.redeems?.alertsPage() ?? "",
           chatHtml: this.page.html,
           layer: overlayLayer(url.searchParams.get("layer")),
           preset: url.searchParams.get("preset") ?? "",
@@ -122,7 +108,7 @@ export class ChatOverlayEngine {
     this.removeOpen = null;
     this.removeClose = null;
     this.clients.clear();
-    hooks?.clear();
+    this.ctx.host.shortcuts?.clear();
   }
 
   file(): ChatOverlayFile {
@@ -204,6 +190,7 @@ export class ChatOverlayEngine {
 
   applyShortcuts(): void {
     const enabled = this.data.ttsShortcuts;
+    const hooks = this.ctx.host.shortcuts;
     if (!hooks) {
       this.shortcutSupported = true;
       this.shortcutNote = enabled ? "Shortcuts turn on when the window is ready." : "Global shortcuts are off.";
@@ -255,7 +242,7 @@ export class ChatOverlayEngine {
   }
 
   private read(): ChatOverlayFile {
-    const read = readUserJson(this.filePath, { using: "the usual chat overlay" });
+    const read = this.ctx.host.files.readUserJson(this.filePath, { using: "the usual chat overlay" });
     if (read.kind === "missing") {
       const next = normalizeChatOverlayFile(undefined);
       writePrivateJson(this.filePath, next);
@@ -266,10 +253,10 @@ export class ChatOverlayEngine {
   }
 
   private replace(next: ChatOverlayFile): ChatOverlayFile {
-    assertCanReplace(this.filePath);
+    this.ctx.host.files.assertCanReplace(this.filePath);
     this.data = normalizeChatOverlayFile(next);
     writePrivateJson(this.filePath, this.data);
-    markReplaced(this.filePath);
+    this.ctx.host.files.markReplaced(this.filePath);
     this.pushAll();
     return this.file();
   }
@@ -311,11 +298,11 @@ export class ChatOverlayEngine {
 export const chatStage: StageModule = {
   id: "chat-overlay",
   async start(ctx: AppContext) {
-    current = new ChatOverlayEngine(ctx);
-    await current.start();
+    ctx.host.chat = new ChatOverlayEngine(ctx);
+    await ctx.host.chat.start();
   },
-  async stop() {
-    await current?.stop();
-    current = null;
+  async stop(ctx: AppContext) {
+    await ctx.host.chat?.stop();
+    ctx.host.chat = null;
   },
 };

@@ -6,11 +6,10 @@ import { loadKickClient, loadKickRelay, saveKickClient, saveKickRelay } from "./
 import { asRecord } from "../shared/record";
 import type { SettingsPatch } from "../shared/api";
 import type { AuthState, Settings } from "../shared/types";
-import { getRedeemEngine } from "./stages/redemptions";
 import type { BotSnapshot } from "../../packages/bot/src/index.ts";
 import { botLinkView, loadBotLink, saveBotLink, type BotLinkView } from "./bot-link";
 import { RemoteBot } from "./bot-remote";
-import { getBot, stopEmbeddedBot, useEmbeddedBot } from "./stages/bot";
+import { stopEmbeddedBot, useEmbeddedBot } from "./stages/bot";
 import type { YoutubeDeskState } from "./youtube/desk";
 import { RuntimeChat } from "./runtime-chat";
 
@@ -28,23 +27,23 @@ export class RuntimeBot extends RuntimeChat {
       this.broadcasterCache = null;
       this.applyTwitchChannel();
       if (this.chatterTimer) void this.refreshChatters();
-      if (loadBotLink(path.dirname(this.settings.file)).mode === "embedded") {
+      if (loadBotLink(path.dirname(this.settings.file), this.host.files).mode === "embedded") {
         const login = this.auth.state().loggedIn ? this.auth.state().login ?? "" : "";
-        getBot()?.service.setIdentity({ channelLogin: next.twitchChannel || login });
+        this.host.bot?.service.setIdentity({ channelLogin: next.twitchChannel || login });
       }
     }
     if (next.youtubeChannelId !== prev.youtubeChannelId) {
       this.session.clear("youtube");
       this.youtube.setChannel(next.youtubeChannelId);
-      if (loadBotLink(path.dirname(this.settings.file)).mode === "embedded") {
-        getBot()?.service.setIdentity({ youtubeChannelId: next.youtubeChannelId });
+      if (loadBotLink(path.dirname(this.settings.file), this.host.files).mode === "embedded") {
+        this.host.bot?.service.setIdentity({ youtubeChannelId: next.youtubeChannelId });
       }
     }
     if (next.overlayPort !== prev.overlayPort) {
       const port = await this.server.start(next.overlayPort);
       this.status = { ...this.status, overlay: { listening: true, host: this.server.host, port } };
       this.emit({ type: "status", status: this.status });
-      const redeems = getRedeemEngine()?.snapshot();
+      const redeems = this.host.redeems?.snapshot();
       if (redeems) this.emit({ type: "redeems", redeems });
     }
     if (next.alwaysOnTop !== prev.alwaysOnTop) this.hooks.alwaysOnTop?.(next.alwaysOnTop);
@@ -61,7 +60,7 @@ export class RuntimeBot extends RuntimeChat {
       prev.platforms.enabled.some((id, index) => id !== next.platforms.enabled[index]);
     if (next.kickRelayUrl !== prev.kickRelayUrl && isPlatformEnabled(next.platforms, "kick")) {
       void this.kick.open();
-      void getBot()?.service.reconnectPlatform("kick");
+      void this.host.bot?.service.reconnectPlatform("kick");
     }
     this.syncTips();
     if (platformsChanged) {
@@ -129,20 +128,24 @@ export class RuntimeBot extends RuntimeChat {
 
 
   botLink(): BotLinkView {
-    return botLinkView(loadBotLink(path.dirname(this.settings.file)));
+    return botLinkView(loadBotLink(path.dirname(this.settings.file), this.host.files));
   }
 
 
   async saveBotLink(patch: unknown): Promise<BotLinkView> {
     const row = patch && typeof patch === "object" ? (patch as { mode?: unknown; serverUrl?: unknown; adminToken?: unknown }) : {};
     const mode = row.mode === "server" ? "server" : "embedded";
-    const saved = saveBotLink(path.dirname(this.settings.file), {
-      mode,
-      serverUrl: typeof row.serverUrl === "string" ? row.serverUrl : "",
-      adminToken: typeof row.adminToken === "string" ? row.adminToken : undefined,
-    });
-    if (saved.mode === "server") await stopEmbeddedBot();
-    else await useEmbeddedBot();
+    const saved = saveBotLink(
+      path.dirname(this.settings.file),
+      {
+        mode,
+        serverUrl: typeof row.serverUrl === "string" ? row.serverUrl : "",
+        adminToken: typeof row.adminToken === "string" ? row.adminToken : undefined,
+      },
+      this.host.files,
+    );
+    if (saved.mode === "server") await stopEmbeddedBot(this.stageContext());
+    else await useEmbeddedBot(this.stageContext());
     await this.syncBotPlatforms();
     return botLinkView(saved);
   }
@@ -275,7 +278,7 @@ export class RuntimeBot extends RuntimeChat {
 
 
   protected botOps() {
-    const link = loadBotLink(path.dirname(this.settings.file));
+    const link = loadBotLink(path.dirname(this.settings.file), this.host.files);
     if (link.mode === "server") {
       const remote = new RemoteBot(link.serverUrl, link.adminToken);
       return {
@@ -302,7 +305,7 @@ export class RuntimeBot extends RuntimeChat {
         saveGoogleClient: (patch: unknown) => remote.saveGoogleClient(patch),
       };
     }
-    const bot = getBot();
+    const bot = this.host.bot;
     if (!bot) throw new Error("The local bot is not running. Switch back to embedded mode.");
     const snap = () => bot.snapshot();
     return {
@@ -404,7 +407,7 @@ export class RuntimeBot extends RuntimeChat {
   /** Tell the embedded bot, or the server the desk is linked to, which platforms may connect. */
   protected async syncBotPlatforms(): Promise<void> {
     const enabled = this.settings.load().platforms.enabled;
-    const link = loadBotLink(path.dirname(this.settings.file));
+    const link = loadBotLink(path.dirname(this.settings.file), this.host.files);
     if (link.mode === "server") {
       if (!link.serverUrl || link.adminToken.length < 16) return;
       try {
@@ -414,15 +417,15 @@ export class RuntimeBot extends RuntimeChat {
       }
       return;
     }
-    const bot = getBot();
+    const bot = this.host.bot;
     if (!bot) return;
     await bot.service.setEnabledPlatforms(enabled);
   }
 
   kickDeskState(): KickDeskState {
     const dir = path.dirname(this.settings.file);
-    const client = loadKickClient(dir);
-    const relay = loadKickRelay(dir);
+    const client = loadKickClient(dir, this.host.files);
+    const relay = loadKickRelay(dir, this.host.files);
     const snap = this.kick.snapshot();
     return {
       loggedIn: Boolean(snap.userId),
@@ -439,7 +442,7 @@ export class RuntimeBot extends RuntimeChat {
   async kickConnect(): Promise<KickDeskState> {
     if (!this.kickOn()) throw new Error("Turn Kick on before logging in.");
     await this.kick.beginLogin();
-    await getBot()?.service.reconnectPlatform("kick");
+    await this.host.bot?.service.reconnectPlatform("kick");
     return this.kickDeskState();
   }
 
@@ -449,26 +452,30 @@ export class RuntimeBot extends RuntimeChat {
 
   async kickLogout(): Promise<KickDeskState> {
     this.kick.logout();
-    await getBot()?.service.reconnectPlatform("kick");
+    await this.host.bot?.service.reconnectPlatform("kick");
     return this.kickDeskState();
   }
 
   kickSaveClient(patch: unknown): KickDeskState {
     const row = asRecord(patch);
-    saveKickClient(path.dirname(this.settings.file), {
-      clientId: typeof row?.clientId === "string" ? row.clientId : "",
-      clientSecret: typeof row?.clientSecret === "string" ? row.clientSecret : "",
-    });
+    saveKickClient(
+      path.dirname(this.settings.file),
+      {
+        clientId: typeof row?.clientId === "string" ? row.clientId : "",
+        clientSecret: typeof row?.clientSecret === "string" ? row.clientSecret : "",
+      },
+      this.host.files,
+    );
     return this.kickDeskState();
   }
 
   kickSaveRelay(patch: unknown): KickDeskState {
     const row = asRecord(patch);
     const dir = path.dirname(this.settings.file);
-    if (typeof row?.secret === "string" && row.secret.trim()) saveKickRelay(dir, row.secret);
+    if (typeof row?.secret === "string" && row.secret.trim()) saveKickRelay(dir, row.secret, this.host.files);
     if (this.kickOn()) {
       void this.kick.open();
-      void getBot()?.service.reconnectPlatform("kick");
+      void this.host.bot?.service.reconnectPlatform("kick");
     }
     this.syncTips();
     return this.kickDeskState();

@@ -5,7 +5,6 @@ import { brand, readBrandEnv } from "../shared/brand";
 import { configDir, currentPathHost, fileUrl, usePathHost, type PathHost } from "../shared/paths";
 import { assertAllowedExternal } from "./browser";
 import { Runtime } from "./runtime";
-import { setChatShortcutHooks } from "./stages/chat";
 import { redactError } from "../shared/redact";
 import { readChatSoundFile } from "./chat-sound-file";
 import { grantRendererPermission } from "./session-permissions";
@@ -92,7 +91,7 @@ async function boot(): Promise<void> {
   }
   createWindow(runtime);
   registerIpc(runtime);
-  wireChatShortcuts();
+  wireChatShortcuts(runtime);
   app.on("before-quit", () => {
     void runtime.stop();
   });
@@ -504,11 +503,11 @@ function readVersion(): string {
   }
 }
 
-function wireChatShortcuts(): void {
+function wireChatShortcuts(runtime: Runtime): void {
   const wayland = process.platform === "linux" && (process.env.XDG_SESSION_TYPE === "wayland" || Boolean(process.env.WAYLAND_DISPLAY));
   const skipAccel = "CommandOrControl+Alt+S";
   const pauseAccel = "CommandOrControl+Alt+P";
-  setChatShortcutHooks({
+  runtime.setShortcutHooks({
     status() {
       if (wayland) {
         return {

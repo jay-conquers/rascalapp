@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { DeskHost } from "../src/main/desk-host";
 import { RedeemEngine } from "../src/main/redeems/engine";
 import { botStage } from "../src/main/stages/bot";
 import type { AppContext } from "../src/main/stages/types";
@@ -13,6 +14,7 @@ describe("listeners released on stop", () => {
     const textListeners = new Set<(text: string) => void>();
     const events: WithoutSeq<AppEvent>[] = [];
     const ctx = {
+      host: new DeskHost(),
       version: "0.15.0",
       log: { info() {}, error() {} },
       settings: {
@@ -65,6 +67,7 @@ describe("listeners released on stop", () => {
     );
     const listeners = new Set<() => void>();
     const ctx = {
+      host: new DeskHost(),
       log: { info() {}, error() {} },
       settings: { file: path.join(dir, "settings.json") },
       auth: {

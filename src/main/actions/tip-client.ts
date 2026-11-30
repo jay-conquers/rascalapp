@@ -2,6 +2,7 @@ import { noticeFromRelay, tipStreamEvent } from "../../shared/donations";
 import { normalizeRelayUrl } from "../../shared/kick/protocol";
 import { openRelaySocket } from "../../shared/kick/relay-client";
 import type { StreamEvent } from "../../shared/stream-event";
+import type { ConfigGuard } from "../../shared/config-guard";
 import { TipSeen, tipSeenFile } from "./tip-seen";
 
 const RETRY_MIN_MS = 1_000;
@@ -33,6 +34,7 @@ export class TipClient {
       error: (message: string, fields?: Record<string, unknown>) => void;
     };
     now?: () => number;
+    files?: ConfigGuard;
     open?: typeof openRelaySocket;
     schedule?: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
   }) {}
@@ -132,7 +134,7 @@ export class TipClient {
   private memory(): TipSeen | null {
     if (this.seen) return this.seen;
     try {
-      this.seen = new TipSeen(tipSeenFile(this.deps.dir), this.deps.now ?? Date.now);
+      this.seen = new TipSeen(tipSeenFile(this.deps.dir), this.deps.now ?? Date.now, this.deps.files);
     } catch (err) {
       this.deps.log.error("tip memory skipped", { message: err instanceof Error ? err.message : "unavailable" });
       return null;

@@ -1,12 +1,12 @@
 import path from "node:path";
 import { ACTIONS_NEWER_MESSAGE, normalizeActions } from "../../shared/actions";
 import { editorRule, rulesFromFile, storedRule, validateRules, type EditorRule } from "../../shared/actions-form";
-import { markReplaced, protectFile, readUserJson } from "../../shared/config-guard";
+import { defaultConfigGuard, type ConfigGuard } from "../../shared/config-guard";
 import { jsonObject } from "../../shared/record";
 import { writePrivateJson } from "../../shared/private-file";
 
-export function actionsAreEnabled(dir: string): boolean {
-  const loaded = loadActions(actionsFile(dir));
+export function actionsAreEnabled(dir: string, guard: ConfigGuard = defaultConfigGuard): boolean {
+  const loaded = loadActions(actionsFile(dir), guard);
   if (loaded.state !== "ready") return false;
   const read = normalizeActions(loaded.raw);
   return read.status === "ready" && read.config.enabled;
@@ -36,20 +36,20 @@ type LoadedActions =
   | { state: "corrupt"; notice: string; canWrite: boolean }
   | { state: "blocked"; notice: string };
 
-function loadActions(file: string): LoadedActions {
-  const read = readUserJson(file, { using: "actions turned off" });
+function loadActions(file: string, guard: ConfigGuard): LoadedActions {
+  const read = guard.readUserJson(file, { using: "actions turned off" });
   if (read.kind === "missing") return { state: "missing" };
   if (read.kind === "blocked") return { state: "blocked", notice: read.notice };
   if (read.kind === "corrupt") return { state: "corrupt", notice: read.notice, canWrite: read.backupPath !== null };
   if (newer(read.value)) {
-    protectFile(file, ACTIONS_NEWER_MESSAGE);
+    guard.protectFile(file, ACTIONS_NEWER_MESSAGE);
     return { state: "newer" };
   }
   return { state: "ready", raw: read.value };
 }
 
-export function readActionsDisk(dir: string): ActionsDisk {
-  const loaded = loadActions(actionsFile(dir));
+export function readActionsDisk(dir: string, guard: ConfigGuard = defaultConfigGuard): ActionsDisk {
+  const loaded = loadActions(actionsFile(dir), guard);
   if (loaded.state === "missing") return { enabled: false, refused: false, message: "", rules: [] };
   if (loaded.state === "newer") return { enabled: false, refused: true, message: ACTIONS_NEWER_MESSAGE, rules: [] };
   if (loaded.state === "blocked") return { enabled: false, refused: true, message: loaded.notice, rules: [] };
@@ -61,8 +61,8 @@ export function readActionsDisk(dir: string): ActionsDisk {
   return { enabled: read.config.enabled, refused: false, message: "", rules: rulesFromFile(read.config) };
 }
 
-function editable(file: string): Record<string, unknown> {
-  const loaded = loadActions(file);
+function editable(file: string, guard: ConfigGuard): Record<string, unknown> {
+  const loaded = loadActions(file, guard);
   if (loaded.state === "newer") throw new Error(ACTIONS_NEWER_MESSAGE);
   if (loaded.state === "blocked" || (loaded.state === "corrupt" && !loaded.canWrite)) {
     throw new Error(loaded.state === "blocked" ? loaded.notice : loaded.notice);
@@ -71,21 +71,21 @@ function editable(file: string): Record<string, unknown> {
   return { version: 1, rules: [] };
 }
 
-export function writeActionsEnabled(dir: string, enabled: boolean): ActionsDisk {
+export function writeActionsEnabled(dir: string, enabled: boolean, guard: ConfigGuard = defaultConfigGuard): ActionsDisk {
   const file = actionsFile(dir);
-  const row = editable(file);
+  const row = editable(file, guard);
   const version = typeof row.version === "number" && Number.isInteger(row.version) && row.version >= 1 ? row.version : 1;
   writePrivateJson(file, { ...row, version, enabled });
-  markReplaced(file);
-  return readActionsDisk(dir);
+  guard.markReplaced(file);
+  return readActionsDisk(dir, guard);
 }
 
-export function writeActionsRules(dir: string, rules: readonly unknown[]): ActionsDisk {
+export function writeActionsRules(dir: string, rules: readonly unknown[], guard: ConfigGuard = defaultConfigGuard): ActionsDisk {
   const editors = rules.map((rule) => editorRule(rule));
   const errors = validateRules(editors, { allowPrivateHttp: process.env.RASCAL_HOOK_PRIVATE_HTTP === "1" });
   if (errors.length > 0) throw new Error(errors[0]);
   const file = actionsFile(dir);
-  const row = editable(file);
+  const row = editable(file, guard);
   const rawRules = Array.isArray(row.rules) ? row.rules : [];
   const version = typeof row.version === "number" && Number.isInteger(row.version) && row.version >= 1 ? row.version : 1;
   writePrivateJson(file, {
@@ -93,6 +93,6 @@ export function writeActionsRules(dir: string, rules: readonly unknown[]): Actio
     version,
     rules: editors.map((rule) => storedRule(rule, jsonObject(rawRules.find((item) => jsonObject(item)?.id === rule.id)))),
   });
-  markReplaced(file);
-  return readActionsDisk(dir);
+  guard.markReplaced(file);
+  return readActionsDisk(dir, guard);
 }

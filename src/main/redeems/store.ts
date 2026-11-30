@@ -1,6 +1,6 @@
 import { defaultAssetFolder, type PathHost } from "../../shared/paths";
 import { clampVolume, normalizePlacement, type RedeemMapping } from "../../shared/redeems";
-import { assertCanReplace, markReplaced, readUserJson } from "../../shared/config-guard";
+import { defaultConfigGuard, type ConfigGuard } from "../../shared/config-guard";
 import { writePrivateJson } from "../../shared/private-file";
 
 export interface RedeemFile {
@@ -13,8 +13,8 @@ export function defaultSoundFolder(host?: PathHost): string {
   return defaultAssetFolder(host);
 }
 
-export function loadRedeemFile(file: string, soundFolder: string): RedeemFile {
-  const read = readUserJson(file, { using: "no saved channel-point alerts" });
+export function loadRedeemFile(file: string, soundFolder: string, files: ConfigGuard = defaultConfigGuard): RedeemFile {
+  const read = files.readUserJson(file, { using: "no saved channel-point alerts" });
   const root = read.kind === "ok" ? (read.value as Partial<RedeemFile>) : {};
   const mappings = Array.isArray(root.mappings) ? root.mappings.map(normalizeMapping).filter((item) => item.title) : [];
   return {
@@ -23,13 +23,13 @@ export function loadRedeemFile(file: string, soundFolder: string): RedeemFile {
   };
 }
 
-export function saveRedeemFile(file: string, data: RedeemFile): void {
-  assertCanReplace(file);
+export function saveRedeemFile(file: string, data: RedeemFile, files: ConfigGuard = defaultConfigGuard): void {
+  files.assertCanReplace(file);
   writePrivateJson(file, {
     soundFolder: data.soundFolder,
     mappings: data.mappings.map(normalizeMapping),
   });
-  markReplaced(file);
+  files.markReplaced(file);
 }
 
 export function normalizeMapping(value: unknown): RedeemMapping {

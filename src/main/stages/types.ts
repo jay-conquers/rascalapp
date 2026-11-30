@@ -6,12 +6,15 @@ import type { SettingsStore } from "../settings";
 import type { TokenStore } from "../tokens";
 import type { TwitchAuth } from "../twitch/oauth";
 import type { Helix } from "../twitch/helix";
+import type { DeskHost } from "../desk-host";
 
 /**
  * Context handed to later stages. Stage 1 constructs it and then loads
  * whatever modules are listed in stages/index.ts.
  */
 export interface AppContext {
+  /** Engines and file notices for this desk only. */
+  host: DeskHost;
   log: Logger;
   settings: SettingsStore;
   tokens: TokenStore;

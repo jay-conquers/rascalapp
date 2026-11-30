@@ -1,24 +1,16 @@
 import path from "node:path";
 import { brand } from "../../shared/brand";
-import { startBot, type BotHandle } from "../../../packages/bot/src/index.ts";
+import { startBot } from "../../../packages/bot/src/index.ts";
 import { loadBotLink } from "../bot-link";
 import { youtubeDesk } from "../youtube/desk";
 import type { AppContext, StageModule } from "./types";
 
-let handle: BotHandle | null = null;
-let ctxRef: AppContext | null = null;
-let removeAuth: (() => void) | null = null;
-
-export function getBot(): BotHandle | null {
-  return handle;
-}
-
 export async function startEmbeddedBot(ctx: AppContext): Promise<void> {
-  if (handle) return;
+  if (ctx.host.bot) return;
   const settings = ctx.settings.load();
   const dir = path.dirname(ctx.settings.file);
   const desk = youtubeDesk(dir);
-  handle = await startBot({
+  ctx.host.bot = await startBot({
     dir,
     enabledPlatforms: settings.platforms.enabled,
     clientId: () => ctx.settings.load().twitchClientId,
@@ -37,26 +29,28 @@ export async function startEmbeddedBot(ctx: AppContext): Promise<void> {
     },
     onAccountsChanged: () => ctx.youtubeAuthChanged?.(),
     youtubeReader: "external",
+    files: ctx.host.files,
   });
-  handle.service.setIdentity({
+  ctx.host.bot.service.setIdentity({
     channelLogin: settings.twitchChannel,
     broadcasterId: ctx.auth.state().userId ?? "",
     youtubeChannelId: settings.youtubeChannelId,
   });
 }
 
-export async function stopEmbeddedBot(): Promise<void> {
-  await handle?.close();
-  handle = null;
+export async function stopEmbeddedBot(ctx: AppContext): Promise<void> {
+  await ctx.host.bot?.close();
+  ctx.host.bot = null;
 }
 
 export const botStage: StageModule = {
   id: "bot",
   async start(ctx: AppContext) {
-    ctxRef = ctx;
-    const link = loadBotLink(path.dirname(ctx.settings.file));
-    removeAuth?.();
-    removeAuth = ctx.auth.addListener(() => {
+    ctx.host.botContext = ctx;
+    const link = loadBotLink(path.dirname(ctx.settings.file), ctx.host.files);
+    ctx.host.botAuth?.();
+    ctx.host.botAuth = ctx.auth.addListener(() => {
+      const handle = ctx.host.bot;
       if (!handle) return;
       const state = ctx.auth.state();
       const userId = state.userId ?? "";
@@ -74,15 +68,15 @@ export const botStage: StageModule = {
     }
     await startEmbeddedBot(ctx);
   },
-  async stop() {
-    removeAuth?.();
-    removeAuth = null;
-    await stopEmbeddedBot();
-    ctxRef = null;
+  async stop(ctx: AppContext) {
+    ctx.host.botAuth?.();
+    ctx.host.botAuth = null;
+    await stopEmbeddedBot(ctx);
+    ctx.host.botContext = null;
   },
 };
 
-export async function useEmbeddedBot(): Promise<void> {
-  if (!ctxRef) throw new Error(`${brand.displayName} is still starting.`);
-  await startEmbeddedBot(ctxRef);
+export async function useEmbeddedBot(ctx: AppContext): Promise<void> {
+  if (!ctx.host.botContext) throw new Error(`${brand.displayName} is still starting.`);
+  await startEmbeddedBot(ctx.host.botContext);
 }

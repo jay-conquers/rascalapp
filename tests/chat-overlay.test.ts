@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ChatBus } from "../src/main/chat-bus";
+import { DeskHost } from "../src/main/desk-host";
 import { ChatOverlayEngine } from "../src/main/stages/chat";
 import { Logger } from "../src/main/logger";
 import { buildChatOverlayPage } from "../src/main/chat/page";
@@ -223,6 +224,7 @@ describe("chat overlay socket", () => {
 
 function fakeContext(dir: string, chat: ChatBus, server: OverlayServer): AppContext {
   return {
+    host: new DeskHost(),
     log: new Logger(null),
     settings: new SettingsStore(dir),
     tokens: {} as AppContext["tokens"],

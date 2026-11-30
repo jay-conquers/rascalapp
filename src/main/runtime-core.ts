@@ -22,11 +22,8 @@ import { Logger } from "./logger";
 import { OverlayServer } from "./server";
 import { SettingsStore } from "./settings";
 import type { RedeemSnapshot } from "../shared/redeems";
-import { configNoticeList } from "../shared/config-guard";
+import { DeskHost } from "./desk-host";
 import { defaultChatOverlayFile } from "../shared/chat-overlay";
-import { getBot } from "./stages/bot";
-import { getChatOverlay } from "./stages/chat";
-import { getRedeemEngine } from "./stages/redemptions";
 import { TokenStore } from "./tokens";
 import { BadgeCatalog } from "./twitch/badges";
 import { Helix } from "./twitch/helix";
@@ -80,6 +77,8 @@ export class RuntimeCore {
   protected hooks: { alwaysOnTop?: (value: boolean) => void; appearance?: (value: Appearance) => void } = {};
   protected status: ConnectionStatus;
 
+  readonly host = new DeskHost();
+
   constructor(deps: {
     dir: string;
     version?: string;
@@ -90,8 +89,8 @@ export class RuntimeCore {
     this.log = new Logger(path.join(deps.dir, "logs", brand.logFile));
     this.youtubeSend = youtubeDesk(deps.dir, { log: this.log, fetchImpl: deps.fetchImpl });
     this.youtubeSend.setOnChange(() => this.publishYoutubeSend());
-    this.settings = new SettingsStore(deps.dir);
-    this.tokens = new TokenStore(deps.dir);
+    this.settings = new SettingsStore(deps.dir, this.host.files);
+    this.tokens = new TokenStore(deps.dir, this.host.files);
     const settings = this.settings.load();
     const twitchOn = isPlatformEnabled(settings.platforms, "twitch");
     const youtubeOn = isPlatformEnabled(settings.platforms, "youtube");
@@ -108,12 +107,12 @@ export class RuntimeCore {
     };
     this.kick = new KickConnection({
       fetchImpl: deps.fetchImpl,
-      client: () => loadKickClient(deps.dir),
-      tokens: () => loadKickTokens(deps.dir),
-      saveTokens: (tokens) => saveKickTokens(deps.dir, tokens),
+      client: () => loadKickClient(deps.dir, this.host.files),
+      tokens: () => loadKickTokens(deps.dir, this.host.files),
+      saveTokens: (tokens) => saveKickTokens(deps.dir, tokens, this.host.files),
       clearTokens: () => clearKickTokens(deps.dir),
       relayUrl: () => readBrandEnv("KICK_RELAY_URL")?.trim() || this.settings.load().kickRelayUrl,
-      relaySecret: () => loadKickRelay(deps.dir).secret,
+      relaySecret: () => loadKickRelay(deps.dir, this.host.files).secret,
       log: (level, message) => this.log[level](message),
       onChat: (line) => this.acceptChat(kickChatMessage(line)),
       onModeration: (line) => this.pushKickMod(line),
@@ -168,7 +167,7 @@ export class RuntimeCore {
       log: this.log,
       loadGlobal: () => this.helix.getGlobalBadges(),
       loadChannel: (broadcasterId) => this.helix.getChannelBadges(broadcasterId),
-      onUpdate: () => getChatOverlay()?.refresh(),
+      onUpdate: () => this.host.chat?.refresh(),
     });
     this.irc = new TwitchIrc({
       channel: settings.twitchChannel,
@@ -200,7 +199,7 @@ export class RuntimeCore {
         this.acceptChat(message);
         if (message.platform !== "youtube") return;
         const normalized = normalizeYoutubeReaderMessage(message);
-        if (normalized) getBot()?.service.ingestYoutube(normalized);
+        if (normalized) this.host.bot?.service.ingestYoutube(normalized);
       },
       onDelete: (id) => this.bus.delete(id),
       onDeleteAuthor: (authorId) => this.bus.clearAuthor(authorId),
@@ -212,7 +211,7 @@ export class RuntimeCore {
       liveViewers: (videoId) => this.youtubeSend.concurrentViewers(videoId),
       onHealth: (health) => {
         if (!this.youtubeOn()) return;
-        getBot()?.service.noteYoutubeReader(health.ok);
+        this.host.bot?.service.noteYoutubeReader(health.ok);
       },
       onStatus: (youtube) => {
         if (!this.youtubeOn()) return;
@@ -231,7 +230,7 @@ export class RuntimeCore {
           },
         };
         this.emit({ type: "status", status: this.status });
-        getBot()?.service.setYoutubeLive({
+        this.host.bot?.service.setYoutubeLive({
           live: youtube.state === "live",
           known: youtube.state === "live" || youtube.state === "offline",
           title: youtube.title,
@@ -355,7 +354,7 @@ export class RuntimeCore {
 
 
   snapshot(): AppSnapshot {
-    const fileNotices = configNoticeList();
+    const fileNotices = this.host.files.configNoticeList();
     if (!this.loggedFileNotices && fileNotices.length > 0) {
       this.loggedFileNotices = true;
       for (const message of fileNotices) this.log.error("saved file needs attention", { message });
@@ -369,8 +368,8 @@ export class RuntimeCore {
       settings: this.settings.load(),
       stream: this.stream,
       login: this.auth.prompt,
-      redeems: getRedeemEngine()?.snapshot() ?? this.emptyRedeems(),
-      chatOverlay: getChatOverlay()?.file() ?? defaultChatOverlayFile(),
+      redeems: this.host.redeems?.snapshot() ?? this.emptyRedeems(),
+      chatOverlay: this.host.chat?.file() ?? defaultChatOverlayFile(),
       version: this.version,
       fileNotices,
     };
@@ -397,6 +396,7 @@ export class RuntimeCore {
 
   protected stageContext() {
     return {
+      host: this.host,
       log: this.log,
       settings: this.settings,
       tokens: this.tokens,
