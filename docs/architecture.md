@@ -37,7 +37,7 @@ Kick is wired that way. Rumble and TikTok can follow the same steps. Nothing in 
 
 ## Saved files
 
-The desk and the bot share one config directory (`~/.config/rascal` on Linux). Secret files are mode `0600` on Linux and macOS. The bot's own API key, Twitch tokens, and YouTube tokens are separate files from `settings.json`. Kick login, the Kick app, and the relay secret are `kick-tokens.json`, `kick-client.json`, and `kick-relay.json`. See the README for paths on Windows and macOS, including the Firebot import file and the default alert media folder.
+The desk and the bot share one config directory (`~/.config/rascal` on Linux). Secret files are mode `0600` on Linux and macOS. The bot's own API key, Twitch tokens, and YouTube tokens are separate files from `settings.json`. Kick login, the Kick app, and the relay secret are `kick-tokens.json`, `kick-client.json`, and `kick-relay.json`. See the README for paths on Windows and macOS and for what Import can read. Import previews first. A StreamElements JWT or Nightbot token used there is not written down. `settings.json` still keeps `autoImportFirebot` so older files round-trip; startup does not read a Firebot folder. The headless `POST /api/import/streamelements` route still stores a JWT when a caller sends one. The default alert media folder is unchanged.
 
 ## Desk tabs
 

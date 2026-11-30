@@ -248,6 +248,10 @@ export async function startHttp(service: BotService, options: HttpOptions): Prom
       sendJson(res, 200, service.snapshot(port));
       return;
     }
+    if (method === "POST" && url.pathname === "/api/import/add") {
+      sendJson(res, 200, service.addImported(body));
+      return;
+    }
     if (method === "GET" && apiPath(url, "export")) {
       sendJson(res, 200, service.exportConfig());
       return;

@@ -1,5 +1,4 @@
 import type { Dispatch, SetStateAction } from "react";
-import { brand } from "../../shared/brand";
 import type { BotSnapshot } from "../../shared/api";
 import type { ShoutoutSettings, ThanksSettings } from "../../../packages/bot/src/model";
 import { CheckRow } from "./CheckRow";
@@ -31,13 +30,9 @@ export function BotLibrary(props: {
   setThanks: Dispatch<SetStateAction<ThanksSettings>>;
   words: string;
   setWords: Dispatch<SetStateAction<string>>;
-  jwt: string;
-  setJwt: Dispatch<SetStateAction<string>>;
-  jsonText: string;
-  setJsonText: Dispatch<SetStateAction<string>>;
   enabledIds?: readonly string[];
 }) {
-  const { state, busy, run, setError, shoutout, setShoutout, quoteImport, setQuoteImport, thanks, setThanks, words, setWords, jwt, setJwt, jsonText, setJsonText } = props;
+  const { state, busy, run, setError, shoutout, setShoutout, quoteImport, setQuoteImport, thanks, setThanks, words, setWords } = props;
   const enabled = props.enabledIds ?? visiblePlatforms().map((entry) => entry.id);
   const showTwitch = enabled.includes("twitch");
   return (
@@ -194,39 +189,6 @@ export function BotLibrary(props: {
           }}
         >
           Save blacklist
-        </button>
-      </section>
-
-      <section className="bot-card">
-        <h3>Import</h3>
-        <label>
-          StreamElements JWT
-          <input type="password" value={jwt} autoComplete="off" onChange={(event) => setJwt(event.target.value)} placeholder={state.seJwtSet ? "A JWT is already stored" : "Paste the channel JWT"} />
-        </label>
-        <button type="button" className="primary" disabled={busy || (!jwt.trim() && !state.seJwtSet)} onClick={() => void run(() => window.rascal!.botImportSe(jwt)).then(() => setJwt(""))}>
-          Import commands and timers
-        </button>
-        <p className="form-note">{state.seJwtSet ? "Leave the field blank to import again with the stored JWT. Pasting a new one replaces it." : "The JWT is stored on this computer and is not shown again."}</p>
-        <label>
-          JSON import
-          <textarea value={jsonText} onChange={(event) => setJsonText(event.target.value)} placeholder='{"commands":[{"name":"so","response":"Go see {touser}"}]}' />
-          <span className="hint">
-            Paste {brand.exportFile}.
-          </span>
-        </label>
-        <button
-          type="button"
-          className="ghost"
-          disabled={busy}
-          onClick={() => {
-            try {
-              void run(() => window.rascal!.botImportJson(JSON.parse(jsonText) as unknown));
-            } catch {
-              setError("That JSON could not be read.");
-            }
-          }}
-        >
-          Import JSON
         </button>
       </section>
 

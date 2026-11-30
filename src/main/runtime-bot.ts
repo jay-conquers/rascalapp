@@ -293,6 +293,7 @@ export class RuntimeBot extends RuntimeChat {
         testHook: (id: string) => remote.testHook(id),
         importSe: (jwt: string) => remote.importSe(jwt),
         importJson: (payload: unknown) => remote.importJson(payload),
+        addImported: (payload: unknown) => remote.addImported(payload),
         exportConfig: () => remote.exportConfig(),
         youtubeLogin: () => this.youtubeSend.loginForBot().then((tokens) => remote.importYoutubeTokens(tokens)),
         youtubeLogout: () => remote.youtubeLogout(),
@@ -355,6 +356,7 @@ export class RuntimeBot extends RuntimeChat {
         bot.service.importJson(payload);
         return snap();
       },
+      addImported: async (payload: unknown) => bot.service.addImported(payload),
       exportConfig: async () => bot.service.exportConfig(),
       youtubeLogin: async () => {
         await bot.service.startYoutubeLogin();

@@ -1,0 +1,191 @@
+import { useState } from "react";
+import type { ImportApplyResult, ImportPreview } from "../../../packages/bot/src/import-preview";
+import { previewImport } from "../../../packages/bot/src/import-preview";
+
+export function ImportPanel({ twitchOn, onLogin }: { twitchOn: boolean; onLogin: () => void }) {
+  const [jsonText, setJsonText] = useState("");
+  const [token, setToken] = useState("");
+  const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const ready = preview ? preview.commands.length + preview.timers.length + preview.effects.length + preview.twitchRewards.length : 0;
+
+  async function run(work: () => Promise<void>): Promise<void> {
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    try {
+      await work();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Import failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="settings-block" data-testid="import-panel">
+      <h4>Import</h4>
+      <p className="count">
+        Paste a Nightbot, StreamElements, Firebot, or Rascal export. Nothing is written until you confirm. Commands, timers, and redeem files you already saved are left as they are. This does not create actions.
+      </p>
+      <p className="count">
+        Twitch channel point rewards can be read with the login on this desk. Twitch does not include sound or video files. YouTube memberships and Super Chat, Kick, Streamlabs, Fossabot, and Moobot have no import here.
+      </p>
+      <label>
+        Exported JSON
+        <textarea
+          value={jsonText}
+          spellCheck={false}
+          data-testid="import-json"
+          onChange={(event) => setJsonText(event.target.value)}
+          placeholder='{"commands":[{"name":"so","response":"Go see {user}"}]}'
+        />
+      </label>
+      <div className="form-actions">
+        <button
+          type="button"
+          className="ghost"
+          disabled={busy || !jsonText.trim()}
+          onClick={() => {
+            setError(null);
+            setResult(null);
+            setPreview(previewImport(jsonText));
+          }}
+        >
+          Preview JSON
+        </button>
+      </div>
+      <label>
+        StreamElements JWT or Nightbot token
+        <input
+          type="password"
+          value={token}
+          autoComplete="off"
+          spellCheck={false}
+          data-testid="import-token"
+          onChange={(event) => setToken(event.target.value)}
+        />
+      </label>
+      <p className="form-note">Used once to read commands and timers. It is not saved and is not shown again.</p>
+      <div className="form-actions">
+        <button
+          type="button"
+          className="ghost"
+          disabled={busy || !token.trim()}
+          onClick={() => {
+            const secret = token;
+            setToken("");
+            void run(async () => {
+              setPreview(await window.rascal!.importAccount(secret));
+            });
+          }}
+        >
+          Read from account
+        </button>
+        {twitchOn ? (
+          <button
+            type="button"
+            className="ghost"
+            disabled={busy}
+            onClick={() => {
+              void run(async () => {
+                setPreview(await window.rascal!.importTwitchPreview());
+              });
+            }}
+          >
+            Read Twitch channel rewards
+          </button>
+        ) : null}
+      </div>
+      {preview ? <ImportPreviewList preview={preview} onLogin={onLogin} /> : null}
+      {ready > 0 ? (
+        <button
+          type="button"
+          className="primary"
+          disabled={busy}
+          onClick={() => {
+            const current = preview;
+            if (!current) return;
+            void run(async () => {
+              const applied = await window.rascal!.importApply(current);
+              const saved = applied.commandsAdded + applied.timersAdded + applied.rewardsAdded + applied.rewardsFilled;
+              if (applied.error && saved === 0) {
+                setError(applied.error);
+                return;
+              }
+              setResult(resultText(applied));
+              if (applied.error) setError(applied.error);
+              setPreview(null);
+              setJsonText("");
+            });
+          }}
+        >
+          Confirm import
+        </button>
+      ) : null}
+      {error ? <p className="form-error">{error}</p> : null}
+      {result ? <p className="count">{result}</p> : null}
+    </div>
+  );
+}
+
+function ImportPreviewList({ preview, onLogin }: { preview: ImportPreview; onLogin: () => void }) {
+  return (
+    <div data-testid="import-preview">
+      {preview.needsReconnect ? (
+        <button type="button" onClick={onLogin}>
+          Log in again
+        </button>
+      ) : null}
+      {preview.notes.map((line) => (
+        <p key={line} className="count">
+          {line}
+        </p>
+      ))}
+      {preview.commands.length > 0 ? <p className="count">{preview.commands.length} commands</p> : null}
+      <ul className="count">
+        {preview.commands.slice(0, 8).map((command, index) => (
+          <li key={`c-${index}-${command.name}`}>!{command.name}</li>
+        ))}
+        {preview.timers.slice(0, 8).map((timer, index) => (
+          <li key={`t-${index}-${timer.name}`}>{timer.name}</li>
+        ))}
+        {preview.effects.slice(0, 8).map((effect, index) => (
+          <li key={`e-${index}-${effect.title}`}>{effect.title}</li>
+        ))}
+        {preview.twitchRewards.slice(0, 8).map((reward, index) => (
+          <li key={`w-${index}-${reward.id}`}>
+            {reward.title}
+            {reward.cost > 0 ? ` · ${reward.cost} pts` : ""}
+          </li>
+        ))}
+      </ul>
+      {preview.skipped.length > 0 ? (
+        <ul className="count" data-testid="import-skipped">
+          {preview.skipped.slice(0, 8).map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function resultText(applied: ImportApplyResult): string {
+  const parts: string[] = [];
+  if (applied.commandsAdded > 0) parts.push(count(applied.commandsAdded, "command", "saved"));
+  if (applied.timersAdded > 0) parts.push(count(applied.timersAdded, "timer", "saved"));
+  if (applied.rewardsAdded > 0) parts.push(count(applied.rewardsAdded, "redeem", "added"));
+  if (applied.rewardsFilled > 0) parts.push(count(applied.rewardsFilled, "empty file", "filled"));
+  if (applied.rewardsLeft > 0) parts.push(count(applied.rewardsLeft, "existing redeem", "left as they were"));
+  if (applied.skipped.length > 0) parts.push(count(applied.skipped.length, "already saved item", "left as they were"));
+  if (parts.length === 0) return "Nothing new to save. Existing items were left as they are.";
+  return `${parts.join(". ")}.`;
+}
+
+function count(amount: number, noun: string, verb: string): string {
+  const plural = amount === 1 ? noun : `${noun}s`;
+  return `${amount} ${plural} ${verb}`;
+}

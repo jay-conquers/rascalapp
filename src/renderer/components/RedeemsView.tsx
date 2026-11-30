@@ -40,9 +40,6 @@ export function RedeemsView({
           <button type="button" className="ghost" onClick={() => void run(() => window.rascal!.refreshRedeems())}>
             Refresh
           </button>
-          <button type="button" className="ghost" onClick={() => void run(() => window.rascal!.importFirebot())}>
-            Import from Firebot
-          </button>
           <button type="button" className="ghost" onClick={() => void run(() => window.rascal!.skipAlert())}>
             Skip current
           </button>
@@ -63,7 +60,7 @@ export function RedeemsView({
       )}
       {state.scopeMissing && (
         <div className="banner">
-          <p>This Twitch login is missing channel point access. Log in again to grant it.</p>
+          <p>Reconnect Twitch to read channel point rewards. Chat and moderation keep working until you do.</p>
           <button type="button" onClick={onLogin}>
             Log in again
           </button>
@@ -112,7 +109,7 @@ export function RedeemsView({
             overlayUrl={state.overlayUrl}
           />
         ) : (
-          <p className="count">Rewards show up here after you log in, or after a Firebot import.</p>
+          <p className="count">Rewards show up here after you log in, or after you import them from Settings.</p>
         )}
       </div>
     </section>

@@ -116,7 +116,10 @@ export interface Settings {
   kickRelayUrl: string;
   overlayPort: number;
   alwaysOnTop: boolean;
-  /** Fill empty redeem files from Firebot on startup. Defaults to on. */
+  /**
+   * Kept so older settings files round-trip. Startup no longer reads a Firebot folder.
+   * The key is still written by Save so an existing file is not reshaped.
+   */
   autoImportFirebot: boolean;
   /** Emote providers and per-notice visibility. Missing keys stay on. */
   feed: FeedToggles;

@@ -3,14 +3,14 @@ import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import {
   alertStallMs,
-  countFilledMappings,
-  importFirebotRewards,
-  mergeImported,
   normalizePlacement,
   placementBox,
+  planRewardImport,
   sameTitle,
+  type ImportedMapping,
   type RedeemMapping,
   type RedeemSnapshot,
+  type TwitchRewardRef,
 } from "../../shared/redeems";
 import type { WithoutSeq, AppEvent } from "../../shared/types";
 import { brand } from "../../shared/brand";
@@ -22,7 +22,6 @@ import { chatFromRedemption } from "../../shared/parsers/eventsub-events";
 import { EventSubClient, type EventSubRedemption } from "./eventsub";
 import { buildAlertsPage, overlayHelloMessage } from "./overlay-page";
 import { AlertQueue, type AlertJob } from "./queue";
-import { firebotRewardsFile } from "../../shared/paths";
 import { defaultSoundFolder, loadRedeemFile, normalizeMapping, saveRedeemFile, type RedeemFile } from "./store";
 
 const REWARD_ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -130,7 +129,6 @@ export class RedeemEngine {
     this.removeAuth = this.ctx.auth.addListener(() => {
       void this.onAuth();
     });
-    this.autoImportFirebot();
     await this.onAuth();
   }
 
@@ -239,24 +237,23 @@ export class RedeemEngine {
     return this.snapshot();
   }
 
-  async importFirebot(): Promise<RedeemSnapshot> {
-    const source = firebotRewardsFile();
-    let payload: unknown;
+  /**
+   * Write a confirmed import. Existing file paths stay. Nothing is written when the plan does not change.
+   */
+  applyImported(effects: ImportedMapping[], twitch: TwitchRewardRef[]): { added: number; filled: number; left: number } {
+    const known = this.rewards.map((reward) => ({ id: reward.id, title: reward.title }));
+    const planned = planRewardImport(this.data.mappings, effects, twitch, known);
+    if (!planned.changed) return { added: planned.added, filled: planned.filled, left: planned.left };
+    const previous = this.data.mappings;
+    this.data.mappings = planned.mappings;
     try {
-      payload = JSON.parse(fs.readFileSync(source, "utf8"));
-    } catch {
-      throw new Error(`No Firebot rewards file at ${source}`);
+      saveRedeemFile(this.file, this.data);
+    } catch (err) {
+      this.data.mappings = previous;
+      throw err;
     }
-    const imported = importFirebotRewards(payload);
-    this.data.mappings = mergeImported(
-      this.data.mappings,
-      imported,
-      this.rewards.map((reward) => ({ id: reward.id, title: reward.title })),
-    );
-    saveRedeemFile(this.file, this.data);
-    this.status = `Imported ${imported.length} Firebot mapping${imported.length === 1 ? "" : "s"}.`;
     this.publish();
-    return this.snapshot();
+    return { added: planned.added, filled: planned.filled, left: planned.left };
   }
 
   async test(rewardId: string, draft?: RedeemMapping): Promise<void> {
@@ -323,8 +320,7 @@ export class RedeemEngine {
     }
     if (auth.missingScopes.includes("channel:read:redemptions")) {
       this.eventsub.stop();
-      this.status = "Log in again to grant channel point access.";
-      this.emit({ type: "toast", tone: "error", text: this.status });
+      this.status = "Reconnect Twitch to read channel point rewards. Chat and moderation keep working.";
       this.publish();
       return;
     }
@@ -442,35 +438,6 @@ export class RedeemEngine {
     const current = this.queue.current;
     if (current && this.overlayCount() > 0) this.begin(current);
     else this.publish();
-  }
-
-  private autoImportFirebot(): void {
-    if (this.ctx.settings.load().autoImportFirebot === false) return;
-    const source = firebotRewardsFile();
-    if (!fs.existsSync(source)) return;
-    let payload: unknown;
-    try {
-      payload = JSON.parse(fs.readFileSync(source, "utf8"));
-    } catch (err) {
-      this.ctx.log.error("firebot auto-import failed", { message: redactError(err) });
-      return;
-    }
-    const before = this.data.mappings.map((mapping) => ({ ...mapping }));
-    const merged = mergeImported(
-      before,
-      importFirebotRewards(payload),
-      this.rewards.map((reward) => ({ id: reward.id, title: reward.title })),
-    );
-    const filled = countFilledMappings(before, merged);
-    if (filled === 0) return;
-    this.data.mappings = merged;
-    try {
-      saveRedeemFile(this.file, this.data);
-    } catch (err) {
-      this.ctx.log.error("firebot auto-import could not be saved", { message: redactError(err) });
-      return;
-    }
-    this.ctx.log.info(`auto-imported ${filled} Firebot mappings`);
   }
 
   private overlayCount(): number {

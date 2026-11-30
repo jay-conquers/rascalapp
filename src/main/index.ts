@@ -288,7 +288,14 @@ function registerIpc(runtime: Runtime): void {
       });
     }),
   );
-  on("app:redeems-import", () => runtime.importFirebot());
+  on("app:import-twitch", () => runtime.importTwitchPreview());
+  ipcMain.handle("app:import-account", (_event, secret: unknown) =>
+    guard(() => {
+      if (typeof secret !== "string") throw new Error("Paste a StreamElements JWT or a Nightbot token.");
+      return runtime.importAccount(secret);
+    }),
+  );
+  on("app:import-apply", (payload) => runtime.applyImport(payload));
   ipcMain.handle("app:redeems-test", (_event, rewardId: unknown, mapping: unknown) =>
     guard(() => {
       if (typeof rewardId !== "string") throw new Error("Missing reward.");
