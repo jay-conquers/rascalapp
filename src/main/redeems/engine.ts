@@ -63,6 +63,10 @@ export class RedeemEngine {
     });
   }
 
+  alertsPage(): string {
+    return this.overlay.html;
+  }
+
   async start(): Promise<void> {
     if (this.started) return;
     this.started = true;

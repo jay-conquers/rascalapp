@@ -15,6 +15,7 @@ import {
   type EditorStep,
 } from "../../shared/actions-form";
 import type { ActionsScreen, BotSnapshot } from "../../shared/api";
+import { overlayLinks } from "../../shared/overlay-address";
 import { CheckRow } from "./CheckRow";
 import { PlacementControls } from "./RedeemsView";
 
@@ -130,7 +131,10 @@ export function ActionsView({
       </header>
       {overlayCount === 0 && (
         <div className="banner" data-testid="actions-overlay-banner">
-          <p>No overlay connected - add the OBS browser source{overlayUrl ? ` (${overlayUrl})` : ""}. Skip and Clear only affect an overlay that is already open. A test is not kept for later.</p>
+          <p>
+            No overlay connected - add the OBS browser source{overlayUrl ? ` (${overlayLinks(overlayUrl).combined})` : ""}.
+            {overlayUrl ? ` Alerts only: ${overlayLinks(overlayUrl).alerts}.` : ""} Skip and Clear only affect an overlay that is already open. A test is not kept for later.
+          </p>
         </div>
       )}
       {log.length > 0 && (
@@ -196,7 +200,7 @@ export function ActionsView({
                 return;
               }
               if (overlayCount === 0 && rule.steps.some((step) => step.type === "sound" || (step.type === "alert" && step.path))) {
-                window.alert(`No overlay connected - add the OBS browser source${overlayUrl ? ` (${overlayUrl})` : ""}. This test is not kept for later.`);
+                window.alert(`No overlay connected - add the OBS browser source${overlayUrl ? ` (${overlayLinks(overlayUrl).combined})` : ""}. This test is not kept for later.`);
               }
               setError(null);
               setNotice(null);
