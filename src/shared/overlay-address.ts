@@ -4,6 +4,17 @@ export interface OverlayPages {
   chat: string;
 }
 
+/**
+ * Prefix a path the overlay page requests.
+ * An empty prefix, which is what the desktop serves, returns the path unchanged.
+ */
+export function overlayAsset(prefix: string, path: string): string {
+  const tail = path.startsWith("/") ? path : `/${path}`;
+  const base = prefix.trim().replace(/\/+$/, "");
+  if (!base || base === "/") return tail;
+  return `${base.startsWith("/") ? base : `/${base}`}${tail}`;
+}
+
 /** The three overlay pages on the desk's loopback server. The window displays these; it does not build them. */
 export function overlayPages(host: string, port: number): OverlayPages {
   const root = `http://${host}:${port}`;

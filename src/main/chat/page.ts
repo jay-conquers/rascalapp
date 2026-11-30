@@ -1,12 +1,15 @@
 import { brand } from "../../shared/brand";
+import { overlayAsset } from "../../shared/overlay-address";
 import { bakeOverlayPage } from "../redeems/overlay-page";
 
 /** Transparent OBS page. Filtering happens in the app; this page only paints frames. */
-export function buildChatOverlayPage(version: string): { html: string; hash: string } {
-  return bakeOverlayPage(pageTemplate, version);
+export function buildChatOverlayPage(version: string, prefix = ""): { html: string; hash: string } {
+  return bakeOverlayPage(pageTemplate(prefix), version);
 }
 
-const pageTemplate = `<!doctype html>
+function pageTemplate(prefix: string): string {
+  const socketPath = overlayAsset(prefix, "/ws/overlay-chat");
+  return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
@@ -191,7 +194,7 @@ const pageTemplate = `<!doctype html>
     }
 
     function connect() {
-      const socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/overlay-chat?preset=" + encodeURIComponent(PRESET));
+      const socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "${socketPath}?preset=" + encodeURIComponent(PRESET));
       socket.onmessage = function (event) {
         if (reloading) return;
         let message;
@@ -211,3 +214,4 @@ const pageTemplate = `<!doctype html>
   </script>
 </body>
 </html>`;
+}
