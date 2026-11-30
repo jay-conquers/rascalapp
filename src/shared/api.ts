@@ -73,6 +73,8 @@ export interface RascalApi {
   saveRedeem(mapping: RedeemMapping): Promise<RedeemSnapshot>;
   createReward(title: string, cost: number): Promise<RedeemSnapshot>;
   updateReward(rewardId: string, patch: { title?: string; cost?: number; enabled?: boolean }): Promise<RedeemSnapshot>;
+  deleteReward(rewardId: string, title: string): Promise<RedeemSnapshot>;
+  restoreHiddenReward(rewardId: string): Promise<RedeemSnapshot>;
   importTwitchPreview(): Promise<ImportPreview>;
   importAccount(secret: string): Promise<ImportPreview>;
   importApply(payload: unknown): Promise<ImportApplyResult>;

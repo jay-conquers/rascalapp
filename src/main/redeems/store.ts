@@ -1,11 +1,13 @@
 import { defaultAssetFolder, type PathHost } from "../../shared/paths";
-import { clampVolume, normalizePlacement, type RedeemMapping } from "../../shared/redeems";
+import { clampVolume, normalizePlacement, type HiddenReward, type RedeemMapping } from "../../shared/redeems";
 import { defaultConfigGuard, type ConfigGuard } from "../../shared/config-guard";
 import { writePrivateJson } from "../../shared/private-file";
 
 export interface RedeemFile {
   soundFolder: string;
   mappings: RedeemMapping[];
+  /** Omitted when empty so an older redeems.json still round-trips. */
+  hidden?: HiddenReward[];
 }
 
 /** Default only. A non-empty `soundFolder` already stored in the file is kept by `loadRedeemFile`. */
@@ -17,19 +19,38 @@ export function loadRedeemFile(file: string, soundFolder: string, files: ConfigG
   const read = files.readUserJson(file, { using: "no saved channel-point alerts" });
   const root = read.kind === "ok" ? (read.value as Partial<RedeemFile>) : {};
   const mappings = Array.isArray(root.mappings) ? root.mappings.map(normalizeMapping).filter((item) => item.title) : [];
+  const hidden = normalizeHidden(root.hidden);
   return {
     soundFolder: typeof root.soundFolder === "string" && root.soundFolder.trim() ? root.soundFolder : soundFolder,
     mappings,
+    ...(hidden.length > 0 ? { hidden } : {}),
   };
 }
 
 export function saveRedeemFile(file: string, data: RedeemFile, files: ConfigGuard = defaultConfigGuard): void {
   files.assertCanReplace(file);
+  const hidden = normalizeHidden(data.hidden);
   writePrivateJson(file, {
     soundFolder: data.soundFolder,
     mappings: data.mappings.map(normalizeMapping),
+    ...(hidden.length > 0 ? { hidden } : {}),
   });
   files.markReplaced(file);
+}
+
+export function normalizeHidden(value: unknown): HiddenReward[] {
+  if (!Array.isArray(value)) return [];
+  const hidden: HiddenReward[] = [];
+  for (const item of value) {
+    const row = item && typeof item === "object" ? (item as Partial<HiddenReward>) : null;
+    const id = typeof row?.id === "string" ? row.id.trim() : "";
+    const title = typeof row?.title === "string" ? row.title.trim() : "";
+    if (!id || id.length > 80 || !title || title.length > 80) continue;
+    if (hidden.some((entry) => entry.id === id)) continue;
+    hidden.push({ id, title });
+    if (hidden.length >= 200) break;
+  }
+  return hidden;
 }
 
 export function normalizeMapping(value: unknown): RedeemMapping {

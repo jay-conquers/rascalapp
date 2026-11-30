@@ -25,11 +25,11 @@ export function RedeemsView({
   alertsUrl?: string;
 }) {
   const page = state.overlayUrl || alertsUrl;
-  const [selected, setSelected] = useState(state.rewards[0]?.id ?? "");
-  const reward = state.rewards.find((item) => item.id === selected) ?? state.rewards[0] ?? null;
+  const [selected, setSelected] = useState<string | null>(state.rewards[0] ? rowKey(state.rewards[0]) : null);
+  const reward = selected == null ? null : (state.rewards.find((item) => rowKey(item) === selected) ?? null);
 
   useEffect(() => {
-    if (!state.rewards.some((item) => item.id === selected)) setSelected(state.rewards[0]?.id ?? "");
+    if (selected != null && !state.rewards.some((item) => rowKey(item) === selected)) setSelected(null);
   }, [state.rewards, selected]);
 
   return (
@@ -91,11 +91,11 @@ export function RedeemsView({
           <ul className="reward-list">
             {state.rewards.length === 0 && <li className="count">No rewards loaded yet.</li>}
             {state.rewards.map((item) => (
-              <li key={item.id || item.title}>
+              <li key={rowKey(item)}>
                 <button
                   type="button"
-                  className={reward?.id === item.id ? "reward on" : "reward"}
-                  onClick={() => setSelected(item.id)}
+                  className={reward && rowKey(reward) === rowKey(item) ? "reward on" : "reward"}
+                  onClick={() => setSelected(rowKey(item))}
                 >
                   <strong>{item.title}</strong>
                   <span>
@@ -107,6 +107,21 @@ export function RedeemsView({
               </li>
             ))}
           </ul>
+          {state.hidden.length > 0 && (
+            <div className="hidden-rewards">
+              <p className="count">Hidden from this list. Show again puts the row back. Twitch is unchanged.</p>
+              <ul className="reward-list">
+                {state.hidden.map((item) => (
+                  <li key={item.id}>
+                    <span>{item.title}</span>
+                    <button type="button" className="ghost" onClick={() => void run(() => api()!.restoreHiddenReward(item.id))}>
+                      Show again
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
         {reward ? (
           <RewardEditor
@@ -285,8 +300,38 @@ function RewardEditor({
       {!reward.manageable && reward.id && (
         <p className="count">Another app created this reward. {brand.displayName} can play it, and will not change it on Twitch.</p>
       )}
+      {!reward.manageable && (
+        <p className="count">
+          {DELETE_APP_ONLY}
+          {reward.id ? ` ${DELETE_STAYS_HIDDEN}` : ""}
+        </p>
+      )}
+      <button
+        type="button"
+        className="danger"
+        disabled={reward.manageable && !canManage}
+        onClick={() => {
+          if (!window.confirm(deleteConfirm(reward))) return;
+          void run(() => api()!.deleteReward(reward.id, reward.title));
+        }}
+      >
+        Delete
+      </button>
     </form>
   );
+}
+
+const DELETE_APP_ONLY = "This deletes the redeem from the app only, not from Twitch or the platform it came from.";
+const DELETE_STAYS_HIDDEN = "It stays off this list after a refresh. Show again brings it back.";
+
+function deleteConfirm(reward: RewardRow): string {
+  if (reward.manageable && reward.id) return `Delete “${reward.title}” on Twitch and from the app?`;
+  if (reward.id) return `Delete “${reward.title}” from the app only, not from Twitch or the platform it came from. ${DELETE_STAYS_HIDDEN}`;
+  return `Delete “${reward.title}” from the app only, not from Twitch or the platform it came from.`;
+}
+
+function rowKey(reward: RewardRow): string {
+  return reward.id || `title:${reward.title}`;
 }
 
 const PRESET_LABELS: Record<PlacementPreset, string> = {

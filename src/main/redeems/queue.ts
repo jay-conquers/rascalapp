@@ -43,6 +43,15 @@ export class AlertQueue {
     return this.current;
   }
 
+  /** Drop waiting alerts for one reward. The current alert is left for the caller. */
+  dropPending(rewardId: string): boolean {
+    const before = this.pending.length;
+    for (let index = this.pending.length - 1; index >= 0; index -= 1) {
+      if (this.pending[index]?.rewardId === rewardId) this.pending.splice(index, 1);
+    }
+    return this.pending.length !== before;
+  }
+
   clear(): void {
     this.pending.length = 0;
     this.current = null;

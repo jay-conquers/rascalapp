@@ -390,6 +390,7 @@ export class RuntimeCore {
       staleOverlay: false,
       soundFolder: "",
       rewards: [],
+      hidden: [],
       queue: { current: null, pending: [] },
     };
   }
