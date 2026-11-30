@@ -1,5 +1,6 @@
 import type { BotHandle } from "../../packages/bot/src/index.ts";
 import { ConfigGuard } from "../shared/config-guard";
+import { localAlertMedia, type AlertMedia } from "./alert-media";
 import { ActionClips } from "./actions/overlay-sound";
 import type { ChatOverlayEngine, ShortcutHooks } from "./stages/chat";
 import type { RedeemEngine } from "./redeems/engine";
@@ -12,6 +13,11 @@ import type { AppContext } from "./stages/types";
 export class DeskHost {
   readonly files = new ConfigGuard();
   readonly clips = new ActionClips();
+  readonly media: AlertMedia;
+
+  constructor(media: AlertMedia = localAlertMedia()) {
+    this.media = media;
+  }
   bot: BotHandle | null = null;
   chat: ChatOverlayEngine | null = null;
   redeems: RedeemEngine | null = null;

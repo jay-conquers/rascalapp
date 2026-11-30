@@ -349,7 +349,7 @@ export class RuntimeChat extends RuntimeCore {
   }
 
   private async mustPlayActionSound(sound: { path: string; volume: number }): Promise<void> {
-    const file = readChatSoundFile(sound.path);
+    const file = readChatSoundFile(sound.path, this.host.media);
     this.ensureActionClipRoute();
     const id = this.host.clips.hold(file.bytes, file.mime);
     this.server.broadcast(actionSoundFrame(id, sound.volume), "/ws/alerts");
@@ -382,7 +382,7 @@ export class RuntimeChat extends RuntimeCore {
     text: string;
     placement?: VideoPlacement;
   }): Promise<void> {
-    const file = readAlertClip(clip.path);
+    const file = readAlertClip(clip.path, this.host.media);
     this.ensureActionClipRoute();
     const id = this.host.clips.hold(file.bytes, file.mime);
     const box = file.kind === "video" && clip.placement ? placementBox(clip.placement) : null;
