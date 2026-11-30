@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.15.1
+
+Import, and one overlay address for chat and alerts.
+
+- Settings → App has one Import. Paste a Nightbot, StreamElements, Firebot, or Rascal export, preview it, then confirm. Nothing is written until you confirm. Commands, timers, and redeem files you already saved stay as they are.
+- Twitch channel point rewards can be read with the login on this desk. Each one is saved as a redeem with no sound or video. Twitch does not include those files, and this does not create actions.
+- A StreamElements JWT or a Nightbot token is used for that one read and is not saved. The headless import route works the same way. Startup no longer reads a Firebot folder.
+- `/overlay` shows chat and alerts in one OBS browser source. `/overlay/chat` and `/overlay/alerts` stay as they are. `?layer=chat` or `?layer=alerts` shows one layer. Alert sound stays in the page, so Control audio via OBS still works.
+- Linux x64 AppImage, unsigned Windows x64 NSIS installer, and unsigned macOS Apple Silicon (arm64) DMG. An Intel Mac build is not produced.
+
 ## 0.15.0
 
 Actions, and a few desk fixes since 0.14.5. Actions stay off until you turn them on.
