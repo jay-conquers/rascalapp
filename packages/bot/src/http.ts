@@ -7,20 +7,14 @@ import { classifyIp } from "./hook-guard.ts";
 import { PORTAL_SCOPES } from "./model.ts";
 import { portalPage } from "./portal-page.ts";
 import { actionSayPlatforms } from "./action-say.ts";
+import { PORTAL_SESSION_MS, PortalSessions, type PortalRole, type PortalSession } from "./portal-sessions.ts";
 import type { BotService } from "./service.ts";
-
-interface Session {
-  userId: string;
-  login: string;
-  expiresAt: number;
-}
 
 interface PendingLogin {
   verifier: string;
   expiresAt: number;
 }
 
-const SESSION_MS = 12 * 60 * 60 * 1000;
 const OAUTH_COOKIE = `${brand.portalCookie}_oauth`;
 const DEFAULT_BODY_LIMIT = 1_048_576;
 const DEFAULT_RATE_LIMIT = 600;
@@ -35,6 +29,8 @@ export interface HttpOptions {
   /** Requests per minute for one client address. */
   rateLimit?: number;
   now?: () => number;
+  /** When set, portal logins survive a restart. The file stores hashes, not cookie ids. */
+  sessionFile?: string;
 }
 
 
@@ -45,12 +41,12 @@ function apiPath(url: URL, suffix: string): boolean {
 
 export async function startHttp(service: BotService, options: HttpOptions): Promise<{ port: number; close: () => Promise<void> }> {
   const pending = new Map<string, PendingLogin>();
-  const sessions = new Map<string, Session>();
   const buckets = new Map<string, number[]>();
   const fetchImpl = options.fetchImpl ?? fetch;
   const bodyLimit = options.bodyLimit ?? DEFAULT_BODY_LIMIT;
   const rateLimit = options.rateLimit ?? DEFAULT_RATE_LIMIT;
   const now = options.now ?? (() => Date.now());
+  const sessions = new PortalSessions(options.sessionFile, now());
   const server = http.createServer((req, res) => {
     void handle(req, res).catch((err) => {
       if (res.writableEnded) return;
@@ -155,19 +151,18 @@ export async function startHttp(service: BotService, options: HttpOptions): Prom
         return;
       }
       const session = await finishPortalLogin(service, options.clientId(), flow.verifier, code, redirect, fetchImpl);
-      const cookie = issueSession(sessions, session, now(), service.sessionSecret());
+      const cookie = sessions.issue(session, now(), service.sessionSecret());
       res.writeHead(302, {
         Location: "/portal",
         "Cache-Control": "no-store",
-        "Set-Cookie": [cookieHeader(brand.portalCookie, cookie, redirect, SESSION_MS / 1000), cookieHeader(OAUTH_COOKIE, "", redirect, 0)],
+        "Set-Cookie": [cookieHeader(brand.portalCookie, cookie, redirect, PORTAL_SESSION_MS / 1000), cookieHeader(OAUTH_COOKIE, "", redirect, 0)],
       });
       res.end();
       return;
     }
     if (method === "POST" && url.pathname === "/portal/logout") {
       const redirect = service.snapshot(port).redirectUri;
-      const id = openSession(readCookie(req, brand.portalCookie), service.sessionSecret());
-      if (id) sessions.delete(id);
+      sessions.delete(openSession(readCookie(req, brand.portalCookie), service.sessionSecret()) ?? "");
       res.writeHead(302, {
         Location: "/portal",
         "Cache-Control": "no-store",
@@ -176,8 +171,13 @@ export async function startHttp(service: BotService, options: HttpOptions): Prom
       res.end();
       return;
     }
-    const portalSession = readSession(sessions, openSession(readCookie(req, brand.portalCookie), service.sessionSecret()) ?? "", now());
+    const portalSession = sessions.read(openSession(readCookie(req, brand.portalCookie), service.sessionSecret()) ?? "", now());
     const local = authorizedLocal(req, service.apiKey());
+    const ownerOnly = (): boolean => {
+      if (local || portalSession?.role === "owner") return false;
+      sendJson(res, 403, { error: "Only the channel owner can do that." });
+      return true;
+    };
     if (url.pathname.startsWith("/portal/api/")) {
       if (!portalSession) {
         sendJson(res, 401, { error: "Log in with Twitch." });
@@ -203,6 +203,7 @@ export async function startHttp(service: BotService, options: HttpOptions): Prom
       return;
     }
     if (method === "POST" && apiPath(url, "login")) {
+      if (ownerOnly()) return;
       await service.startLogin();
       sendJson(res, 200, service.snapshot(port));
       return;
@@ -253,6 +254,7 @@ export async function startHttp(service: BotService, options: HttpOptions): Prom
       return;
     }
     if (method === "GET" && apiPath(url, "export")) {
+      if (ownerOnly()) return;
       sendJson(res, 200, service.exportConfig());
       return;
     }
@@ -292,16 +294,19 @@ export async function startHttp(service: BotService, options: HttpOptions): Prom
       return;
     }
     if (method === "POST" && apiPath(url, "hooks")) {
+      if (ownerOnly()) return;
       service.saveHook(body);
       sendJson(res, 200, service.snapshot(port));
       return;
     }
     if (method === "POST" && apiPath(url, "hooks/delete")) {
+      if (ownerOnly()) return;
       service.deleteHook(typeof body.id === "string" ? body.id : "");
       sendJson(res, 200, service.snapshot(port));
       return;
     }
     if (method === "POST" && apiPath(url, "hooks/test")) {
+      if (ownerOnly()) return;
       sendJson(res, 200, await service.testHook(typeof body.id === "string" ? body.id : ""));
       return;
     }
@@ -350,7 +355,7 @@ export async function startHttp(service: BotService, options: HttpOptions): Prom
   };
 }
 
-async function finishPortalLogin(service: BotService, clientId: string, verifier: string, code: string, redirect: string, fetchImpl: typeof fetch): Promise<Session> {
+async function finishPortalLogin(service: BotService, clientId: string, verifier: string, code: string, redirect: string, fetchImpl: typeof fetch): Promise<PortalSession> {
   const snap = service.snapshot(0);
   // The client secret stays in this server-side request to Twitch. It is not written to the response, the snapshot, or the log.
   const tokenRes = await fetchImpl("https://id.twitch.tv/oauth2/token", {
@@ -373,9 +378,16 @@ async function finishPortalLogin(service: BotService, clientId: string, verifier
   if (!userRes.ok) throw new Error("Twitch did not identify that login.");
   const user = ((await userRes.json()) as { data?: { id?: string; login?: string }[] }).data?.[0];
   if (!user?.id || !user.login) throw new Error("Twitch did not identify that login.");
-  const allowed = user.id === snap.broadcasterId || user.login.toLowerCase() === snap.channelLogin.toLowerCase() || (await moderates(fetchImpl, headers, user.id, snap));
+  const identified = { id: user.id, login: user.login };
+  const allowed = identified.id === snap.broadcasterId || identified.login.toLowerCase() === snap.channelLogin.toLowerCase() || (await moderates(fetchImpl, headers, identified.id, snap));
   if (!allowed) throw new Error("That Twitch account is not a moderator of this channel.");
-  return { userId: user.id, login: user.login, expiresAt: 0 };
+  return { userId: identified.id, login: identified.login, role: portalRole(identified, snap), expiresAt: 0 };
+}
+
+function portalRole(user: { id: string; login: string }, snap: { broadcasterId: string; channelLogin: string }): PortalRole {
+  if (snap.broadcasterId && user.id === snap.broadcasterId) return "owner";
+  if (snap.channelLogin && user.login.toLowerCase() === snap.channelLogin.toLowerCase()) return "owner";
+  return "moderator";
 }
 
 async function moderates(fetchImpl: typeof fetch, headers: Record<string, string>, userId: string, snap: { broadcasterId: string; channelLogin: string }): Promise<boolean> {
@@ -389,17 +401,6 @@ function twitchClientSecret(): string {
   return readBrandEnv("TWITCH_CLIENT_SECRET") || process.env.TWITCH_CLIENT_SECRET || "";
 }
 
-function issueSession(sessions: Map<string, Session>, user: { userId: string; login: string }, nowMs: number, secret: string): string {
-  const id = crypto.randomBytes(32).toString("base64url");
-  sessions.set(id, { userId: user.userId, login: user.login, expiresAt: nowMs + SESSION_MS });
-  return sealSession(id, secret);
-}
-
-function sealSession(id: string, secret: string): string {
-  const sig = crypto.createHmac("sha256", secret).update(id).digest("base64url");
-  return `${id}.${sig}`;
-}
-
 function openSession(cookie: string, secret: string): string | null {
   if (!secret || cookie.length < 40 || cookie.length > 200) return null;
   const dot = cookie.lastIndexOf(".");
@@ -411,21 +412,8 @@ function openSession(cookie: string, secret: string): string | null {
   return id;
 }
 
-function readSession(sessions: Map<string, Session>, id: string, nowMs: number): Session | null {
-  if (id.length < 32) return null;
-  const session = sessions.get(id);
-  if (!session) return null;
-  if (!Number.isFinite(session.expiresAt) || session.expiresAt <= nowMs) {
-    sessions.delete(id);
-    return null;
-  }
-  return session;
-}
-
-function sweep(sessions: Map<string, Session>, pending: Map<string, PendingLogin>, nowMs: number): void {
-  for (const [id, session] of sessions) {
-    if (session.expiresAt <= nowMs) sessions.delete(id);
-  }
+function sweep(sessions: PortalSessions, pending: Map<string, PendingLogin>, nowMs: number): void {
+  sessions.sweep(nowMs);
   for (const [state, flow] of pending) {
     if (flow.expiresAt <= nowMs) pending.delete(state);
   }

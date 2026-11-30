@@ -1,3 +1,4 @@
+import path from "node:path";
 import { BotService, type BotSnapshot, type ChannelTokenBridge } from "./service.ts";
 import { startHttp } from "./http.ts";
 import type { ConfigGuard } from "../../../src/shared/config-guard.ts";
@@ -51,7 +52,13 @@ export async function startBot(options: {
   const attempts = options.strictPort ? 1 : 10;
   for (let offset = 0; offset < attempts; offset += 1) {
     try {
-      httpServer = await startHttp(service, { host, port: preferred + offset, clientId: options.clientId, fetchImpl: options.fetchImpl });
+      httpServer = await startHttp(service, {
+        host,
+        port: preferred + offset,
+        clientId: options.clientId,
+        fetchImpl: options.fetchImpl,
+        sessionFile: path.join(options.dir, "portal-sessions.json"),
+      });
       break;
     } catch (err) {
       lastError = err;
