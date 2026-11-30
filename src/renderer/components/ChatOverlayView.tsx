@@ -1,3 +1,4 @@
+import { api } from "../api";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   CHAT_BOX_PRESETS,
@@ -146,9 +147,10 @@ export function ChatOverlayView({
   }
 
   async function persist(next: ChatOverlayStyle): Promise<void> {
-    if (!window.rascal) return;
+    const bridge = api();
+    if (!bridge) return;
     try {
-      const saved = await window.rascal.saveChatPreset(next);
+      const saved = await bridge.saveChatPreset(next);
       const live = draftRef.current;
       onFile({
         ...saved,
@@ -171,9 +173,10 @@ export function ChatOverlayView({
   }
 
   async function addPreset(): Promise<void> {
-    if (!window.rascal) return;
+    const bridge = api();
+    if (!bridge) return;
     try {
-      const saved = await window.rascal.createChatPreset(newName, draft.id);
+      const saved = await bridge.createChatPreset(newName, draft.id);
       onFile(saved);
       const created = saved.presets[saved.presets.length - 1];
       if (created) {
@@ -189,9 +192,10 @@ export function ChatOverlayView({
   }
 
   async function removePreset(): Promise<void> {
-    if (!window.rascal || draft.id === "default") return;
+    const bridge = api();
+    if (!bridge || draft.id === "default") return;
     try {
-      const saved = await window.rascal.deleteChatPreset(draft.id);
+      const saved = await bridge.deleteChatPreset(draft.id);
       onFile(saved);
       const next = saved.presets[0];
       if (next) {

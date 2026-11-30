@@ -3,6 +3,7 @@ import { isPlatformEnabled, sendTargetsForSelection } from "../shared/platform/s
 import { redactError } from "../shared/redact";
 import type { KickDeskState } from "../shared/kick/desk-state";
 import { loadKickClient, loadKickRelay, saveKickClient, saveKickRelay } from "./kick/files";
+import { overlayEndpoint } from "../shared/overlay-address";
 import { asRecord } from "../shared/record";
 import type { SettingsPatch } from "../shared/api";
 import type { AuthState, Settings } from "../shared/types";
@@ -41,7 +42,7 @@ export class RuntimeBot extends RuntimeChat {
     }
     if (next.overlayPort !== prev.overlayPort) {
       const port = await this.server.start(next.overlayPort);
-      this.status = { ...this.status, overlay: { listening: true, host: this.server.host, port } };
+      this.status = { ...this.status, overlay: overlayEndpoint(true, this.server.host, port) };
       this.emit({ type: "status", status: this.status });
       const redeems = this.host.redeems?.snapshot();
       if (redeems) this.emit({ type: "redeems", redeems });

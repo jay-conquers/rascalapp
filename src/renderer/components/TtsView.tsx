@@ -1,3 +1,4 @@
+import { allows, api } from "../api";
 import { useEffect, useState } from "react";
 import { platformVisible, visiblePlatforms, type PlatformSelection } from "../../shared/platform/selection";
 import { CheckRow } from "./CheckRow";
@@ -31,9 +32,10 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
     let stopped = false;
     let timer = 0;
     async function tick(): Promise<void> {
-      if (!window.rascal) return;
+      const bridge = api();
+      if (!bridge) return;
       try {
-        const next = await window.rascal.ttsState();
+        const next = await bridge.ttsState();
         if (stopped) return;
         setPanel(next);
         setBaseUrl((current) => (document.activeElement?.id === "tts-base" ? current : next.baseUrl));
@@ -76,6 +78,19 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
   const state = panel.state;
   const down = !panel.ok;
 
+  if (!allows(api()?.capabilities, "localTts")) {
+    return (
+      <section className="tts-page">
+        <header className="redeem-bar">
+          <div>
+            <h2>TTS</h2>
+            <p>TTS controls for a service on this computer are not available in this client.</p>
+          </div>
+        </header>
+      </section>
+    );
+  }
+
   return (
     <section className="tts-page">
       <header className="redeem-bar">
@@ -96,7 +111,7 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
         className="tts-address"
         onSubmit={(event) => {
           event.preventDefault();
-          void run(() => window.rascal!.saveTtsSettings({ baseUrl }));
+          void run(() => api()!.saveTtsSettings({ baseUrl }));
         }}
       >
         <label>
@@ -111,7 +126,7 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
       <CheckRow
         checked={panel.shortcuts.enabled}
         disabled={busy}
-        onChange={(shortcuts) => void run(() => window.rascal!.saveTtsSettings({ shortcuts }))}
+        onChange={(shortcuts) => void run(() => api()!.saveTtsSettings({ shortcuts }))}
       >
         Global shortcuts
       </CheckRow>
@@ -134,13 +149,13 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
           </article>
 
           <div className="tts-actions">
-            <button type="button" className="primary" disabled={busy} onClick={() => void run(() => window.rascal!.ttsCommand("skip"))}>
+            <button type="button" className="primary" disabled={busy} onClick={() => void run(() => api()!.ttsCommand("skip"))}>
               Skip
             </button>
-            <button type="button" className="ghost" disabled={busy} onClick={() => void run(() => window.rascal!.ttsCommand("clear"))}>
+            <button type="button" className="ghost" disabled={busy} onClick={() => void run(() => api()!.ttsCommand("clear"))}>
               Clear
             </button>
-            <button type="button" className="ghost" disabled={busy} onClick={() => void run(() => window.rascal!.ttsCommand(state.paused ? "resume" : "pause"))}>
+            <button type="button" className="ghost" disabled={busy} onClick={() => void run(() => api()!.ttsCommand(state.paused ? "resume" : "pause"))}>
               {state.paused ? "Resume" : "Pause"}
             </button>
             <button
@@ -148,11 +163,11 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
               className={state.hold ? "text-button on" : "ghost"}
               aria-pressed={state.hold}
               disabled={busy}
-              onClick={() => void run(() => window.rascal!.ttsCommand(state.hold ? "hold-off" : "hold-on"))}
+              onClick={() => void run(() => api()!.ttsCommand(state.hold ? "hold-off" : "hold-on"))}
             >
               {state.hold ? "Holding for approval" : "Hold for approval"}
             </button>
-            <button type="button" className="ghost" disabled={busy} onClick={() => void run(() => window.rascal!.ttsCommand("approve-next"))}>
+            <button type="button" className="ghost" disabled={busy} onClick={() => void run(() => api()!.ttsCommand("approve-next"))}>
               Approve next
             </button>
           </div>
@@ -178,10 +193,10 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
                     <li key={`p-${item.id}`}>
                       <Line platform={item.platform} user={item.user} text={item.text} />
                       <div className="tts-item-actions">
-                        <button type="button" className="primary" disabled={busy} onClick={() => void run(() => window.rascal!.ttsCommand("approve", item.id))}>
+                        <button type="button" className="primary" disabled={busy} onClick={() => void run(() => api()!.ttsCommand("approve", item.id))}>
                           Approve
                         </button>
-                        <button type="button" className="ghost" disabled={busy} onClick={() => void run(() => window.rascal!.ttsCommand("reject", item.id))}>
+                        <button type="button" className="ghost" disabled={busy} onClick={() => void run(() => api()!.ttsCommand("reject", item.id))}>
                           Reject
                         </button>
                       </div>
@@ -196,7 +211,7 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
             className="tts-test"
             onSubmit={(event) => {
               event.preventDefault();
-              void run(() => window.rascal!.ttsInject({ platform, user: testUser, text: testText }));
+              void run(() => api()!.ttsInject({ platform, user: testUser, text: testText }));
             }}
           >
             <h3>Send a test line</h3>

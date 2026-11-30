@@ -1,3 +1,4 @@
+import { allows, api } from "./api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { applyDocumentTheme } from "./appearance";
 import type { ChatOverlayFile } from "../shared/chat-overlay";
@@ -76,11 +77,11 @@ export function App() {
   const youtubeAccountId = status?.youtube.accountChannelId ?? "";
 
   useEffect(() => {
-    if (!window.rascal) {
+    const bridge = api();
+    if (!bridge) {
       setBridgeError(true);
       return;
     }
-    const bridge = window.rascal;
     let seq = 0;
     let live = false;
     const queued: AppEvent[] = [];
@@ -94,7 +95,7 @@ export function App() {
           volume: alert.volume,
           soundPath: alert.soundPath,
           outputDeviceId: alert.outputDeviceId,
-          readFile: (filePath) => window.rascal?.readChatSound(filePath) ?? Promise.resolve(null),
+          readFile: (filePath) => api()?.readChatSound(filePath) ?? Promise.resolve(null),
         });
       } else if (event.type === "mod-log") setModLog((current) => [...current, event.action].slice(-300));
       else if (event.type === "mod-log-clear") setModLog([]);
@@ -153,7 +154,7 @@ export function App() {
 
   useEffect(() => {
     if (view !== "settings") return;
-    void window.rascal?.actionsState?.().then(setActions).catch(() => undefined);
+    void api()?.actionsState?.().then(setActions).catch(() => undefined);
   }, [view]);
 
   useEffect(() => {
@@ -186,15 +187,16 @@ export function App() {
   }, [view, login]);
 
   const searchCategories = useCallback((query: string, platform?: "twitch" | "kick") => {
-    if (!window.rascal) return Promise.reject(new Error(`${brand.displayName} is still starting.`));
-    return window.rascal.searchCategories(query, platform);
+    const bridge = api();
+    if (!bridge) return Promise.reject(new Error(`${brand.displayName} is still starting.`));
+    return bridge.searchCategories(query, platform);
   }, []);
 
   useEffect(() => {
-    if (!ready || view !== "stream" || !window.rascal) return;
+    const bridge = api();
+    if (!ready || view !== "stream" || !bridge) return;
     const kickOnNow = platformKey.split(",").includes("kick");
     let cancel = false;
-    const bridge = window.rascal;
     void bridge.youtubeDeskState().then((desk) => {
       if (!cancel) setYoutubeDesk(desk);
     }).catch(() => undefined);
@@ -219,7 +221,7 @@ export function App() {
     const previous = settings.tabs;
     setSettings((current) => (current ? { ...current, tabs: next } : current));
     try {
-      const saved = await window.rascal!.updateSettings({ tabs: next });
+      const saved = await api()!.updateSettings({ tabs: next });
       if (seq !== tabSeq.current) return;
       setSettings(saved);
     } catch (err) {
@@ -233,7 +235,7 @@ export function App() {
     const seq = ++sendSeq.current;
     setSettings((current) => (current ? { ...current, sendTargets: next } : current));
     try {
-      const saved = await window.rascal!.updateSettings({ sendTargets: next });
+      const saved = await api()!.updateSettings({ sendTargets: next });
       if (seq !== sendSeq.current) return;
       setSettings(saved);
     } catch (err) {
@@ -243,7 +245,8 @@ export function App() {
   }
 
   async function promptPlatformLogins(previous: PlatformSelection, next: PlatformSelection, confirm: boolean, twitchClientId: string): Promise<void> {
-    if (!window.rascal) return;
+    const bridge = api();
+    if (!bridge) return;
     const needs = platformsNeedingLogin({
       previous,
       next,
@@ -254,8 +257,8 @@ export function App() {
     if (needs.includes("twitch") && twitchClientId.trim()) void loginFlow();
     if (!needs.includes("youtube")) return;
     try {
-      const desk = await window.rascal.youtubeDeskState();
-      if (!desk.connected) await window.rascal.youtubeConnect();
+      const desk = await bridge.youtubeDeskState();
+      if (!desk.connected) await bridge.youtubeConnect();
     } catch (err) {
       const message = err instanceof Error ? err.message : "YouTube login did not start.";
       setToast({ tone: "error", text: message });
@@ -263,9 +266,10 @@ export function App() {
   }
 
   async function loginFlow(): Promise<void> {
-    if (!window.rascal) return;
+    const bridge = api();
+    if (!bridge) return;
     try {
-      const next = await window.rascal.startLogin();
+      const next = await bridge.startLogin();
       setAuth(next);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Login failed.";
@@ -314,7 +318,7 @@ export function App() {
         error={toast?.tone === "error" ? toast.text : null}
         onContinue={(draft) => {
           const next = confirmPlatformSelection(draft);
-          void window.rascal!.updateSettings({ platforms: next }).then((saved) => {
+          void api()!.updateSettings({ platforms: next }).then((saved) => {
             setSettings(saved);
             void promptPlatformLogins(settings.platforms, saved.platforms, true, saved.twitchClientId);
           }).catch((err: unknown) => {
@@ -345,20 +349,22 @@ export function App() {
           {kickOn ? <StatusPill label="Kick" state={status.kick.state} detail={status.kick.detail} viewers={status.kick.viewers} /> : null}
         </div>
         <div className="top-actions">
-          <button
-            type="button"
-            className={settings.alwaysOnTop ? "icon-button on" : "icon-button"}
-            aria-pressed={settings.alwaysOnTop}
-            title={`Keep ${brand.displayName} above other windows`}
-            onClick={() => {
-              const next = !settings.alwaysOnTop;
-              setSettings({ ...settings, alwaysOnTop: next });
-              void window.rascal?.setAlwaysOnTop(next);
-            }}
-          >
-            <PinIcon />
-            <span className="sr">Always on top</span>
-          </button>
+          {allows(api()?.capabilities, "alwaysOnTop") ? (
+            <button
+              type="button"
+              className={settings.alwaysOnTop ? "icon-button on" : "icon-button"}
+              aria-pressed={settings.alwaysOnTop}
+              title={`Keep ${brand.displayName} above other windows`}
+              onClick={() => {
+                const next = !settings.alwaysOnTop;
+                setSettings({ ...settings, alwaysOnTop: next });
+                void api()?.setAlwaysOnTop(next);
+              }}
+            >
+              <PinIcon />
+              <span className="sr">Always on top</span>
+            </button>
+          ) : null}
           <DeskTabs
             view={shownView}
             tabs={settings.tabs}
@@ -394,7 +400,7 @@ export function App() {
           file={chatOverlay}
           messages={messages}
           enabledIds={enabledIds}
-          overlayUrl={`http://${status.overlay.host}:${status.overlay.port}/overlay/chat`}
+          overlayUrl={status.overlay.urls.chat}
           onFile={setChatOverlay}
         />
       ) : shownView === "tts" ? (
@@ -423,31 +429,31 @@ export function App() {
           }}
           onSearch={searchCategories}
           onSave={async (request) => {
-            const result = await window.rascal!.updateStreams(request);
+            const result = await api()!.updateStreams(request);
             if (result.stream) setStream(result.stream);
             if (result.results.some((row) => row.platform === "kick" && row.ok)) {
-              setKickPreview(await window.rascal!.kickStream());
+              setKickPreview(await api()!.kickStream());
             }
             return result;
           }}
           onLogin={() => void loginFlow()}
           onOpenSettings={() => setView("settings")}
-          onOpenExternal={(url) => void window.rascal?.openExternal(url)}
+          onOpenExternal={(url) => void api()?.openExternal(url)}
           onYoutubeLogin={async () => {
-            const desk = await window.rascal!.youtubeConnect();
+            const desk = await api()!.youtubeConnect();
             setYoutubeDesk(desk);
-            if (desk.login?.verificationUri) await window.rascal!.openExternal(desk.login.verificationUri);
+            if (desk.login?.verificationUri) await api()!.openExternal(desk.login.verificationUri);
           }}
           onKickLogin={async () => {
-            const desk = await window.rascal!.kickConnect();
+            const desk = await api()!.kickConnect();
             setKickDesk(desk);
-            setKickPreview(await window.rascal!.kickStream());
+            setKickPreview(await api()!.kickStream());
           }}
         />
       ) : shownView === "actions" && actions ? (
-        <ActionsView state={actions} overlayCount={redeems?.overlayCount ?? 0} overlayUrl={redeems?.overlayUrl ?? ""} onChange={setActions} />
+        <ActionsView state={actions} overlayCount={redeems?.overlayCount ?? 0} overlayUrl={redeems?.overlayUrl || status.overlay.urls.alerts} onChange={setActions} />
       ) : shownView === "redeems" && redeems ? (
-        <RedeemsView state={redeems} onLogin={() => void loginFlow()} />
+        <RedeemsView state={redeems} alertsUrl={status.overlay.urls.alerts} onLogin={() => void loginFlow()} />
       ) : shownView === "settings" ? (
         <SettingsView
           settings={settings}
@@ -456,19 +462,19 @@ export function App() {
           version={version}
           onSave={async (patch) => {
             const previous = settings.platforms;
-            const next = await window.rascal!.updateSettings(patch);
+            const next = await api()!.updateSettings(patch);
             setSettings(next);
             if (patch.platforms) void promptPlatformLogins(previous, next.platforms, false, next.twitchClientId);
           }}
           onLogin={() => void loginFlow()}
           onLogout={() => {
-            void window.rascal?.logout().then(setAuth);
+            void api()?.logout().then(setAuth);
           }}
-          onOpenConsole={() => void window.rascal?.openExternal("https://dev.twitch.tv/console/apps")}
+          onOpenConsole={() => void api()?.openExternal("https://dev.twitch.tv/console/apps")}
           actionsEnabled={actions?.enabled === true}
           actionsPaused={actions?.paused === true && actions.enabled !== true}
           onActions={(enabled) => {
-            void window.rascal?.actionsSetEnabled(enabled).then((next) => {
+            void api()?.actionsSetEnabled(enabled).then((next) => {
               setActions(next);
               if (!enabled) setView("desk");
             }).catch((err: unknown) => {
@@ -501,7 +507,7 @@ export function App() {
                 })
               }
               onModerate={async (message, command) => {
-                await window.rascal!.moderate({ ...command, messageId: message.id });
+                await api()!.moderate({ ...command, messageId: message.id });
               }}
             />
             {modOpen ? (
@@ -532,8 +538,8 @@ export function App() {
               sendHint={status.youtube.sendHint}
               onOpenSettings={() => setView("settings")}
               onOpenBot={() => setView("bot")}
-              onSend={(text, destinations) => window.rascal!.sendChat(text, destinations)}
-              loadMentions={(query) => window.rascal!.mentions(query)}
+              onSend={(text, destinations) => api()!.sendChat(text, destinations)}
+              loadMentions={(query) => api()!.mentions(query)}
             />
           </section>
         </div>
@@ -543,8 +549,8 @@ export function App() {
       {login && twitchOn && (
         <LoginDialog
           login={login}
-          onOpen={() => void window.rascal?.openExternal(login.verificationUri)}
-          onCancel={() => void window.rascal?.cancelLogin()}
+          onOpen={() => void api()?.openExternal(login.verificationUri)}
+          onCancel={() => void api()?.cancelLogin()}
         />
       )}
     </div>

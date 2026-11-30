@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import {
@@ -266,7 +265,7 @@ export class RedeemEngine {
     const mapping = draft ? normalizeMapping({ ...stored, ...draft, rewardId: draft.rewardId || rewardId }) : stored;
     if (!mapping || mapping.action === "none") throw new Error("Choose video or sound before testing.");
     if (!mapping.filePath) throw new Error("Choose a file first. Sounds can stay empty until you add them.");
-    if (!fs.existsSync(mapping.filePath)) throw new Error("That file is not on disk.");
+    if (!this.ctx.host.media.exists(mapping.filePath)) throw new Error("That file is not on disk.");
     this.enqueue({
       id: `test-${Date.now()}`,
       rewardId: mapping.rewardId || rewardId,
@@ -382,7 +381,7 @@ export class RedeemEngine {
       if (owned) void this.fulfill(redemption.rewardId, redemption.redemptionId);
       return;
     }
-    if (!mapping.filePath || !fs.existsSync(mapping.filePath)) {
+    if (!mapping.filePath || !this.ctx.host.media.exists(mapping.filePath)) {
       this.emit({
         type: "toast",
         tone: "error",
@@ -479,15 +478,13 @@ export class RedeemEngine {
       res.end();
       return;
     }
-    let stat: fs.Stats;
-    try {
-      stat = fs.statSync(mapping.filePath);
-    } catch {
+    const stat = this.ctx.host.media.stat(mapping.filePath);
+    if (!stat) {
       res.writeHead(404);
       res.end();
       return;
     }
-    if (!stat.isFile()) {
+    if (!stat.isFile) {
       res.writeHead(404);
       res.end();
       return;
@@ -510,7 +507,7 @@ export class RedeemEngine {
         "Content-Length": end - start + 1,
         "Cache-Control": "no-store",
       });
-      fs.createReadStream(mapping.filePath, { start, end }).pipe(res);
+      this.ctx.host.media.stream(mapping.filePath, { start, end }).pipe(res);
       return;
     }
     res.writeHead(200, {
@@ -519,7 +516,7 @@ export class RedeemEngine {
       "Accept-Ranges": "bytes",
       "Cache-Control": "no-store",
     });
-    fs.createReadStream(mapping.filePath).pipe(res);
+    this.ctx.host.media.stream(mapping.filePath).pipe(res);
   }
 
   private mappingFor(reward: TwitchReward): RedeemMapping {

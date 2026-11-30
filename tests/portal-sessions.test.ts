@@ -1,0 +1,27 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { hashSessionId, PortalSessions } from "../packages/bot/src/portal-sessions";
+
+describe("portal session file", () => {
+  it("stores a hash and drops a broken file", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-sessions-"));
+    const file = path.join(dir, "portal-sessions.json");
+    const secret = "session-secret-test";
+    const saved = new PortalSessions(file, 1_000);
+    const cookie = saved.issue({ userId: "42", login: "examplechannel", role: "owner" }, 1_000, secret);
+    const id = cookie.split(".")[0] ?? "";
+    const text = fs.readFileSync(file, "utf8");
+    expect(text).toContain(hashSessionId(id));
+    expect(text).not.toContain(id);
+    expect(text).toContain('"role": "owner"');
+
+    const loaded = new PortalSessions(file, 1_000);
+    expect(loaded.read(id, 1_000)).toMatchObject({ userId: "42", login: "examplechannel", role: "owner" });
+    expect(loaded.read(id, 1_000 + 12 * 60 * 60 * 1000)).toBeNull();
+
+    fs.writeFileSync(file, "{");
+    expect(new PortalSessions(file, 1_000).read(id, 1_000)).toBeNull();
+  });
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The bot portal: the channel owner can change hooks, export and import, and log the bot account in or out. A moderator can edit commands, timers, quotes, and filters, and can view the bot. The desktop admin token is unchanged. A moderator who used those owner routes before will now be refused.
+
 ## 0.15.1
 
 Import, and one overlay address for chat and alerts.
