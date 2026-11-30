@@ -1,3 +1,4 @@
+import { allows, api } from "../api";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { SettingsPatch } from "../../shared/api";
 import { brand } from "../../shared/brand";
@@ -160,7 +161,7 @@ export function SettingsView({
   }, []);
 
   useEffect(() => {
-    void window.rascal?.botLink().then((link) => {
+    void api()?.botLink().then((link) => {
       setBotMode(link.mode);
       setBotUrl(link.serverUrl);
       setBotTokenSet(link.tokenSet);
@@ -172,7 +173,7 @@ export function SettingsView({
     setError(null);
     setBotNote(null);
     try {
-      const savedLink = await window.rascal!.saveBotLink({
+      const savedLink = await api()!.saveBotLink({
         mode: botMode,
         serverUrl: botUrl,
         adminToken: botToken.trim() || undefined,
@@ -229,8 +230,9 @@ export function SettingsView({
   const kickOn = isPlatformEnabled(settings.platforms, "kick");
 
   useEffect(() => {
-    if (!kickOn || !window.rascal) return;
-    void window.rascal.kickDeskState().then(setKickDesk).catch(() => setKickDesk(null));
+    const bridge = api();
+    if (!kickOn || !bridge) return;
+    void bridge.kickDeskState().then(setKickDesk).catch(() => setKickDesk(null));
   }, [kickOn, settings.kickRelayUrl]);
 
   async function changePlatform(id: string, on: boolean): Promise<void> {
@@ -445,7 +447,7 @@ export function SettingsView({
                       href={KICK_RELAY_DOCS_URL}
                       onClick={(event) => {
                         event.preventDefault();
-                        void window.rascal?.openExternal(KICK_RELAY_DOCS_URL);
+                        void api()?.openExternal(KICK_RELAY_DOCS_URL);
                       }}
                     >
                       Self-hosting instructions
@@ -482,7 +484,7 @@ export function SettingsView({
                     className="ghost"
                     disabled={busy}
                     onClick={() => {
-                      void window.rascal
+                      void api()
                         ?.kickSaveRelay({ secret: kickSecret })
                         .then((next) => {
                           setKickDesk(next);
@@ -501,7 +503,7 @@ export function SettingsView({
                         className="ghost"
                         disabled={busy}
                         aria-label="Log out of Kick"
-                        onClick={() => void window.rascal?.kickLogout().then(setKickDesk)}
+                        onClick={() => void api()?.kickLogout().then(setKickDesk)}
                       >
                         Log out
                       </button>
@@ -512,7 +514,7 @@ export function SettingsView({
                         disabled={busy}
                         aria-label="Log in to Kick"
                         onClick={() =>
-                          void window.rascal
+                          void api()
                             ?.kickConnect()
                             .then(setKickDesk)
                             .catch((err: unknown) => setError(err instanceof Error ? err.message : "Kick login failed."))
@@ -561,6 +563,8 @@ export function SettingsView({
                 ))}
               </div>
 
+              {allows(api()?.capabilities, "botLink") ? (
+              <>
               <h4>Bot connection</h4>
               <p className="count">
                 Embedded runs the bot on this computer. Server controls a bot you host and does not start a second copy. The address must be https. A server on this computer can use http://localhost.
@@ -605,6 +609,8 @@ export function SettingsView({
                 Save bot connection
               </button>
               {botNote ? <p className="saved">{botNote}</p> : null}
+              </>
+              ) : null}
             </SettingsSection>
 
             <SettingsSection id="tabs">
@@ -681,31 +687,33 @@ export function SettingsView({
                     volume: alert.volume,
                     soundPath: alert.soundPath,
                     outputDeviceId,
-                    readFile: (filePath) => window.rascal?.readChatSound(filePath) ?? Promise.resolve(null),
+                    readFile: (filePath) => api()?.readChatSound(filePath) ?? Promise.resolve(null),
                   });
                 }}
               />
               <p className="count">{alert.soundPath ? "Custom sound selected." : "Using the built-in chime."}</p>
               <div className="form-actions">
-                <button
-                  type="button"
-                  className="ghost"
-                  onClick={() => {
-                    void window.rascal
-                      ?.pickChatSound()
-                      .then((file) => {
-                        if (file) {
-                          setSaved(false);
-                          setAlert((current) => ({ ...current, soundPath: file }));
-                        }
-                      })
-                      .catch((err: unknown) => {
-                        setError(err instanceof Error ? err.message : "That sound could not be used.");
-                      });
-                  }}
-                >
-                  Choose sound
-                </button>
+                {allows(api()?.capabilities, "filePicker") ? (
+                  <button
+                    type="button"
+                    className="ghost"
+                    onClick={() => {
+                      void api()
+                        ?.pickChatSound()
+                        .then((file) => {
+                          if (file) {
+                            setSaved(false);
+                            setAlert((current) => ({ ...current, soundPath: file }));
+                          }
+                        })
+                        .catch((err: unknown) => {
+                          setError(err instanceof Error ? err.message : "That sound could not be used.");
+                        });
+                    }}
+                  >
+                    Choose sound
+                  </button>
+                ) : null}
                 {alert.soundPath ? (
                   <button
                     type="button"
@@ -862,7 +870,7 @@ export function SettingsView({
                     className="ghost"
                     disabled={busy}
                     onClick={() => {
-                      void window.rascal
+                      void api()
                         ?.kickSaveClient({ clientId: kickClientId || kickDesk?.clientId || "", clientSecret: kickClientSecret })
                         .then((next) => {
                           setKickDesk(next);
@@ -923,7 +931,7 @@ export function SettingsView({
               setError(err instanceof Error ? err.message : "Could not turn Kick on.");
             });
           }}
-          onOpenDocs={(url) => void window.rascal?.openExternal(url)}
+          onOpenDocs={(url) => void api()?.openExternal(url)}
         />
       ) : null}
     </section>

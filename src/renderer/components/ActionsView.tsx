@@ -1,3 +1,4 @@
+import { allows, api } from "../api";
 import { useEffect, useState } from "react";
 import {
   ACTION_KIND_LABELS,
@@ -48,14 +49,14 @@ export function ActionsView({
   }, [state.rules, state.log, state.paused]);
 
   useEffect(() => {
-    void window.rascal?.botState().then((snap) => setBot(botFacts(snap))).catch(() => {
+    void api()?.botState().then((snap) => setBot(botFacts(snap))).catch(() => {
       setBot({ linked: false, platforms: [], thanks: {}, commands: [] });
     });
   }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      void window.rascal?.actionsState().then((next) => {
+      void api()?.actionsState().then((next) => {
         setLog(next.log);
         setPaused(next.paused);
         if (!next.enabled || next.refused) onChange(next);
@@ -75,7 +76,7 @@ export function ActionsView({
     setBusy(true);
     setError(null);
     try {
-      onChange(await window.rascal!.actionsSave(next));
+      onChange(await api()!.actionsSave(next));
       setNotice("Saved.");
     } catch (err) {
       if (rollback) setRules(rollback);
@@ -109,10 +110,10 @@ export function ActionsView({
           <p className="count">Chat, sound, and alerts run only while this is on. Turning it off stops them at once. Hiding this tab does not stop them.</p>
         </div>
         <div className="form-actions">
-          <button type="button" className="ghost" disabled={busy} onClick={() => void window.rascal?.actionsSkip()}>
+          <button type="button" className="ghost" disabled={busy} onClick={() => void api()?.actionsSkip()}>
             Skip current
           </button>
-          <button type="button" className="ghost" disabled={busy} onClick={() => void window.rascal?.actionsClear()}>
+          <button type="button" className="ghost" disabled={busy} onClick={() => void api()?.actionsClear()}>
             Clear queue
           </button>
           <button
@@ -120,7 +121,7 @@ export function ActionsView({
             className="ghost"
             disabled={busy || state.refused}
             onClick={() => {
-              void window.rascal?.actionsPanic().then(onChange).catch((err: unknown) => {
+              void api()?.actionsPanic().then(onChange).catch((err: unknown) => {
                 setError(plainIpcError(err, "Could not turn actions off."));
               });
             }}
@@ -204,7 +205,7 @@ export function ActionsView({
               }
               setError(null);
               setNotice(null);
-              void window.rascal?.actionsTest(rule).then((note) => {
+              void api()?.actionsTest(rule).then((note) => {
                 if (note) setNotice(note);
                 else if (overlayCount > 0) setNotice("Test sent to the overlay.");
               }).catch((err: unknown) => {
@@ -416,19 +417,21 @@ function StepEditor({
           File
           <span className="file-row">
             <input value={step.path} placeholder={step.type === "sound" ? "Choose a sound" : "Choose a file"} onChange={(event) => onChange({ ...step, path: event.target.value })} />
-            <button
-              type="button"
-              className="ghost"
-              onClick={() => {
-                void window.rascal?.pickMediaFile(step.type === "sound" ? "sound" : "clip").then((file) => {
-                  if (file) onChange({ ...step, path: file });
-                }).catch((err: unknown) => {
-                  window.alert(plainIpcError(err, "Could not open a file."));
-                });
-              }}
-            >
-              Browse
-            </button>
+            {allows(api()?.capabilities, "filePicker") ? (
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => {
+                  void api()?.pickMediaFile(step.type === "sound" ? "sound" : "clip").then((file) => {
+                    if (file) onChange({ ...step, path: file });
+                  }).catch((err: unknown) => {
+                    window.alert(plainIpcError(err, "Could not open a file."));
+                  });
+                }}
+              >
+                Browse
+              </button>
+            ) : null}
           </span>
           {step.type === "sound" ? (
             <span className="count">Plays on the alert overlay. The message sound is separate and is not used.</span>

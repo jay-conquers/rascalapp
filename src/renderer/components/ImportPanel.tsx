@@ -1,3 +1,4 @@
+import { api } from "../api";
 import { useState } from "react";
 import type { ImportApplyResult, ImportPreview } from "../../../packages/bot/src/import-preview";
 import { previewImport } from "../../../packages/bot/src/import-preview";
@@ -78,7 +79,7 @@ export function ImportPanel({ twitchOn, onLogin }: { twitchOn: boolean; onLogin:
             const secret = token;
             setToken("");
             void run(async () => {
-              setPreview(await window.rascal!.importAccount(secret));
+              setPreview(await api()!.importAccount(secret));
             });
           }}
         >
@@ -91,7 +92,7 @@ export function ImportPanel({ twitchOn, onLogin }: { twitchOn: boolean; onLogin:
             disabled={busy}
             onClick={() => {
               void run(async () => {
-                setPreview(await window.rascal!.importTwitchPreview());
+                setPreview(await api()!.importTwitchPreview());
               });
             }}
           >
@@ -109,7 +110,7 @@ export function ImportPanel({ twitchOn, onLogin }: { twitchOn: boolean; onLogin:
             const current = preview;
             if (!current) return;
             void run(async () => {
-              const applied = await window.rascal!.importApply(current);
+              const applied = await api()!.importApply(current);
               const saved = applied.commandsAdded + applied.timersAdded + applied.rewardsAdded + applied.rewardsFilled;
               if (applied.error && saved === 0) {
                 setError(applied.error);

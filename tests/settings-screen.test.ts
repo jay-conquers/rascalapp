@@ -11,6 +11,7 @@ import { defaultChatAlert } from "../src/shared/chat-alert";
 import { NOTICE_KINDS, NOTICE_LABELS, defaultFeed } from "../src/shared/feed-toggles";
 import { CHAT_ALWAYS_NOTE } from "../src/shared/desk-tabs";
 import { KICK_RELAY_DOCS_URL } from "../src/shared/kick/docs";
+import { overlayEndpoint } from "../src/shared/overlay-address";
 import type { AuthState, ConnectionStatus, Settings } from "../src/shared/types";
 
 const AUTH: AuthState = { loggedIn: false, login: null, userId: null, scopes: [], missingScopes: [], clientIdSet: true };
@@ -26,7 +27,7 @@ const STATUS: ConnectionStatus = {
   twitch: { state: "idle", detail: "" },
   youtube: { state: "idle", detail: "" },
   kick: { state: "idle", detail: "Kick is off." },
-  overlay: { listening: true, host: "127.0.0.1", port: 4777 },
+  overlay: overlayEndpoint(true, "127.0.0.1", 4777),
 };
 
 function tempDir(): string {

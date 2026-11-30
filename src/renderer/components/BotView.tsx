@@ -1,3 +1,4 @@
+import { api } from "../api";
 import { useEffect, useRef, useState } from "react";
 import { brand } from "../../shared/brand";
 import type { BotSnapshot } from "../../shared/api";
@@ -99,8 +100,9 @@ export function BotView({ enabledIds }: { enabledIds?: readonly string[] } = {})
   const clientSeeded = useRef(false);
 
   async function refresh(): Promise<void> {
-    if (!window.rascal) return;
-    const [next, youtube] = await Promise.all([window.rascal.botState(), window.rascal.youtubeDeskState()]);
+    const bridge = api();
+    if (!bridge) return;
+    const [next, youtube] = await Promise.all([bridge.botState(), bridge.youtubeDeskState()]);
     setState(next);
     setDesk(youtube);
     if (!extrasReady.current) {
@@ -111,7 +113,7 @@ export function BotView({ enabledIds }: { enabledIds?: readonly string[] } = {})
   }
 
   useEffect(() => {
-    void window.rascal?.botLink().then((link) => setMode(link.mode));
+    void api()?.botLink().then((link) => setMode(link.mode));
     void refresh().catch((err: unknown) => setError(err instanceof Error ? err.message : "Bot is unavailable."));
     const timer = window.setInterval(() => {
       if (document.visibilityState === "hidden") return;
@@ -171,12 +173,12 @@ export function BotView({ enabledIds }: { enabledIds?: readonly string[] } = {})
       ) : null}
       <div className="tts-actions">
         {showTwitch ? (
-          <button type="button" className="primary" disabled={busy} onClick={() => void run(() => window.rascal!.botLogin())}>
+          <button type="button" className="primary" disabled={busy} onClick={() => void run(() => api()!.botLogin())}>
             Connect bot account
           </button>
         ) : null}
         {showTwitch ? (
-          <button type="button" className="ghost" disabled={busy || !state.botLogin} onClick={() => void run(() => window.rascal!.botLogout())}>
+          <button type="button" className="ghost" disabled={busy || !state.botLogin} onClick={() => void run(() => api()!.botLogout())}>
             Log out bot
           </button>
         ) : null}
@@ -185,7 +187,7 @@ export function BotView({ enabledIds }: { enabledIds?: readonly string[] } = {})
           className="ghost"
           disabled={busy}
           onClick={() => {
-            void window.rascal?.botExport().then((config) => {
+            void api()?.botExport().then((config) => {
               const blob = new Blob([JSON.stringify(config, null, 2)], { type: "application/json" });
               const link = document.createElement("a");
               link.href = URL.createObjectURL(blob);
@@ -198,7 +200,7 @@ export function BotView({ enabledIds }: { enabledIds?: readonly string[] } = {})
         </button>
         {showTwitch ? (
           <a href={state.portalUrl || "#"} onClick={(event) => event.preventDefault()}>
-            <button type="button" className="ghost" disabled={!state.portalUrl} onClick={() => void window.rascal?.openExternal(state.portalUrl)}>
+            <button type="button" className="ghost" disabled={!state.portalUrl} onClick={() => void api()?.openExternal(state.portalUrl)}>
               Open mod portal
             </button>
           </a>
@@ -218,7 +220,7 @@ export function BotView({ enabledIds }: { enabledIds?: readonly string[] } = {})
         account={twitch?.account ?? state.botLogin}
         accountMode={twitch?.accountMode ?? "bot"}
         busy={busy}
-        onMode={(channel) => void run(() => window.rascal!.botSaveAccounts({ twitch: channel ? "channel" : "bot" }))}
+        onMode={(channel) => void run(() => api()!.botSaveAccounts({ twitch: channel ? "channel" : "bot" }))}
       >
         <p className="form-note">A separate bot account is the usual choice. Post as the signed-in channel only when that login should speak for the bot.</p>
       </PlatformCard>
@@ -232,7 +234,7 @@ export function BotView({ enabledIds }: { enabledIds?: readonly string[] } = {})
         account={youtube?.account ?? null}
         accountMode={youtube?.accountMode ?? "bot"}
         busy={busy}
-        onMode={(channel) => void run(() => window.rascal!.botSaveAccounts({ youtube: channel ? "channel" : "bot" }))}
+        onMode={(channel) => void run(() => api()!.botSaveAccounts({ youtube: channel ? "channel" : "bot" }))}
       >
         <p className="form-note">
           Redirect URI for the Google client: {state.youtubeRedirectUri}. Channel account: {desk.account || "not connected"}. {desk.status}
@@ -240,7 +242,7 @@ export function BotView({ enabledIds }: { enabledIds?: readonly string[] } = {})
         {desk.login && desk.purpose === "desk" ? (
           <div className="banner">
             <p>Approve YouTube for the channel account in the browser.</p>
-            <button type="button" className="primary" onClick={() => void window.rascal?.openExternal(desk.login!.verificationUri)}>
+            <button type="button" className="primary" onClick={() => void api()?.openExternal(desk.login!.verificationUri)}>
               Open Google
             </button>
           </div>
@@ -248,22 +250,22 @@ export function BotView({ enabledIds }: { enabledIds?: readonly string[] } = {})
         {youtubeLogin ? (
           <div className="banner">
             <p>Approve YouTube for the bot account in the browser.</p>
-            <button type="button" className="primary" onClick={() => void window.rascal?.openExternal(youtubeLogin.verificationUri)}>
+            <button type="button" className="primary" onClick={() => void api()?.openExternal(youtubeLogin.verificationUri)}>
               Open Google
             </button>
           </div>
         ) : null}
         <div className="tts-actions">
-          <button type="button" className="primary" disabled={busy} onClick={() => void run(async () => { await window.rascal!.youtubeConnect(); return window.rascal!.botState(); })}>
+          <button type="button" className="primary" disabled={busy} onClick={() => void run(async () => { await api()!.youtubeConnect(); return api()!.botState(); })}>
             Connect channel account
           </button>
-          <button type="button" className="ghost" disabled={busy || !desk.connected} onClick={() => void run(async () => { await window.rascal!.youtubeLogout(); return window.rascal!.botState(); })}>
+          <button type="button" className="ghost" disabled={busy || !desk.connected} onClick={() => void run(async () => { await api()!.youtubeLogout(); return api()!.botState(); })}>
             Log out channel
           </button>
-          <button type="button" className="primary" disabled={busy} onClick={() => void run(() => window.rascal!.botYoutubeLogin())}>
+          <button type="button" className="primary" disabled={busy} onClick={() => void run(() => api()!.botYoutubeLogin())}>
             Connect bot account
           </button>
-          <button type="button" className="ghost" disabled={busy || !youtube?.separateAccount} onClick={() => void run(() => window.rascal!.botYoutubeLogout())}>
+          <button type="button" className="ghost" disabled={busy || !youtube?.separateAccount} onClick={() => void run(() => api()!.botYoutubeLogout())}>
             Log out bot account
           </button>
         </div>
@@ -279,14 +281,14 @@ export function BotView({ enabledIds }: { enabledIds?: readonly string[] } = {})
           type="button"
           className="ghost"
           disabled={busy}
-          onClick={() => void run(() => window.rascal!.botSaveGoogleClient({ clientId, clientSecret })).then(() => setClientSecret(""))}
+          onClick={() => void run(() => api()!.botSaveGoogleClient({ clientId, clientSecret })).then(() => setClientSecret(""))}
         >
           Save Google client
         </button>
         <CheckRow
           checked={state.youtubeApiPoll}
           disabled={busy}
-          onChange={(enabled) => void run(() => window.rascal!.botSaveAccounts({ youtubeApiPoll: enabled }))}
+          onChange={(enabled) => void run(() => api()!.botSaveAccounts({ youtubeApiPoll: enabled }))}
         >
           Also poll live chat with the Data API
         </CheckRow>
@@ -311,11 +313,11 @@ export function BotView({ enabledIds }: { enabledIds?: readonly string[] } = {})
                 target={command.platforms}
                 disabled={busy}
                 enabledIds={enabled}
-                onChange={(platforms) => void run(() => window.rascal!.botSaveCommand({ ...command, platforms }))}
+                onChange={(platforms) => void run(() => api()!.botSaveCommand({ ...command, platforms }))}
               />
               <p>{command.response}</p>
               {command.keywords && command.keywords.length > 0 ? <p className="form-note">Keywords: {command.keywords.join(", ")}</p> : null}
-              <button type="button" className="ghost" disabled={busy} onClick={() => void run(() => window.rascal!.botDeleteCommand(command.id))}>
+              <button type="button" className="ghost" disabled={busy} onClick={() => void run(() => api()!.botDeleteCommand(command.id))}>
                 Delete
               </button>
             </li>
@@ -359,7 +361,7 @@ export function BotView({ enabledIds }: { enabledIds?: readonly string[] } = {})
           disabled={busy}
           onClick={() =>
             void run(() =>
-              window.rascal!.botSaveCommand({
+              api()!.botSaveCommand({
                 name,
                 response,
                 level,

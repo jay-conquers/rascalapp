@@ -1,5 +1,30 @@
+export interface OverlayPages {
+  combined: string;
+  alerts: string;
+  chat: string;
+}
+
+/** The three overlay pages on the desk's loopback server. The window displays these; it does not build them. */
+export function overlayPages(host: string, port: number): OverlayPages {
+  const root = `http://${host}:${port}`;
+  return {
+    combined: `${root}/overlay`,
+    alerts: `${root}/overlay/alerts`,
+    chat: `${root}/overlay/chat`,
+  };
+}
+
+export function overlayEndpoint(listening: boolean, host: string, port: number): {
+  listening: boolean;
+  host: string;
+  port: number;
+  urls: OverlayPages;
+} {
+  return { listening, host, port, urls: overlayPages(host, port) };
+}
+
 /** Split a chat or alerts overlay URL into the combined page and the two older pages. */
-export function overlayLinks(pageUrl: string): { combined: string; alerts: string; chat: string } {
+export function overlayLinks(pageUrl: string): OverlayPages {
   const base = pageUrl.replace(/\/overlay(?:\/(?:alerts|chat))?\/?$/, "");
   if (!base || base === pageUrl) return { combined: pageUrl, alerts: pageUrl, chat: pageUrl };
   return {

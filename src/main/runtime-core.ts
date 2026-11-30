@@ -22,6 +22,7 @@ import { Logger } from "./logger";
 import { OverlayServer } from "./server";
 import { SettingsStore } from "./settings";
 import type { RedeemSnapshot } from "../shared/redeems";
+import { overlayEndpoint } from "../shared/overlay-address";
 import { DeskHost } from "./desk-host";
 import { defaultChatOverlayFile } from "../shared/chat-overlay";
 import { TokenStore } from "./tokens";
@@ -103,7 +104,7 @@ export class RuntimeCore {
           : { state: "idle", detail: "Set a Twitch channel in Settings." },
       youtube: { state: "idle", detail: youtubeOn ? "Waiting to check YouTube" : "YouTube is off." },
       kick: { state: "idle", detail: kickOn ? "No relay configured" : "Kick is off." },
-      overlay: { listening: false, host: "127.0.0.1", port: settings.overlayPort },
+      overlay: overlayEndpoint(false, "127.0.0.1", settings.overlayPort),
     };
     this.kick = new KickConnection({
       fetchImpl: deps.fetchImpl,

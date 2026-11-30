@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { SettingsStore } from "../src/main/settings";
 import { DeskTabs, HideTabMenu, TabPicker } from "../src/renderer/components/DeskTabs";
 import { SettingsView } from "../src/renderer/components/SettingsView";
+import { overlayEndpoint } from "../src/shared/overlay-address";
 import type { AuthState, ConnectionStatus } from "../src/shared/types";
 import {
   CHAT_ALWAYS_NOTE,
@@ -177,7 +178,7 @@ const STATUS: ConnectionStatus = {
   twitch: { state: "idle", detail: "" },
   youtube: { state: "idle", detail: "" },
   kick: { state: "idle", detail: "Kick is off." },
-  overlay: { listening: false, host: "127.0.0.1", port: 4777 },
+  overlay: overlayEndpoint(false, "127.0.0.1", 4777),
 };
 
 describe("desk tab window", () => {
