@@ -204,6 +204,7 @@ export class OverlayServer {
       url.pathname !== "/ws/chat" &&
       url.pathname !== "/ws/alerts" &&
       url.pathname !== "/ws/overlay-chat" &&
+      url.pathname !== "/ws/tts" &&
       url.pathname !== "/ws/events"
     ) {
       socket.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
@@ -241,7 +242,7 @@ export class OverlayServer {
     });
     socket.on("data", (chunk: Buffer) => client.push(chunk));
     if (head.length > 0) client.push(head);
-    if (url.pathname === "/ws/alerts" || url.pathname === "/ws/overlay-chat" || url.pathname === "/ws/events") {
+    if (url.pathname === "/ws/alerts" || url.pathname === "/ws/overlay-chat" || url.pathname === "/ws/tts" || url.pathname === "/ws/events") {
       // The owning stage sends hello with that page's build hash.
     } else {
       client.send(JSON.stringify({ type: "hello", service: brand.healthService, stage: 1 }));

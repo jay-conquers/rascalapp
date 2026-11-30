@@ -5,6 +5,7 @@
 - A long name stays inside the moderation menu, including the ban confirmation.
 - Approve and Reject on a held speech line use the id the queue sent, including a numeric id.
 - Redeems can be deleted. A reward this app created is removed on Twitch and from the app. Any other row is removed from the app only, and stays off the list after refresh until you choose Show again.
+- Speech can run inside the app with Piper, or espeak when Piper is not ready. The combined /overlay page plays the audio and shows the text card. /overlay/tts is an optional extra page. An external tts-queue service remains available.
 
 ## 0.16.0
 

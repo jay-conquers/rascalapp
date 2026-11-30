@@ -419,10 +419,19 @@ function registerIpc(runtime: Runtime): void {
       const clip = kind === "clip";
       const video = kind === "video";
       const image = kind === "image";
+      const piper = kind === "piper";
+      const voice = kind === "voice";
+      const font = kind === "font";
       const result = await dialog.showOpenDialog({
-        title: clip ? "Choose an alert clip" : image ? "Choose an image" : video ? "Choose a video" : "Choose a sound",
+        title: piper ? "Choose the Piper program" : voice ? "Choose a Piper voice" : font ? "Choose a text card font" : clip ? "Choose an alert clip" : image ? "Choose an image" : video ? "Choose a video" : "Choose a sound",
         properties: ["openFile"],
-        filters: clip
+        filters: piper
+          ? [{ name: "Piper", extensions: process.platform === "win32" ? ["exe"] : ["*"] }]
+          : voice
+            ? [{ name: "Piper voice", extensions: ["onnx"] }]
+            : font
+              ? [{ name: "Font", extensions: ["ttf", "otf", "woff", "woff2"] }]
+              : clip
           ? [
               { name: "Alert clip", extensions: ["png", "jpg", "jpeg", "gif", "webp", "mp4", "webm", "mov", "m4v", "mp3", "wav", "ogg", "flac", "m4a", "aac"] },
               { name: "All files", extensions: ["*"] },

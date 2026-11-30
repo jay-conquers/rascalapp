@@ -20,6 +20,10 @@ describe("combined overlay", () => {
     const both = buildCombinedOverlay({ alertsHtml: alerts.html, chatHtml: chat.html, layer: "both", preset: "vertical" });
     expect(both).toContain('src="/overlay/chat?preset=vertical"');
     expect(both).toContain("/ws/alerts");
+    expect(both).toContain("/ws/tts");
+    expect(both).toContain('id="tts-card"');
+    expect(buildCombinedOverlay({ alertsHtml: alerts.html, chatHtml: chat.html, layer: "tts", preset: "" })).toContain("/ws/tts");
+    expect(buildCombinedOverlay({ alertsHtml: alerts.html, chatHtml: chat.html, layer: "tts", preset: "" })).not.toContain("/ws/alerts");
     expect(both).toContain('createElement("audio")');
     expect(both.indexOf("<iframe")).toBeLessThan(both.indexOf("<script>"));
     expect(both).toContain(alerts.hash);

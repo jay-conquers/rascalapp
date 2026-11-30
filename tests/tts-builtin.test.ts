@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { BuiltinQueue } from "../src/main/tts/builtin-queue";
+import {
+  DEFAULT_BUILTIN_TTS,
+  applyPronunciations,
+  parseTtsChatCommand,
+  piperArgs,
+  piperReleaseAsset,
+  readSpeakerMap,
+  screenTtsLine,
+  speakerIdForName,
+} from "../src/shared/tts-builtin";
+
+const voice = {
+  ...DEFAULT_BUILTIN_TTS,
+  mode: "builtin" as const,
+  piperBin: "/opt/piper/piper",
+  modelPath: "/voices/multi.onnx",
+  speakerName: "Calm",
+  lengthScale: 1.15,
+  noiseScale: 0.3,
+  noiseW: 0.3,
+  sentenceSilence: 0.3,
+};
+
+describe("built-in speech settings", () => {
+  it("maps a speaker name and the Piper scales onto the program arguments", () => {
+    const map = readSpeakerMap({ speaker_id_map: { Calm: 2, Bright: 4 } });
+    expect(speakerIdForName(map, "calm")).toBe(2);
+    expect(speakerIdForName(map, "missing")).toBeNull();
+    expect(piperArgs(voice, 2, "/tmp/line.wav")).toEqual([
+      "--model",
+      "/voices/multi.onnx",
+      "--output_file",
+      "/tmp/line.wav",
+      "--length_scale",
+      "1.15",
+      "--noise_scale",
+      "0.3",
+      "--noise_w",
+      "0.3",
+      "--sentence_silence",
+      "0.3",
+      "--speaker",
+      "2",
+    ]);
+  });
+
+  it("names the Piper download for this computer and does not invent one for an unknown system", () => {
+    expect(piperReleaseAsset("linux", "x64")?.archive).toBe("piper_linux_x86_64.tar.gz");
+    expect(piperReleaseAsset("win32", "arm64")).toBeNull();
+  });
+
+  it("applies pronunciations and refuses lines that are too long, blocked, or commands", () => {
+    expect(applyPronunciations("say gg now", [{ from: "gg", to: "good game" }])).toBe("say good game now");
+    expect(screenTtsLine("hello", voice, { queueLength: 0, lastAcceptedAt: 0, nowMs: 1 }).ok).toBe(true);
+    expect(screenTtsLine("!song", voice, { queueLength: 0, lastAcceptedAt: 0, nowMs: 1 })).toMatchObject({ ok: false, reason: "command" });
+    expect(screenTtsLine("nope", { ...voice, blockedWords: ["nope"] }, { queueLength: 0, lastAcceptedAt: 0, nowMs: 1 })).toMatchObject({ ok: false, reason: "blocked" });
+    expect(parseTtsChatCommand("!tts skip")).toEqual({ kind: "skip" });
+    expect(parseTtsChatCommand("!tts clear")).toEqual({ kind: "clear" });
+    expect(parseTtsChatCommand("!TTS hello there")).toEqual({ kind: "say", text: "hello there" });
+    expect(parseTtsChatCommand("hello")).toBeNull();
+  });
+});
+
+describe("built-in speech queue", () => {
+  it("speaks one line at a time and lets a mod skip or clear", () => {
+    const queue = new BuiltinQueue(() => voice);
+    expect(queue.offer({ platform: "twitch", user: "mod", text: "first" }, 1).ok).toBe(true);
+    expect(queue.offer({ platform: "twitch", user: "mod", text: "second" }, 2).ok).toBe(true);
+    expect(queue.speaking()?.text).toBe("first");
+    queue.skip();
+    expect(queue.speaking()?.text).toBe("second");
+    queue.clear();
+    expect(queue.speaking()).toBeNull();
+    expect(queue.state(1).queue).toEqual([]);
+  });
+});

@@ -26,6 +26,7 @@ import { overlayAlertMessage } from "../shared/event-frame";
 import { editorRule, planEditorTest } from "../shared/actions-form";
 import { alertClipKind } from "../shared/alert-media";
 import { placementBox, type VideoPlacement } from "../shared/redeems";
+import { parseTtsChatCommand } from "../shared/tts-builtin";
 import { ActionRunner } from "./actions/runner";
 import { TipClient } from "./actions/tip-client";
 import { readBrandEnv } from "../shared/brand";
@@ -271,6 +272,7 @@ export class RuntimeChat extends RuntimeCore {
       return;
     }
     this.maybeAlert(placed.message);
+    this.maybeTtsCommand(placed.message);
     this.thankNotice(placed.message);
     this.bus.push(placed.message);
   }
@@ -290,6 +292,21 @@ export class RuntimeChat extends RuntimeCore {
     } catch (err) {
       this.log.error("action offer failed", { message: redactError(err) });
     }
+  }
+
+  private maybeTtsCommand(message: ChatMessage): void {
+    if (message.noticeKind || message.deleted) return;
+    const parsed = parseTtsChatCommand(message.plainText);
+    if (!parsed) return;
+    const staff = message.badges.some((badge) => badge.kind === "mod" || badge.kind === "broadcaster" || badge.kind === "owner");
+    if (!staff) return;
+    const chat = this.host.chat;
+    if (!chat) return;
+    if (parsed.kind === "say") {
+      void chat.inject({ platform: message.platform, user: message.displayName || message.username, text: parsed.text });
+      return;
+    }
+    void chat.command(parsed.kind);
   }
 
   private offerAction(message: ChatMessage): void {
