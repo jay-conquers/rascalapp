@@ -6,14 +6,14 @@ Kick chat arrives through a relay you run. Hosted Kick is not available yet.
 
 ## Downloads
 
-[v0.15.1](https://github.com/jay-conquers/rascalapp/releases/tag/v0.15.1) is the current public release (pre-release).
+[v0.16.0](https://github.com/jay-conquers/rascalapp/releases/tag/v0.16.0) is the current public release (pre-release).
 
 | Platform | File |
 |---|---|
-| Linux x64 | [Rascal-0.15.1.AppImage](https://github.com/jay-conquers/rascalapp/releases/download/v0.15.1/Rascal-0.15.1.AppImage) |
-| Windows x64 (NSIS) | [Rascal-0.15.1-win-x64.exe](https://github.com/jay-conquers/rascalapp/releases/download/v0.15.1/Rascal-0.15.1-win-x64.exe) |
-| macOS Apple Silicon (arm64) | [Rascal-0.15.1-mac-arm64.dmg](https://github.com/jay-conquers/rascalapp/releases/download/v0.15.1/Rascal-0.15.1-mac-arm64.dmg) |
-| Checksums | [SHA256SUMS.txt](https://github.com/jay-conquers/rascalapp/releases/download/v0.15.1/SHA256SUMS.txt) |
+| Linux x64 | [Rascal-0.16.0.AppImage](https://github.com/jay-conquers/rascalapp/releases/download/v0.16.0/Rascal-0.16.0.AppImage) |
+| Windows x64 (NSIS) | [Rascal-0.16.0-win-x64.exe](https://github.com/jay-conquers/rascalapp/releases/download/v0.16.0/Rascal-0.16.0-win-x64.exe) |
+| macOS Apple Silicon (arm64) | [Rascal-0.16.0-mac-arm64.dmg](https://github.com/jay-conquers/rascalapp/releases/download/v0.16.0/Rascal-0.16.0-mac-arm64.dmg) |
+| Checksums | [SHA256SUMS.txt](https://github.com/jay-conquers/rascalapp/releases/download/v0.16.0/SHA256SUMS.txt) |
 
 macOS is Apple Silicon only. An Intel Mac build is not produced.
 
@@ -29,9 +29,9 @@ sha256sum -c SHA256SUMS.txt       # Linux
 shasum -a 256 -c SHA256SUMS.txt   # macOS
 ```
 
-On Windows, `Get-FileHash .\Rascal-0.15.1-win-x64.exe -Algorithm SHA256` should match that file's line. Letter case does not matter.
+On Windows, `Get-FileHash .\Rascal-0.16.0-win-x64.exe -Algorithm SHA256` should match that file's line. Letter case does not matter.
 
-On Linux, `chmod +x Rascal-0.15.1.AppImage` and run it. If FUSE 2 is missing, install `fuse2`, or start with `APPIMAGE_EXTRACT_AND_RUN=1`.
+On Linux, `chmod +x Rascal-0.16.0.AppImage` and run it. If FUSE 2 is missing, install `fuse2`, or start with `APPIMAGE_EXTRACT_AND_RUN=1`.
 
 ## Features
 
@@ -133,7 +133,7 @@ npm run build:win
 npm run build:mac
 ```
 
-`npm run build:appimage` writes `release/Rascal-0.15.1.AppImage` on Linux. `npm run build:win` packages the unsigned x64 NSIS installer on Windows. `npm run build:mac` packages the unsigned Apple Silicon DMG on macOS. `npm run dev` starts Vite and Electron from source. Tests do not contact Twitch, YouTube, or Kick.
+`npm run build:appimage` writes `release/Rascal-0.16.0.AppImage` on Linux. `npm run build:win` packages the unsigned x64 NSIS installer on Windows. `npm run build:mac` packages the unsigned Apple Silicon DMG on macOS. `npm run dev` starts Vite and Electron from source. Tests do not contact Twitch, YouTube, or Kick.
 
 After an AppImage build, `./scripts/install-local.sh` copies it to `~/Applications/Rascal.AppImage` and writes a desktop entry.
 
