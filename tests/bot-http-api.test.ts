@@ -71,13 +71,22 @@ const portalApis: FetchHandler = (request) => {
 const servers: { close: () => Promise<void> }[] = [];
 const fixtures: BotFixture[] = [];
 
-async function serve(options: Parameters<typeof createBot>[0] = {}, clientId = CLIENT_ID) {
-  const fixture = createBot({ twitch: false, extra: portalApis, ...options });
+async function serve(options: Parameters<typeof createBot>[0] & { sessionFile?: string } = {}, clientId = CLIENT_ID) {
+  const { sessionFile, ...botOptions } = options;
+  const fixture = createBot({ twitch: false, extra: portalApis, ...botOptions });
   fixtures.push(fixture);
-  const server = await startHttp(fixture.service, { host: "127.0.0.1", port: 0, clientId: () => clientId, fetchImpl: fixture.fetchImpl });
+  const server = await startHttp(fixture.service, { host: "127.0.0.1", port: 0, clientId: () => clientId, fetchImpl: fixture.fetchImpl, sessionFile });
   servers.push(server);
   const auth = { Authorization: `Bearer ${fixture.service.apiKey()}` };
   return { ...fixture, port: server.port, auth };
+}
+
+async function portalCookie(port: number): Promise<string> {
+  const login = await call(port, { path: "/portal/login" });
+  const state = new URL(String(login.headers.location)).searchParams.get("state") ?? "";
+  const oauth = String(login.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "";
+  const ok = await call(port, { path: `/portal/callback?code=c&state=${state}`, headers: { Cookie: oauth } });
+  return String(ok.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "";
 }
 
 afterEach(async () => {
@@ -250,7 +259,16 @@ describe("mod portal", () => {
     expect(await call(port, { path: "/portal/api/state" })).toMatchObject({ status: 401, json: { error: "Log in with Twitch." } });
     expect((await call(port, { path: "/portal/api/state", headers: session })).json).toMatchObject({ channelLogin: CHANNEL });
     expect((await call(port, { method: "POST", path: "/portal/api/commands", headers: session, body: { name: "modcmd", response: "x" } })).json.commands[0].name).toBe("modcmd");
-    expect((await call(port, { path: "/portal/api/export", headers: session })).json.commands[0].name).toBe("modcmd");
+    expect(await call(port, { path: "/portal/api/export", headers: session })).toMatchObject({ status: 403, json: { error: "Only the channel owner can do that." } });
+    expect((await call(port, { method: "POST", path: "/portal/api/login", headers: session })).status).toBe(403);
+    expect((await call(port, { method: "POST", path: "/portal/api/hooks", headers: session, body: { name: "reader", trigger: "ask", url: "https://hooks.example/in" } })).status).toBe(403);
+    expect((await call(port, { method: "POST", path: "/portal/api/hooks/delete", headers: session, body: { id: "reader" } })).status).toBe(403);
+    expect((await call(port, { method: "POST", path: "/portal/api/hooks/test", headers: session, body: { id: "reader" } })).status).toBe(403);
+    expect((await call(port, { method: "POST", path: "/portal/api/timers", headers: session, body: { name: "plug", message: "follow" } })).json.timers[0]).toMatchObject({ name: "plug" });
+    expect((await call(port, { method: "POST", path: "/portal/api/filters", headers: session, body: { permitSec: 90 } })).json.filters.permitSec).toBe(90);
+    expect((await call(port, { method: "POST", path: "/portal/api/extras", headers: session, body: { shoutout: { template: "SO {target}" } } })).json.shoutout).toEqual({ template: "SO {target}", helix: true });
+    expect((await call(port, { method: "POST", path: "/portal/api/commands/delete", headers: session, body: { id: "modcmd" } })).json.commands).toEqual([]);
+    expect((await call(port, { method: "POST", path: "/portal/api/timers/delete", headers: session, body: { id: "plug" } })).json.timers).toEqual([]);
     expect((await call(port, { method: "POST", path: "/portal/api/import/config", headers: session, body: {} })).status).toBe(404);
     expect((await call(port, { method: "POST", path: "/portal/api/action-say", headers: session, body: { text: "hi", platforms: ["twitch"] } })).status).toBe(404);
     expect((await call(port, { path: "/api/state", headers: session })).status).toBe(401);
@@ -258,6 +276,40 @@ describe("mod portal", () => {
     const out = await call(port, { method: "POST", path: "/portal/logout", headers: session });
     expect(out.status).toBe(302);
     expect(String(out.headers["set-cookie"]?.[0])).toBe("rascal_portal=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0");
+  });
+
+  it("lets the channel owner and the admin token use owner routes", async () => {
+    const { port, auth } = await serve({
+      extra: (request) => {
+        if (request.where === "api.twitch.tv/helix/users" && !request.query.get("login")) return json({ data: [{ id: BROADCASTER_ID, login: CHANNEL }] });
+        return portalApis(request);
+      },
+    });
+    const session = { Cookie: await portalCookie(port) };
+    expect((await call(port, { path: "/portal/api/export", headers: session })).status).toBe(200);
+    expect((await call(port, { method: "POST", path: "/portal/api/commands", headers: session, body: { name: "owner", response: "ok" } })).json.commands[0].name).toBe("owner");
+    expect((await call(port, { path: "/api/export", headers: auth })).status).toBe(200);
+    expect((await call(port, { method: "POST", path: "/api/hooks", headers: auth, body: { name: "reader", trigger: "ask", url: "https://hooks.example/in", secret: "hook-SECRET", reply: "chat" } })).status).toBe(200);
+  });
+
+  it("reloads a portal login from a hash of the session id", async () => {
+    const fixture = createBot({ twitch: false, extra: portalApis });
+    fixtures.push(fixture);
+    const sessionFile = path.join(fixture.dir, "portal-sessions.json");
+    const first = await startHttp(fixture.service, { host: "127.0.0.1", port: 0, clientId: () => CLIENT_ID, fetchImpl: fixture.fetchImpl, sessionFile });
+    servers.push(first);
+    const cookie = await portalCookie(first.port);
+    const saved = fs.readFileSync(sessionFile, "utf8");
+    const id = cookie.slice("rascal_portal=".length).split(".")[0] ?? "";
+    expect(id.length).toBeGreaterThan(20);
+    expect(saved).not.toContain(id);
+    expect(saved).toContain('"role": "moderator"');
+    await first.close();
+    servers.splice(servers.indexOf(first), 1);
+    const second = await startHttp(fixture.service, { host: "127.0.0.1", port: 0, clientId: () => CLIENT_ID, fetchImpl: fixture.fetchImpl, sessionFile });
+    servers.push(second);
+    expect((await call(second.port, { path: "/portal/api/state", headers: { Cookie: cookie } })).status).toBe(200);
+    expect((await call(second.port, { path: "/portal/api/export", headers: { Cookie: cookie } })).status).toBe(403);
   });
 
   it("refuses a Twitch account that does not moderate the channel and a missing client id", async () => {

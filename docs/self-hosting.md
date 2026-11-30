@@ -80,6 +80,8 @@ The URL must be https. `http://localhost` is the only exception, for a server on
 
 Log the bot account in from the Bot tab. It shows a device code. Approve it as the bot account, then `/mod` that account in your channel.
 
+The portal at `/portal` is for the channel owner's Twitch account and for moderators of that channel. The owner can change hooks, export or import the bot, log the bot account in or out, and save client secrets. A moderator can edit commands, timers, quotes, and filters, and can view the bot. A moderator cannot open the owner routes. The desktop admin token can still open every route. A restart keeps those portal logins for 12 hours. The data folder stores a hash of each session id, not the cookie.
+
 ## 7. Chat hooks
 
 A hook runs inside the bot process, on the server, not on the streamer's PC.
