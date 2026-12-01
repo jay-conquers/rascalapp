@@ -21,17 +21,37 @@ export interface BuiltinTtsSettings {
   outputDeviceId: string;
   pronunciations: Pronunciation[];
   maxChars: number;
+  /** Cap for thank-you and alert lines. Chat lines use maxChars. */
+  alertMaxChars: number;
   maxQueue: number;
   cooldownMs: number;
+  userCooldownMs: number;
+  maxAgeSec: number;
+  maxPlaySec: number;
+  broadcasterExempt: boolean;
+  volume: number;
+  gainDb: number;
+  commandAudience: "everyone" | "subs" | "vips" | "mods";
+  bitsMin: number;
+  superChatMin: number;
+  giftWindowSec: number;
+  raidDelaySec: number;
+  alertPerMinute: number;
   blockedWords: string[];
+  blockedUsers: string[];
   /** Speak follow, sub, raid, cheer, redeem, and Super Chat lines. */
+  /** Which thank-you lines are on. Empty means none, even if events is set. */
+  eventKinds: string[];
   events: boolean;
   /** Include the subscriber's own message when one was sent. */
   readSubMessage: boolean;
+  /** One-time prompt when an external service was already configured. */
+  dismissedBuiltinBanner: boolean;
+  engine: "piper" | "system" | "espeak";
 }
 
 export const DEFAULT_BUILTIN_TTS: BuiltinTtsSettings = {
-  mode: "external",
+  mode: "builtin",
   piperBin: "",
   modelPath: "",
   speakerName: "",
@@ -42,18 +62,35 @@ export const DEFAULT_BUILTIN_TTS: BuiltinTtsSettings = {
   cardFontPath: "",
   outputDeviceId: "",
   pronunciations: [],
-  maxChars: 300,
+  maxChars: 200,
+  alertMaxChars: 600,
   maxQueue: 20,
   cooldownMs: 0,
+  userCooldownMs: 15_000,
+  maxAgeSec: 120,
+  maxPlaySec: 30,
+  broadcasterExempt: true,
+  volume: 100,
+  gainDb: 0,
+  commandAudience: "everyone",
+  bitsMin: 0,
+  superChatMin: 0,
+  giftWindowSec: 4,
+  raidDelaySec: 0,
+  alertPerMinute: 8,
   blockedWords: [],
+  blockedUsers: [],
+  eventKinds: [],
   events: false,
   readSubMessage: true,
+  dismissedBuiltinBanner: false,
+  engine: "piper",
 };
 
 export function normalizeBuiltinTts(value: unknown): BuiltinTtsSettings {
   const row = value && typeof value === "object" ? (value as Partial<BuiltinTtsSettings>) : {};
   return {
-    mode: row.mode === "builtin" ? "builtin" : "external",
+    mode: row.mode === "external" ? "external" : "builtin",
     piperBin: cleanPath(row.piperBin),
     modelPath: cleanPath(row.modelPath),
     speakerName: cleanLabel(row.speakerName, 80),
@@ -65,11 +102,28 @@ export function normalizeBuiltinTts(value: unknown): BuiltinTtsSettings {
     outputDeviceId: cleanLabel(row.outputDeviceId, 200),
     pronunciations: readPronunciations(row.pronunciations),
     maxChars: clampInt(row.maxChars, 20, 1000, DEFAULT_BUILTIN_TTS.maxChars),
+    alertMaxChars: clampInt(row.alertMaxChars, 20, 1000, DEFAULT_BUILTIN_TTS.alertMaxChars),
     maxQueue: clampInt(row.maxQueue, 1, 100, DEFAULT_BUILTIN_TTS.maxQueue),
     cooldownMs: clampInt(row.cooldownMs, 0, 120_000, DEFAULT_BUILTIN_TTS.cooldownMs),
+    userCooldownMs: clampInt(row.userCooldownMs, 0, 120_000, DEFAULT_BUILTIN_TTS.userCooldownMs),
+    maxAgeSec: clampInt(row.maxAgeSec, 5, 3600, DEFAULT_BUILTIN_TTS.maxAgeSec),
+    maxPlaySec: clampInt(row.maxPlaySec, 1, 120, DEFAULT_BUILTIN_TTS.maxPlaySec),
+    broadcasterExempt: row.broadcasterExempt !== false,
+    volume: clampInt(row.volume, 0, 100, DEFAULT_BUILTIN_TTS.volume),
+    gainDb: clampNum(row.gainDb, -20, 20, DEFAULT_BUILTIN_TTS.gainDb),
+    commandAudience: row.commandAudience === "subs" || row.commandAudience === "vips" || row.commandAudience === "mods" ? row.commandAudience : "everyone",
+    bitsMin: clampInt(row.bitsMin, 0, 100_000, DEFAULT_BUILTIN_TTS.bitsMin),
+    superChatMin: clampNum(row.superChatMin, 0, 1000, DEFAULT_BUILTIN_TTS.superChatMin),
+    giftWindowSec: clampInt(row.giftWindowSec, 1, 60, DEFAULT_BUILTIN_TTS.giftWindowSec),
+    raidDelaySec: clampInt(row.raidDelaySec, 0, 120, DEFAULT_BUILTIN_TTS.raidDelaySec),
+    alertPerMinute: clampInt(row.alertPerMinute, 1, 60, DEFAULT_BUILTIN_TTS.alertPerMinute),
     blockedWords: readWords(row.blockedWords),
+    blockedUsers: readWords(row.blockedUsers),
+    eventKinds: readWords(row.eventKinds).filter((kind) => kind in EVENT_TEMPLATES || kind === "subgift"),
     events: row.events === true,
     readSubMessage: row.readSubMessage !== false,
+    dismissedBuiltinBanner: row.dismissedBuiltinBanner === true,
+    engine: row.engine === "system" || row.engine === "espeak" ? row.engine : "piper",
   };
 }
 
@@ -154,26 +208,73 @@ export function applyPronunciations(text: string, rules: readonly Pronunciation[
 export function screenTtsLine(
   text: string,
   settings: BuiltinTtsSettings,
-  now: { queueLength: number; lastAcceptedAt: number; nowMs: number },
-): { ok: true; text: string } | { ok: false; reason: string } {
-  const spoken = applyPronunciations(text, settings.pronunciations).replace(/\s+/g, " ").trim();
-  if (!spoken) return { ok: false, reason: "empty" };
-  if (spoken.startsWith("!")) return { ok: false, reason: "command" };
-  if (spoken.length > settings.maxChars) return { ok: false, reason: "too long" };
-  if (now.queueLength >= settings.maxQueue) return { ok: false, reason: "queue full" };
-  if (settings.cooldownMs > 0 && now.lastAcceptedAt > 0 && now.nowMs - now.lastAcceptedAt < settings.cooldownMs) {
+  now: {
+    queueLength: number;
+    lastAcceptedAt: number;
+    nowMs: number;
+    lastUserAt?: number;
+    exempt?: boolean;
+    alert?: boolean;
+  },
+): { ok: true; text: string; display: string } | { ok: false; reason: string } {
+  const prepared = prepareTtsText(text, settings, now.alert === true);
+  if ("reason" in prepared) return prepared;
+  if (!now.exempt && now.queueLength >= settings.maxQueue) return { ok: false, reason: "queue full" };
+  if (!now.exempt && settings.cooldownMs > 0 && now.lastAcceptedAt > 0 && now.nowMs - now.lastAcceptedAt < settings.cooldownMs) {
     return { ok: false, reason: "cooldown" };
   }
-  const blocked = settings.blockedWords.find((word) => word && spoken.toLowerCase().includes(word.toLowerCase()));
-  if (blocked) return { ok: false, reason: "blocked" };
-  return { ok: true, text: spoken };
+  if (!now.exempt && settings.userCooldownMs > 0 && (now.lastUserAt ?? 0) > 0 && now.nowMs - (now.lastUserAt ?? 0) < settings.userCooldownMs) {
+    return { ok: false, reason: "cooldown" };
+  }
+  return { ok: true, text: prepared.spoken, display: prepared.display };
 }
 
-export type TtsChatCommand = { kind: "skip" } | { kind: "clear" } | { kind: "say"; text: string };
+/** On-screen text stays as written. Only the spoken copy is respelled. */
+export function prepareTtsText(
+  text: string,
+  settings: BuiltinTtsSettings,
+  alert = false,
+): { display: string; spoken: string } | { ok: false; reason: string } {
+  let display = stripReply(text).replace(/\s+/g, " ").trim();
+  if (!display) return { ok: false, reason: "empty" };
+  if (display.startsWith("!")) return { ok: false, reason: "command" };
+  if (hasLink(display)) return { ok: false, reason: "link" };
+  display = collapseRepeats(display, 3);
+  const cap = alert ? settings.alertMaxChars : settings.maxChars;
+  if (display.length > cap) return { ok: false, reason: "too long" };
+  if (matchesBlock(display, settings.blockedWords)) return { ok: false, reason: "blocked" };
+  return { display, spoken: applyPronunciations(display, settings.pronunciations) };
+}
 
-/** Mods say `!tts skip`, `!tts clear`, or `!tts` followed by a line to read. */
+export function matchesBlock(text: string, words: readonly string[]): boolean {
+  const plain = text.toLowerCase();
+  const compact = plain.replace(/[^a-z0-9]+/g, "");
+  for (const word of words) {
+    const rule = word.trim();
+    if (!rule) continue;
+    if (rule.startsWith("/") && rule.endsWith("/") && rule.length > 2) {
+      try {
+        if (new RegExp(rule.slice(1, -1), "i").test(text)) return true;
+      } catch {
+        continue;
+      }
+      continue;
+    }
+    const needle = rule.toLowerCase();
+    if (plain.includes(needle)) return true;
+    const tight = needle.replace(/[^a-z0-9]+/g, "");
+    if (tight && compact.includes(tight)) return true;
+  }
+  return false;
+}
+
+export type TtsChatCommand = { kind: "skip" } | { kind: "clear" } | { kind: "say"; text: string } | { kind: "ignore" };
+
+/** `!tts <message>`, plus `!ttsskip` / `!skiptts` and `!ttsclear` / `!cleartts`. */
 export function parseTtsChatCommand(text: string): TtsChatCommand | null {
   const trimmed = text.trim();
+  if (/^!(?:ttsskip|skiptts)$/i.test(trimmed)) return { kind: "skip" };
+  if (/^!(?:ttsclear|cleartts)$/i.test(trimmed)) return { kind: "clear" };
   const match = /^!tts\b\s*(.*)$/i.exec(trimmed);
   if (!match) return null;
   const rest = (match[1] ?? "").trim();
@@ -181,6 +282,26 @@ export function parseTtsChatCommand(text: string): TtsChatCommand | null {
   if (/^clear$/i.test(rest)) return { kind: "clear" };
   if (!rest) return null;
   return { kind: "say", text: rest };
+}
+
+export function audienceAllows(audience: BuiltinTtsSettings["commandAudience"], kinds: readonly string[]): boolean {
+  const staff = kinds.includes("mod") || kinds.includes("broadcaster") || kinds.includes("owner");
+  if (audience === "mods") return staff;
+  if (audience === "vips") return staff || kinds.includes("vip");
+  if (audience === "subs") return staff || kinds.includes("vip") || kinds.includes("sub");
+  return true;
+}
+
+function stripReply(text: string): string {
+  return text.replace(/^@\S+\s*/, "");
+}
+
+function hasLink(text: string): boolean {
+  return /\bhttps?:\/\/|www\.\S+/i.test(text);
+}
+
+function collapseRepeats(text: string, max: number): string {
+  return text.replace(/(.)\1{2,}/g, (run, char: string) => char.repeat(Math.min(run.length, max)));
 }
 
 function readPronunciations(value: unknown): Pronunciation[] {
@@ -234,31 +355,39 @@ function clampInt(value: unknown, min: number, max: number, fallback: number): n
 }
 
 export const EVENT_TEMPLATES: Record<string, string> = {
-  follow: "{user} followed.",
-  sub: "{user} subscribed.",
-  resub: "{user} subscribed again.",
-  subgift: "{user} gifted a sub.",
-  raid: "{user} raided with {amount} viewers.",
-  cheer: "{user} cheered {amount}.",
-  superchat: "{user} sent a Super Chat.",
-  redemption: "{user} redeemed {text}.",
-  membership: "{user} became a member.",
+  follow: "{name} followed.",
+  sub: "{name} subscribed. {message}",
+  resub: "{name} subscribed for {months} months. {message}",
+  subgift: "{name} gifted a sub.",
+  raid: "{name} raided with {count} viewers.",
+  cheer: "{name} cheered {count}.",
+  superchat: "{name} sent a Super Chat. {message}",
+  redemption: "{name} redeemed {message}.",
 };
 
-export function renderEventLine(kind: string, fields: { user: string; amount: string; text: string }): string {
-  const template = EVENT_TEMPLATES[kind] ?? "{user}.";
+export function renderEventLine(kind: string, fields: { user: string; amount: string; text: string; months?: string }): string {
+  const template = EVENT_TEMPLATES[kind] ?? "{name}.";
+  const name = fields.user || "Someone";
+  const count = fields.amount || "";
+  const months = fields.months || fields.amount || "";
+  const message = fields.text || "";
   return template
-    .replaceAll("{user}", fields.user || "Someone")
-    .replaceAll("{amount}", fields.amount || "")
-    .replaceAll("{text}", fields.text || "")
+    .replaceAll("{name}", name)
+    .replaceAll("{user}", name)
+    .replaceAll("{count}", count)
+    .replaceAll("{amount}", count)
+    .replaceAll("{months}", months)
+    .replaceAll("{message}", message)
+    .replaceAll("{text}", message)
     .replace(/\s+/g, " ")
     .trim();
 }
 
 export function shouldSpeakEvent(input: { kind: string; platform: string; youtubeLive: boolean; enabled: boolean }): boolean {
   if (!input.enabled) return false;
+  if (input.kind === "membership" || input.kind === "gifted-membership") return false;
   if (!EVENT_TEMPLATES[input.kind]) return false;
-  if (input.platform === "youtube" && (input.kind === "membership" || input.kind === "sub") && !input.youtubeLive) return false;
+  if (input.platform === "youtube" && input.kind === "sub" && !input.youtubeLive) return false;
   return true;
 }
 
@@ -279,6 +408,8 @@ export function addGift(batches: GiftBatch[], user: string, now: number, windowM
 }
 
 export function giftLine(batch: GiftBatch): string {
+  const anonymous = !batch.user || /^anonymous$/i.test(batch.user);
+  if (anonymous) return batch.count === 1 ? "Someone gifted a sub." : `Someone gifted ${batch.count} subs.`;
   return batch.count === 1 ? `${batch.user} gifted a sub.` : `${batch.user} gifted ${batch.count} subs.`;
 }
 

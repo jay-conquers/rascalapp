@@ -5,7 +5,7 @@
 - A long name stays inside the moderation menu, including the ban confirmation.
 - Approve and Reject on a held speech line use the id the queue sent, including a numeric id.
 - Redeems can be deleted. A reward this app created is removed on Twitch and from the app. Any other row is removed from the app only, and stays off the list after refresh until you choose Show again.
-- Speech can run inside the app with Piper, or espeak when Piper is not ready. The combined /overlay page plays the audio and shows the text card. /overlay/tts is an optional extra page. An external tts-queue service remains available.
+- Speech can run inside the app with Piper, a system voice, or espeak-ng. New installs use built-in speech. The combined /overlay page plays the audio and shows the text card at the top. /overlay/tts is an optional extra page. An external tts-queue service remains available, and a one-time banner offers the switch. Thank-you lines stay off until each one is selected. Cheers and Super Chats need a minimum amount. Mods can skip or clear from chat, and held lines can be removed, approved, or rejected.
 - Built-in speech can read a thank-you for a follow, subscription, raid, cheer, channel-point redeem, or Super Chat. Gifted subs from the same person are read as one line. A new YouTube member is read only while that channel is live. The subscriber's message can be read with the line.
 - A Twitch shoutout clip is not played from the clip list. That list has a page address and a preview image, not a video file.
 

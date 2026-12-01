@@ -1,6 +1,7 @@
 import { allows, api } from "../api";
 import { useEffect, useState } from "react";
 import { platformVisible, visiblePlatforms, type PlatformSelection } from "../../shared/platform/selection";
+import { AlertOutputPicker } from "./AlertOutputPicker";
 import { CheckRow } from "./CheckRow";
 import { brand } from "../../shared/brand";
 import { DEFAULT_BUILTIN_TTS } from "../../shared/tts-builtin";
@@ -109,6 +110,13 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
         <p className={down ? "tts-down" : "tts-up"}>{down ? "Service down" : "Connected"}</p>
       </header>
 
+      {panel.mode === "external" && !panel.builtin.dismissedBuiltinBanner ? (
+        <div className="banner">
+          <p>An external speech service is configured. Built-in speech can run in this app instead, and the combined overlay page plays it.</p>
+          <button type="button" onClick={() => void run(() => api()!.saveTtsSettings({ mode: "builtin", dismissedBuiltinBanner: true }))}>Switch to built-in TTS</button>
+          <button type="button" onClick={() => void run(() => api()!.saveTtsSettings({ dismissedBuiltinBanner: true }))}>Keep external</button>
+        </div>
+      ) : null}
       {panel.error ? (
         <div className="banner">
           <p>{panel.error}</p>
@@ -167,7 +175,7 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
             {enabled.includes("twitch") ? <div><dt>Twitch</dt><dd>{state.status.twitch || "—"}</dd></div> : null}
             {enabled.includes("youtube") ? <div><dt>YouTube</dt><dd>{state.status.youtube || "—"}</dd></div> : null}
             {enabled.includes("youtube") ? <div><dt>YouTube subs</dt><dd>{state.status.youtube_subs || "—"}</dd></div> : null}
-            <div><dt>Overlays</dt><dd>{state.overlays_connected}</dd></div>
+            <div><dt>OBS pages listening</dt><dd>{state.overlays_connected}</dd></div>
           </dl>
 
           <article className="tts-now">
@@ -207,6 +215,7 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
                   {state.queue.filter((item) => platformVisible(item.platform, selection)).map((item) => (
                     <li key={`q-${item.id}`}>
                       <Line platform={item.platform} user={item.user} text={item.text} />
+                      <button type="button" className="ghost" disabled={busy} onClick={() => void run(() => api()!.ttsCommand("remove", item.id))}>Remove</button>
                     </li>
                   ))}
                 </ul>
@@ -364,10 +373,17 @@ function BuiltinFields({
         <label>sentence_silence<input value={sentenceSilence} onChange={(event) => setSentenceSilence(event.target.value)} /></label>
       </div>
       <PathField label="Text card font" value={cardFontPath} onChange={setCardFontPath} kind="font" />
-      <label>
-        Play on this computer too
-        <input value={outputDeviceId} onChange={(event) => setOutputDeviceId(event.target.value)} placeholder="Output device id, or leave empty for the overlay only" />
-      </label>
+      <AlertOutputPicker
+        deviceId={outputDeviceId}
+        onDeviceId={(id) => {
+          setOutputDeviceId(id);
+          void run(() => api()!.saveTtsSettings({ outputDeviceId: id }));
+        }}
+        onTest={(id) => {
+          setOutputDeviceId(id);
+          void run(() => api()!.saveTtsSettings({ outputDeviceId: id }));
+        }}
+      />
       <label>
         Pronunciations
         <textarea value={words} onChange={(event) => setWords(event.target.value)} placeholder={"word=spoken"} rows={4} />
@@ -381,8 +397,32 @@ function BuiltinFields({
         disabled={busy}
         onChange={(events) => void run(() => api()!.saveTtsSettings({ events }))}
       >
-        Read thank-you lines for follows, subs, raids, cheers, redeems, and Super Chats
+        Read selected thank-you lines
       </CheckRow>
+      {(["follow", "sub", "resub", "subgift", "raid", "cheer", "redemption", "superchat"] as const).map((kind) => (
+        <CheckRow
+          key={kind}
+          checked={saved.eventKinds.includes(kind)}
+          disabled={busy}
+          onChange={(on) => {
+            const eventKinds = on ? [...saved.eventKinds, kind] : saved.eventKinds.filter((item) => item !== kind);
+            void run(() => api()!.saveTtsSettings({ events: eventKinds.length > 0, eventKinds }));
+          }}
+        >
+          {kind}
+        </CheckRow>
+      ))}
+      <label>
+        Engine
+        <select
+          value={saved.engine}
+          onChange={(event) => void run(() => api()!.saveTtsSettings({ engine: event.target.value === "system" || event.target.value === "espeak" ? event.target.value : "piper" }))}
+        >
+          <option value="piper">Piper</option>
+          <option value="system">System voice</option>
+          <option value="espeak">espeak-ng</option>
+        </select>
+      </label>
       <CheckRow
         checked={saved.readSubMessage}
         disabled={busy}

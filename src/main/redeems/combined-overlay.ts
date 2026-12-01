@@ -55,7 +55,7 @@ export function buildTtsOverlayPage(prefix = ""): string {
 function ttsLayerMarkup(prefix: string): string {
   const socketPath = overlayAsset(prefix, "/ws/tts");
   const fontPath = overlayAsset(prefix, "/overlay/tts-font");
-  return `<div id="tts-card" style="display:none;position:absolute;left:50%;bottom:12%;transform:translateX(-50%);max-width:70%;color:#fff;font:600 42px var(--tts-font, system-ui, sans-serif);text-align:center;text-shadow:0 2px 6px #000"></div>
+  return `<div id="tts-card" style="display:none;position:absolute;left:50%;top:8%;transform:translateX(-50%);max-width:70%;color:#fff;font:600 42px var(--tts-font, system-ui, sans-serif);text-align:center;text-shadow:0 2px 6px #000"></div>
 <video id="tts-clip" style="display:none;position:absolute;left:50%;top:16%;width:40%;height:40%;object-fit:contain;transform:translateX(-50%);background:transparent" playsinline></video>
 <script>
   const ttsCard = document.getElementById("tts-card");
@@ -76,6 +76,7 @@ function ttsLayerMarkup(prefix: string): string {
     if (message.type === "tts-show") {
       ttsCard.textContent = message.user ? message.user + ": " + message.text : message.text;
       ttsCard.style.display = "block";
+      ttsAudio.volume = typeof message.volume === "number" ? Math.max(0, Math.min(1, message.volume)) : 1;
       ttsAudio.src = message.audio || "";
       const done = function () {
         ttsCard.style.display = "none";

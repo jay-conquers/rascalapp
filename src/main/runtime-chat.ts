@@ -26,7 +26,7 @@ import { overlayAlertMessage } from "../shared/event-frame";
 import { editorRule, planEditorTest } from "../shared/actions-form";
 import { alertClipKind } from "../shared/alert-media";
 import { placementBox, type VideoPlacement } from "../shared/redeems";
-import { addGift, giftLine, parseTtsChatCommand, renderEventLine, shouldSpeakEvent, type GiftBatch } from "../shared/tts-builtin";
+import { addGift, audienceAllows, giftLine, parseTtsChatCommand, renderEventLine, shouldSpeakEvent, type GiftBatch } from "../shared/tts-builtin";
 import { ActionRunner } from "./actions/runner";
 import { TipClient } from "./actions/tip-client";
 import { readBrandEnv } from "../shared/brand";
@@ -297,16 +297,24 @@ export class RuntimeChat extends RuntimeCore {
   private maybeTtsCommand(message: ChatMessage): void {
     if (message.noticeKind || message.deleted) return;
     const parsed = parseTtsChatCommand(message.plainText);
-    if (!parsed) return;
-    const staff = message.badges.some((badge) => badge.kind === "mod" || badge.kind === "broadcaster" || badge.kind === "owner");
-    if (!staff) return;
+    if (!parsed || parsed.kind === "ignore") return;
     const chat = this.host.chat;
     if (!chat) return;
-    if (parsed.kind === "say") {
-      void chat.inject({ platform: message.platform, user: message.displayName || message.username, text: parsed.text });
+    const kinds = message.badges.map((badge) => badge.kind);
+    const staff = kinds.includes("mod") || kinds.includes("broadcaster") || kinds.includes("owner");
+    if (parsed.kind === "skip" || parsed.kind === "clear") {
+      if (!staff) return;
+      void chat.command(parsed.kind);
       return;
     }
-    void chat.command(parsed.kind);
+    if (!audienceAllows(chat.readTts().commandAudience, kinds)) return;
+    if (chat.readTts().blockedUsers.some((name) => name.toLowerCase() === message.username.toLowerCase())) return;
+    void chat.inject({
+      platform: message.platform,
+      user: message.displayName || message.username,
+      text: parsed.text,
+      exempt: kinds.includes("broadcaster") || kinds.includes("owner"),
+    });
   }
 
   private offerAction(message: ChatMessage): void {
@@ -470,9 +478,17 @@ export class RuntimeChat extends RuntimeCore {
     const chat = this.host.chat;
     if (!chat || !message.noticeKind) return;
     const settings = chat.readTts();
-    if (!settings.events) return;
+    if (!settings.events || !settings.eventKinds.includes(message.noticeKind)) return;
+    if (message.noticeKind === "cheer") {
+      const bits = Number(String(message.amount ?? "").replace(/[^\d.]/g, ""));
+      if (!(settings.bitsMin > 0) || !(bits >= settings.bitsMin)) return;
+    }
+    if (message.noticeKind === "superchat") {
+      const amount = Number(String(message.amount ?? "").replace(/[^\d.]/g, ""));
+      if (!(settings.superChatMin > 0) || !(amount >= settings.superChatMin)) return;
+    }
     if (message.noticeKind === "subgift") {
-      const grouped = addGift(this.giftBatches, message.displayName || message.username, message.timestamp, 4000);
+      const grouped = addGift(this.giftBatches, message.displayName || message.username, message.timestamp, settings.giftWindowSec * 1000);
       this.giftBatches = grouped.batches;
       for (const batch of grouped.ready) this.offerEventLine(giftLine(batch), message.platform);
       if (this.giftTimer) clearTimeout(this.giftTimer);
@@ -480,7 +496,17 @@ export class RuntimeChat extends RuntimeCore {
         for (const batch of this.giftBatches) this.offerEventLine(giftLine(batch), message.platform);
         this.giftBatches = [];
         this.giftTimer = null;
-      }, 4000);
+      }, settings.giftWindowSec * 1000);
+      return;
+    }
+    if (message.noticeKind === "raid" && settings.raidDelaySec > 0) {
+      const platform = message.platform;
+      const line = renderEventLine(message.noticeKind, {
+        user: message.displayName || message.username,
+        amount: message.amount ?? "",
+        text: "",
+      });
+      setTimeout(() => this.offerEventLine(line, platform), settings.raidDelaySec * 1000);
       return;
     }
     if (!shouldSpeakEvent({
@@ -495,11 +521,11 @@ export class RuntimeChat extends RuntimeCore {
       amount: message.amount ?? "",
       text: message.noticeKind === "redemption" ? (message.amount || message.plainText) : userText,
     });
-    this.offerEventLine(line, message.platform);
+    this.offerEventLine(line, message.platform, true);
   }
 
-  private offerEventLine(text: string, platform: ChatMessage["platform"]): void {
-    void this.host.chat?.inject({ platform, user: "", text });
+  private offerEventLine(text: string, platform: ChatMessage["platform"], alert = false): void {
+    void this.host.chat?.inject({ platform, user: "", text, alert, exempt: true });
   }
 
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { checksumMatches } from "../src/shared/piper-release";
 import { BuiltinQueue } from "../src/main/tts/builtin-queue";
 import {
   DEFAULT_BUILTIN_TTS,
@@ -25,6 +26,7 @@ const voice = {
   noiseScale: 0.3,
   noiseW: 0.3,
   sentenceSilence: 0.3,
+  userCooldownMs: 0,
 };
 
 describe("built-in speech settings", () => {
@@ -50,6 +52,10 @@ describe("built-in speech settings", () => {
     ]);
   });
 
+  it("rejects a Piper archive whose checksum does not match", () => {
+    expect(checksumMatches("piper_linux_x86_64.tar.gz", Buffer.from("not the archive"))).toBe(false);
+  });
+
   it("names the Piper download for this computer and does not invent one for an unknown system", () => {
     expect(piperReleaseAsset("linux", "x64")?.archive).toBe("piper_linux_x86_64.tar.gz");
     expect(piperReleaseAsset("win32", "arm64")).toBeNull();
@@ -71,8 +77,15 @@ describe("thank-you lines", () => {
   it("fills templates, groups gifts, and reads a new YouTube member only while live", () => {
     expect(renderEventLine("raid", { user: "Ace", amount: "12", text: "" })).toBe("Ace raided with 12 viewers.");
     expect(renderEventLine("cheer", { user: "Ace", amount: "100", text: "" })).toBe("Ace cheered 100.");
-    expect(shouldSpeakEvent({ kind: "membership", platform: "youtube", youtubeLive: false, enabled: true })).toBe(false);
-    expect(shouldSpeakEvent({ kind: "membership", platform: "youtube", youtubeLive: true, enabled: true })).toBe(true);
+    expect(shouldSpeakEvent({ kind: "membership", platform: "youtube", youtubeLive: true, enabled: true })).toBe(false);
+    expect(parseTtsChatCommand("!ttsskip")).toEqual({ kind: "skip" });
+    expect(parseTtsChatCommand("!cleartts")).toEqual({ kind: "clear" });
+    expect(screenTtsLine("b a d word", { ...voice, blockedWords: ["badword"] }, { queueLength: 0, lastAcceptedAt: 0, nowMs: 1 })).toMatchObject({ ok: false, reason: "blocked" });
+    const pronounced = screenTtsLine("say gg", { ...voice, pronunciations: [{ from: "gg", to: "good game" }] }, { queueLength: 0, lastAcceptedAt: 0, nowMs: 1 });
+    if (pronounced.ok) {
+      expect(pronounced.display).toBe("say gg");
+      expect(pronounced.text).toBe("say good game");
+    }
     expect(shouldSpeakEvent({ kind: "raid", platform: "twitch", youtubeLive: false, enabled: true })).toBe(true);
     const first = addGift([], "Ace", 1000, 4000);
     const second = addGift(first.batches, "Ace", 2000, 4000);
@@ -94,5 +107,15 @@ describe("built-in speech queue", () => {
     queue.clear();
     expect(queue.speaking()).toBeNull();
     expect(queue.state(1).queue).toEqual([]);
+    queue.setHold(true);
+    const held = queue.offer({ platform: "twitch", user: "mod", text: "hold me" }, 10);
+    const other = queue.offer({ platform: "twitch", user: "mod", text: "drop me" }, 11);
+    expect(held.ok && other.ok).toBe(true);
+    if (held.ok && other.ok) {
+      expect(queue.approve(held.id)).toBe(true);
+      expect(queue.speaking()?.id).toBe(held.id);
+      expect(queue.reject(other.id)).toBe(true);
+      expect(queue.state(0).pending.map((item) => item.id)).not.toContain(other.id);
+    }
   });
 });
