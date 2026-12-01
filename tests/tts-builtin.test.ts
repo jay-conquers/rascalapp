@@ -12,6 +12,7 @@ import {
   readSpeakerMap,
   renderEventLine,
   screenTtsLine,
+  amountAllows,
   shouldSpeakEvent,
   speakerIdForName,
 } from "../src/shared/tts-builtin";
@@ -78,6 +79,9 @@ describe("thank-you lines", () => {
     expect(renderEventLine("raid", { user: "Ace", amount: "12", text: "" })).toBe("Ace raided with 12 viewers.");
     expect(renderEventLine("cheer", { user: "Ace", amount: "100", text: "" })).toBe("Ace cheered 100.");
     expect(shouldSpeakEvent({ kind: "membership", platform: "youtube", youtubeLive: true, enabled: true })).toBe(false);
+    expect(amountAllows(0, "1")).toBe(true);
+    expect(amountAllows(100, "50")).toBe(false);
+    expect(amountAllows(100, "100")).toBe(true);
     expect(parseTtsChatCommand("!ttsskip")).toEqual({ kind: "skip" });
     expect(parseTtsChatCommand("!cleartts")).toEqual({ kind: "clear" });
     expect(screenTtsLine("b a d word", { ...voice, blockedWords: ["badword"] }, { queueLength: 0, lastAcceptedAt: 0, nowMs: 1 })).toMatchObject({ ok: false, reason: "blocked" });

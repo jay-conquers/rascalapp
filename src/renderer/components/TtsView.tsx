@@ -326,6 +326,12 @@ function BuiltinFields({
   const [outputDeviceId, setOutputDeviceId] = useState(saved.outputDeviceId);
   const [words, setWords] = useState(saved.pronunciations.map((item) => `${item.from}=${item.to}`).join("\n"));
   const [blocked, setBlocked] = useState(saved.blockedWords.join(", "));
+  const [volume, setVolume] = useState(String(saved.volume));
+  const [gainDb, setGainDb] = useState(String(saved.gainDb));
+  const [bitsMin, setBitsMin] = useState(String(saved.bitsMin));
+  const [superChatMin, setSuperChatMin] = useState(String(saved.superChatMin));
+  const [giftWindowSec, setGiftWindowSec] = useState(String(saved.giftWindowSec));
+  const [raidDelaySec, setRaidDelaySec] = useState(String(saved.raidDelaySec));
 
   return (
     <form
@@ -349,6 +355,12 @@ function BuiltinFields({
           outputDeviceId,
           pronunciations,
           blockedWords: blocked.split(",").map((item) => item.trim()).filter(Boolean),
+          volume: Number(volume),
+          gainDb: Number(gainDb),
+          bitsMin: Number(bitsMin),
+          superChatMin: Number(superChatMin),
+          giftWindowSec: Number(giftWindowSec),
+          raidDelaySec: Number(raidDelaySec),
         }));
       }}
     >
@@ -367,10 +379,12 @@ function BuiltinFields({
         )}
       </label>
       <div className="custom-offset">
-        <label>length_scale<input value={lengthScale} onChange={(event) => setLengthScale(event.target.value)} /></label>
-        <label>noise_scale<input value={noiseScale} onChange={(event) => setNoiseScale(event.target.value)} /></label>
-        <label>noise_w<input value={noiseW} onChange={(event) => setNoiseW(event.target.value)} /></label>
-        <label>sentence_silence<input value={sentenceSilence} onChange={(event) => setSentenceSilence(event.target.value)} /></label>
+        <label>Speed (length_scale)<input type="range" min="0.5" max="2" step="0.05" value={lengthScale} onChange={(event) => setLengthScale(event.target.value)} />{lengthScale}</label>
+        <label>Variation (noise_scale)<input type="range" min="0" max="1" step="0.05" value={noiseScale} onChange={(event) => setNoiseScale(event.target.value)} />{noiseScale}</label>
+        <label>Noise<input type="range" min="0" max="1" step="0.05" value={noiseW} onChange={(event) => setNoiseW(event.target.value)} />{noiseW}</label>
+        <label>Pause between sentences<input type="range" min="0" max="2" step="0.05" value={sentenceSilence} onChange={(event) => setSentenceSilence(event.target.value)} />{sentenceSilence}</label>
+        <label>Volume<input type="range" min="0" max="100" step="1" value={volume} onChange={(event) => setVolume(event.target.value)} />{volume}</label>
+        <label>Gain (dB)<input type="range" min="-20" max="20" step="1" value={gainDb} onChange={(event) => setGainDb(event.target.value)} />{gainDb}</label>
       </div>
       <PathField label="Text card font" value={cardFontPath} onChange={setCardFontPath} kind="font" />
       <AlertOutputPicker
@@ -413,6 +427,27 @@ function BuiltinFields({
         </CheckRow>
       ))}
       <label>
+        Who can use !tts
+        <select
+          value={saved.commandAudience}
+          onChange={(event) => {
+            const commandAudience = event.target.value === "subs" || event.target.value === "vips" || event.target.value === "mods" ? event.target.value : "everyone";
+            void run(() => api()!.saveTtsSettings({ commandAudience }));
+          }}
+        >
+          <option value="everyone">Everyone</option>
+          <option value="subs">Subscribers</option>
+          <option value="vips">VIPs</option>
+          <option value="mods">Moderators</option>
+        </select>
+      </label>
+      <div className="custom-offset">
+        <label>Bits minimum<input value={bitsMin} onChange={(event) => setBitsMin(event.target.value)} /></label>
+        <label>Super Chat minimum<input value={superChatMin} onChange={(event) => setSuperChatMin(event.target.value)} /></label>
+        <label>Group gifts within seconds<input value={giftWindowSec} onChange={(event) => setGiftWindowSec(event.target.value)} /></label>
+        <label>Raid delay seconds<input value={raidDelaySec} onChange={(event) => setRaidDelaySec(event.target.value)} /></label>
+      </div>
+      <label>
         Engine
         <select
           value={saved.engine}
@@ -430,7 +465,7 @@ function BuiltinFields({
       >
         Read the subscriber's message
       </CheckRow>
-      <p className="form-note">Gifted subs from the same person in a few seconds are read as one line. A new YouTube member is read only while that channel is live.</p>
+      <p className="form-note">Gifted subs from the same person inside the window are one line. A minimum of 0 reads every cheer or Super Chat. A YouTube membership is not a new subscriber and is not read.</p>
       <p className="form-note">Mods can type !tts skip, !tts clear, or !tts followed by a line. The combined /overlay page plays the audio and shows the card. /overlay/tts is an extra page, not required.</p>
       <button type="submit" className="primary" disabled={busy}>Save built-in voice</button>
     </form>

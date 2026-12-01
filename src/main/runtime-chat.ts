@@ -26,7 +26,7 @@ import { overlayAlertMessage } from "../shared/event-frame";
 import { editorRule, planEditorTest } from "../shared/actions-form";
 import { alertClipKind } from "../shared/alert-media";
 import { placementBox, type VideoPlacement } from "../shared/redeems";
-import { addGift, audienceAllows, giftLine, parseTtsChatCommand, renderEventLine, shouldSpeakEvent, type GiftBatch } from "../shared/tts-builtin";
+import { addGift, amountAllows, audienceAllows, giftLine, parseTtsChatCommand, renderEventLine, shouldSpeakEvent, type GiftBatch } from "../shared/tts-builtin";
 import { ActionRunner } from "./actions/runner";
 import { TipClient } from "./actions/tip-client";
 import { readBrandEnv } from "../shared/brand";
@@ -479,14 +479,8 @@ export class RuntimeChat extends RuntimeCore {
     if (!chat || !message.noticeKind) return;
     const settings = chat.readTts();
     if (!settings.events || !settings.eventKinds.includes(message.noticeKind)) return;
-    if (message.noticeKind === "cheer") {
-      const bits = Number(String(message.amount ?? "").replace(/[^\d.]/g, ""));
-      if (!(settings.bitsMin > 0) || !(bits >= settings.bitsMin)) return;
-    }
-    if (message.noticeKind === "superchat") {
-      const amount = Number(String(message.amount ?? "").replace(/[^\d.]/g, ""));
-      if (!(settings.superChatMin > 0) || !(amount >= settings.superChatMin)) return;
-    }
+    if (message.noticeKind === "cheer" && !amountAllows(settings.bitsMin, message.amount ?? "")) return;
+    if (message.noticeKind === "superchat" && !amountAllows(settings.superChatMin, message.amount ?? "")) return;
     if (message.noticeKind === "subgift") {
       const grouped = addGift(this.giftBatches, message.displayName || message.username, message.timestamp, settings.giftWindowSec * 1000);
       this.giftBatches = grouped.batches;

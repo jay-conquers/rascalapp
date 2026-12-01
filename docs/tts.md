@@ -27,7 +27,7 @@ Thank-you lines are each off until selected. A YouTube membership is not a new s
 
 ## Thank-you lines
 
-Turn on thank-you lines to read a follow, subscription, raid, cheer, channel-point redeem, or Super Chat. Gifted subs from the same person within a few seconds are one line. A new YouTube member is read only while that channel is live. The subscriber's message is optional.
+Turn on thank-you lines to read a follow, subscription, raid, cheer, channel-point redeem, or Super Chat. A minimum of 0 reads every cheer or Super Chat. Gifted subs from the same person within a few seconds are one line. A YouTube membership is not read. The subscriber's message is optional.
 
 ## Shoutout clips
 

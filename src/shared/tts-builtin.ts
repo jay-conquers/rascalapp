@@ -383,6 +383,13 @@ export function renderEventLine(kind: string, fields: { user: string; amount: st
     .trim();
 }
 
+/** A minimum of 0 accepts any amount. A positive minimum drops smaller amounts. */
+export function amountAllows(min: number, amount: string): boolean {
+  if (!(min > 0)) return true;
+  const value = Number(String(amount).replace(/[^\d.]/g, ""));
+  return Number.isFinite(value) && value >= min;
+}
+
 export function shouldSpeakEvent(input: { kind: string; platform: string; youtubeLive: boolean; enabled: boolean }): boolean {
   if (!input.enabled) return false;
   if (input.kind === "membership" || input.kind === "gifted-membership") return false;
