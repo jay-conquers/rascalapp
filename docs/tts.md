@@ -19,11 +19,11 @@ Set the Piper program path and the `.onnx` file. The speaker list is the names i
 - `noise_w` (default 0.3)
 - `sentence_silence` (default 0.3)
 
-The app does not download Piper or the voice in this build. Point the settings at copies you already have. The official Piper 2023.11.14-2 archives are checksummed in the app for a later download step.
+The first time built-in speech is turned on, the app downloads the official Piper 2023.11.14-2 archive for this computer into the app data folder, checks its sha256, and unpacks it. Voices come from the rhasspy/piper-voices list. Search, filter by language or quality, preview, and delete them there. Use a voice file is for a `.onnx` you already have. Slider values already saved stay until Reset to voice defaults.
 
 New installs use built-in speech. If an external service was already chosen, the TTS tab offers a one-time switch.
 
-Thank-you lines are each off until selected. A YouTube membership is not a new subscriber. The live chat feed does not include a free new-subscriber event, so that line is not read.
+Thank-you lines are each off until selected. Each line has its own wording and Twitch, YouTube, and Kick switches. A YouTube membership is not a new subscriber. The live chat feed does not include a free new-subscriber event, so that line is not read. A channel-point reward can be set to Read with TTS so the viewer's text input is spoken. The same step is available on an action.
 
 ## Thank-you lines
 

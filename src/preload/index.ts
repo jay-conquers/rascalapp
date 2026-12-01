@@ -67,6 +67,7 @@ const api: RascalApi = {
   ttsState: () => ipcRenderer.invoke("app:tts-state"),
   ttsCommand: (command, id) => ipcRenderer.invoke("app:tts-command", command, id),
   ttsInject: (payload) => ipcRenderer.invoke("app:tts-inject", payload),
+  ttsLibrary: (op, id) => ipcRenderer.invoke("app:tts-library", op, id),
   saveTtsSettings: (patch) => ipcRenderer.invoke("app:tts-settings", patch),
   botState: () => ipcRenderer.invoke("app:bot-state"),
   botLogin: () => ipcRenderer.invoke("app:bot-login"),

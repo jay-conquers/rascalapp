@@ -83,6 +83,13 @@ export interface ActionWebhookStep {
   body: string;
 }
 
+export interface ActionTtsStep {
+  id: string;
+  type: "tts";
+  /** Spoken line. `{text}` is the viewer's redeem text. */
+  text: string;
+}
+
 export interface ActionFeatureStep {
   id: string;
   type: "feature";
@@ -101,6 +108,7 @@ export type ActionStep =
   | ActionSoundStep
   | ActionAlertStep
   | ActionWebhookStep
+  | ActionTtsStep
   | ActionFeatureStep
   | ActionPreservedStep;
 
@@ -259,6 +267,9 @@ function normalizeStep(value: unknown): ActionStep | null {
       method,
       body: typeof row.body === "string" ? [...row.body].slice(0, ACTION_WEBHOOK_BODY_MAX).join("") : "",
     };
+  }
+  if (row.type === "tts") {
+    return { id, type: "tts", text: sanitizeEventText(row.text, TEMPLATE_MAX) || "{text}" };
   }
   if (row.type === "feature") {
     return { id, type: "feature", feature: sanitizeEventText(row.feature, NAME_MAX) };
@@ -440,6 +451,8 @@ export type PlannedStep =
   | { id: string; type: "alert"; run: true; title: string; durationMs: number; path: string; volume: number; placement?: VideoPlacement }
   | { id: string; type: "webhook"; run: true; url: string; method: ActionWebhookMethod; body: string }
   | { id: string; type: "webhook"; run: false; reason: "bad-url" }
+  | { id: string; type: "tts"; run: true; text: string }
+  | { id: string; type: "tts"; run: false; reason: "empty" }
   | { id: string; type: "feature"; run: false; feature: string }
   | { id: string; type: string; run: false };
 
@@ -548,6 +561,11 @@ function planSteps(rule: ActionRule, event: StreamEvent, sound: { volume: number
       if (!url) return { id: step.id, type: "webhook", run: false, reason: "bad-url" };
       const body = step.method === "GET" ? "" : step.body.trim() ? fillActionPlaceholders(step.body, event) : actionWebhookPayload(event);
       return { id: step.id, type: "webhook", run: true, url, method: step.method, body };
+    }
+    if (step.type === "tts" && !("preserved" in step)) {
+      const text = fillActionPlaceholders(step.text || "{text}", event).trim();
+      if (!text) return { id: step.id, type: "tts", run: false, reason: "empty" };
+      return { id: step.id, type: "tts", run: true, text };
     }
     if (step.type === "feature" && !("preserved" in step)) {
       return { id: step.id, type: "feature", run: false, feature: step.feature };

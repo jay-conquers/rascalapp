@@ -18,6 +18,7 @@ import { redactError } from "../../shared/redact";
 import type { AppContext } from "../stages/types";
 import type { TwitchReward } from "../twitch/helix";
 import { chatFromRedemption } from "../../shared/parsers/eventsub-events";
+import { redeemSpeechText } from "../../shared/tts-builtin";
 import { EventSubClient, type EventSubRedemption } from "./eventsub";
 import { buildAlertsPage, overlayHelloMessage } from "./overlay-page";
 import { AlertQueue, type AlertJob } from "./queue";
@@ -306,7 +307,11 @@ export class RedeemEngine {
     const reward = this.rewards.find((item) => item.id === rewardId);
     const stored = this.data.mappings.find((item) => item.rewardId === rewardId) ?? (reward ? this.mappingFor(reward) : null);
     const mapping = draft ? normalizeMapping({ ...stored, ...draft, rewardId: draft.rewardId || rewardId }) : stored;
-    if (!mapping || mapping.action === "none") throw new Error("Choose video or sound before testing.");
+    if (!mapping || mapping.action === "none") throw new Error("Choose video, sound, or Read with TTS before testing.");
+    if (mapping.action === "tts") {
+      void this.ctx.host.chat?.inject({ platform: "twitch", user: "test", text: "This is a test of the reward." });
+      return;
+    }
     if (!mapping.filePath) throw new Error("Choose a file first. Sounds can stay empty until you add them.");
     if (!this.ctx.host.media.exists(mapping.filePath)) throw new Error("That file is not on disk.");
     this.enqueue({
@@ -422,6 +427,13 @@ export class RedeemEngine {
       saveRedeemFile(this.file, this.data, this.ctx.host.files);
     }
     if (!mapping || !mapping.enabled || mapping.action === "none") {
+      if (owned) void this.fulfill(redemption.rewardId, redemption.redemptionId);
+      return;
+    }
+    if (mapping.action === "tts") {
+      const text = redeemSpeechText(mapping.action, redemption.userInput);
+      if (!text) this.emit({ type: "toast", tone: "error", text: "That redeem had no text to read." });
+      else void this.ctx.host.chat?.inject({ platform: "twitch", user: redemption.userName, text });
       if (owned) void this.fulfill(redemption.rewardId, redemption.redemptionId);
       return;
     }

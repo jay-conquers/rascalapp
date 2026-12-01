@@ -187,8 +187,12 @@ function RewardEditor({
           <option value="none">None</option>
           <option value="video">Play video</option>
           <option value="sound">Play sound</option>
+          <option value="tts">Read with TTS</option>
         </select>
       </label>
+      {mapping.action === "tts" ? (
+        <p className="form-note">The viewer's text input is read aloud. The reward needs a text field on Twitch.</p>
+      ) : (
       <label>
         File
         <span className="file-row">
@@ -215,6 +219,7 @@ function RewardEditor({
           ) : null}
         </span>
       </label>
+      )}
       {mapping.action === "video" && (
         <PlacementControls
           placement={mapping.placement ?? DEFAULT_VIDEO_PLACEMENT}

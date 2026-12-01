@@ -21,26 +21,50 @@ export async function synthesizeLine(text: string, settings: BuiltinTtsSettings)
   return speakEspeak(text);
 }
 
+/** Windows reads the line from stdin so the text is never part of the PowerShell script. */
+export const WINDOWS_SPEECH_SCRIPT = [
+  "$ErrorActionPreference = 'Stop'",
+  "Add-Type -AssemblyName System.Speech",
+  "$synth = New-Object System.Speech.Synthesis.SpeechSynthesizer",
+  "$synth.SetOutputToWaveFile($env:RASCAL_TTS_WAV)",
+  "$reader = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), [Text.Encoding]::UTF8)",
+  "$synth.Speak($reader.ReadToEnd())",
+  "$synth.Dispose()",
+].join("\n");
+
+export function systemSpeechCommand(platform: NodeJS.Platform, wavPath: string, text: string): { bin: string; args: string[]; stdin: string; output: string; env?: Record<string, string> } | null {
+  if (platform === "win32") {
+    return {
+      bin: "powershell.exe",
+      args: ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_SPEECH_SCRIPT],
+      stdin: text,
+      output: wavPath,
+      env: { RASCAL_TTS_WAV: wavPath },
+    };
+  }
+  if (platform === "darwin") {
+    const output = wavPath.replace(/\.wav$/, ".aiff");
+    return { bin: "say", args: ["-o", output, text], stdin: "", output };
+  }
+  if (platform === "linux") return { bin: "spd-say", args: ["-w", "-e", wavPath, text], stdin: "", output: wavPath };
+  return null;
+}
+
 async function speakSystem(text: string): Promise<{ wav: Buffer } | { error: string }> {
   const output = path.join(os.tmpdir(), `rascal-tts-system-${process.pid}-${Date.now()}.wav`);
-  const command = process.platform === "darwin"
-    ? { bin: "say", args: ["-o", output.replace(/\.wav$/, ".aiff"), text] }
-    : process.platform === "win32"
-      ? null
-      : { bin: "spd-say", args: ["-w", "-e", output, text] };
+  const command = systemSpeechCommand(process.platform, output, text);
   if (!command) return { error: "This system voice cannot write a file for the overlay." };
-  const run = await runProcess(command.bin, command.args, "");
+  const run = await runProcess(command.bin, command.args, command.stdin, command.env);
   if (run.error) return { error: "System voice is not available." };
-  const produced = process.platform === "darwin" ? output.replace(/\.wav$/, ".aiff") : output;
   try {
-    const wav = fs.readFileSync(produced);
+    const wav = fs.readFileSync(command.output);
     if (wav.length < 44) return { error: "System voice did not write audio." };
     return { wav };
   } catch {
     return { error: "System voice did not write audio." };
   } finally {
     fs.rmSync(output, { force: true });
-    if (process.platform === "darwin") fs.rmSync(output.replace(/\.wav$/, ".aiff"), { force: true });
+    fs.rmSync(command.output, { force: true });
   }
 }
 
@@ -91,11 +115,11 @@ function readModelJson(modelPath: string): unknown {
   }
 }
 
-function runProcess(bin: string, args: string[], text: string): Promise<{ error: string }> {
+function runProcess(bin: string, args: string[], text: string, env?: Record<string, string>): Promise<{ error: string }> {
   return new Promise((resolve) => {
     let child;
     try {
-      child = spawn(bin, args, { stdio: ["pipe", "ignore", "pipe"] });
+      child = spawn(bin, args, { stdio: ["pipe", "ignore", "pipe"], env: env ? { ...process.env, ...env } : process.env });
     } catch {
       resolve({ error: "missing" });
       return;

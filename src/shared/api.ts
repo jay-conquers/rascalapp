@@ -6,6 +6,7 @@ import type { ImportApplyResult, ImportPreview } from "../../packages/bot/src/im
 import type { KickDeskState } from "./kick/desk-state";
 import type { YoutubeDeskState } from "./youtube/desk-state";
 import type { TtsPanel } from "./tts";
+import type { BuiltinTtsSettings } from "./tts-builtin";
 import type { FeedToggles } from "./feed-toggles";
 import type { SendTargets } from "./send-targets";
 import type { ChatAlertSettings } from "./chat-alert";
@@ -97,6 +98,7 @@ export interface RascalApi {
   ttsState(): Promise<TtsPanel>;
   ttsCommand(command: string, id?: string): Promise<TtsPanel>;
   ttsInject(payload: { platform?: string; user?: string; text?: string }): Promise<TtsPanel>;
+  ttsLibrary(op: string, id?: string): Promise<TtsPanel>;
   saveTtsSettings(patch: {
     baseUrl?: string;
     shortcuts?: boolean;
@@ -129,6 +131,9 @@ export interface RascalApi {
     commandAudience?: "everyone" | "subs" | "vips" | "mods";
     engine?: "piper" | "system" | "espeak";
     blockedUsers?: string[];
+    scalesCustom?: boolean;
+    templates?: BuiltinTtsSettings["templates"];
+    triggerPlatforms?: BuiltinTtsSettings["triggerPlatforms"];
   }): Promise<TtsPanel>;
   botState(): Promise<BotSnapshot>;
   botLogin(): Promise<BotSnapshot>;

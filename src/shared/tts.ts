@@ -43,6 +43,23 @@ export interface TtsShortcutState {
   detail: string;
 }
 
+export interface TtsLibraryView {
+  phase: "idle" | "downloading" | "checking" | "extracting" | "ready" | "error";
+  received: number;
+  total: number;
+  message: string;
+  installed: { id: string; label: string }[];
+}
+
+export interface TtsVoiceChoice {
+  id: string;
+  name: string;
+  language: string;
+  languageName: string;
+  quality: string;
+  speakers: string[];
+}
+
 export interface TtsPanel {
   baseUrl: string;
   ok: boolean;
@@ -52,6 +69,8 @@ export interface TtsPanel {
   mode: BuiltinTtsSettings["mode"];
   builtin: BuiltinTtsSettings;
   speakers: string[];
+  library: TtsLibraryView;
+  catalog: TtsVoiceChoice[];
 }
 
 export function parseTtsState(value: unknown): TtsState | null {

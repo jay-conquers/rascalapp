@@ -34,7 +34,7 @@ export const ACTION_KIND_LABELS: Record<StreamEventKind, string> = {
 
 export interface EditorStep {
   id: string;
-  type: "chat" | "sound" | "alert" | "webhook" | "preserved";
+  type: "chat" | "sound" | "alert" | "webhook" | "tts" | "preserved";
   text: string;
   platforms: string[];
   path: string;
@@ -65,11 +65,11 @@ export interface EditorRule {
   steps: EditorStep[];
 }
 
-export function emptyStep(type: "chat" | "sound" | "alert" | "webhook"): EditorStep {
+export function emptyStep(type: "chat" | "sound" | "alert" | "webhook" | "tts"): EditorStep {
   return {
     id: `step-${Math.random().toString(36).slice(2, 8)}`,
     type,
-    text: type === "chat" ? "Thanks {user}" : "",
+    text: type === "chat" ? "Thanks {user}" : type === "tts" ? "{text}" : "",
     platforms: [],
     path: "",
     volume: 70,
@@ -147,6 +147,7 @@ export function rulesFromFile(config: ActionsFile): EditorRule[] {
       if (step.type === "webhook") {
         return { ...base, type: "webhook", url: step.url, method: step.method, body: step.body };
       }
+      if (step.type === "tts") return { ...base, type: "tts", text: step.text || "{text}" };
       return { ...base, type: "preserved", preservedType: step.type, title: "Kept from this file" };
     }),
   }));
@@ -192,6 +193,7 @@ export function validateRules(rules: readonly EditorRule[], options?: { allowPri
         if (!Number.isInteger(seconds) || seconds < 1 || seconds > 30) errors.push("Max seconds must be a whole number from 1 to 30.");
         if (step.path.trim() && !alertClipKind(step.path)) errors.push("Choose a local audio, image, or video file for the alert.");
       }
+      if (step.type === "tts" && !step.text.trim()) errors.push("A Read with TTS step needs text. Use {text} for the viewer's input.");
       if (step.type === "webhook") {
         const problem = webhookUrlProblem(step.url, options?.allowPrivateHttp === true);
         if (problem) errors.push(problem);
@@ -247,6 +249,7 @@ export function storedRule(rule: EditorRule, raw: Record<string, unknown> | null
       if (step.type === "webhook") {
         return { ...kept, id: step.id, type: "webhook", url: step.url.trim(), method: step.method, body: step.body };
       }
+      if (step.type === "tts") return { ...kept, id: step.id, type: "tts", text: step.text.trim() || "{text}" };
       const seconds = step.seconds.trim() ? Number(step.seconds) : 5;
       const kind = alertClipKind(step.path);
       const alert: Record<string, unknown> = {
@@ -331,7 +334,7 @@ export function actionNotices(rule: EditorRule, bot: ActionBotFacts | null): str
 }
 
 export interface EditorTestOp {
-  type: "sound" | "alert" | "chat" | "webhook";
+  type: "sound" | "alert" | "chat" | "webhook" | "tts";
   path: string;
   volume: number;
   durationMs: number;
@@ -382,6 +385,10 @@ export function planEditorTest(rule: EditorRule): { error: string; ops: EditorTe
         url: step.url.trim(),
         method: step.method,
       });
+    }
+    if (step.type === "tts") {
+      const text = fillActionPlaceholders(step.text || "{text}", { ...sample, text: sample.text || "hello" }).trim();
+      ops.push({ type: "tts", path: "", volume: 0, durationMs: 0, title: "", text: text || "This is a test of the reward.", platforms: [], url: "", method: "POST" });
     }
     if (step.type === "chat" && rule.allowTest) {
       const line = interpolateActionChat(step.text, sample);

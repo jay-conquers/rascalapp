@@ -7,6 +7,7 @@ import { jsonObject } from "../shared/record";
 import { clampVolume, normalizePlacement, type ImportedMapping, type RedeemMapping, type RedeemSnapshot, type TwitchRewardRef } from "../shared/redeems";
 import type { ChatOverlayFile } from "../shared/chat-overlay";
 import type { TtsPanel } from "../shared/tts";
+import type { BuiltinTtsSettings } from "../shared/tts-builtin";
 import type { ShortcutHooks } from "./stages/chat";
 import { startStages, stopStages } from "./stages";
 import { overlayEndpoint } from "../shared/overlay-address";
@@ -183,6 +184,10 @@ export class Runtime extends RuntimeBot {
     return this.chat().inject(payload);
   }
 
+  ttsLibrary(op: string, id = ""): Promise<TtsPanel> {
+    return this.chat().libraryOp(op, id);
+  }
+
 
   saveTtsSettings(patch: unknown): Promise<TtsPanel> {
     const row = patch && typeof patch === "object" ? (patch as Record<string, unknown>) : {};
@@ -219,6 +224,9 @@ export class Runtime extends RuntimeBot {
       commandAudience: row.commandAudience === "everyone" || row.commandAudience === "subs" || row.commandAudience === "vips" || row.commandAudience === "mods" ? row.commandAudience : undefined,
       engine: row.engine === "piper" || row.engine === "system" || row.engine === "espeak" ? row.engine : undefined,
       blockedUsers: Array.isArray(row.blockedUsers) ? row.blockedUsers.filter((item): item is string => typeof item === "string") : undefined,
+      scalesCustom: typeof row.scalesCustom === "boolean" ? row.scalesCustom : undefined,
+      templates: row.templates && typeof row.templates === "object" ? row.templates as BuiltinTtsSettings["templates"] : undefined,
+      triggerPlatforms: row.triggerPlatforms && typeof row.triggerPlatforms === "object" ? row.triggerPlatforms as BuiltinTtsSettings["triggerPlatforms"] : undefined,
     });
     return this.chat().panel();
   }

@@ -1,4 +1,4 @@
-export type RedeemAction = "none" | "video" | "sound";
+export type RedeemAction = "none" | "video" | "sound" | "tts";
 
 export const PLACEMENT_PRESETS = [
   "center",
