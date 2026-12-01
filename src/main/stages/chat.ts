@@ -212,6 +212,10 @@ export class ChatOverlayEngine {
     return this.replace({ ...this.data, presets });
   }
 
+  readTts(): BuiltinTtsSettings {
+    return this.speech.read();
+  }
+
   saveTts(patch: { baseUrl?: string; shortcuts?: boolean } & Partial<BuiltinTtsSettings>): ChatOverlayFile {
     const next = { ...this.data };
     if (typeof patch.baseUrl === "string") next.ttsBaseUrl = parseTtsBaseUrl(patch.baseUrl);

@@ -205,6 +205,8 @@ export class Runtime extends RuntimeBot {
       maxQueue: number(row.maxQueue),
       cooldownMs: number(row.cooldownMs),
       blockedWords: Array.isArray(row.blockedWords) ? row.blockedWords.filter((item): item is string => typeof item === "string") : undefined,
+      events: typeof row.events === "boolean" ? row.events : undefined,
+      readSubMessage: typeof row.readSubMessage === "boolean" ? row.readSubMessage : undefined,
     });
     return this.chat().panel();
   }

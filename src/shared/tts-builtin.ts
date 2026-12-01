@@ -24,6 +24,10 @@ export interface BuiltinTtsSettings {
   maxQueue: number;
   cooldownMs: number;
   blockedWords: string[];
+  /** Speak follow, sub, raid, cheer, redeem, and Super Chat lines. */
+  events: boolean;
+  /** Include the subscriber's own message when one was sent. */
+  readSubMessage: boolean;
 }
 
 export const DEFAULT_BUILTIN_TTS: BuiltinTtsSettings = {
@@ -42,6 +46,8 @@ export const DEFAULT_BUILTIN_TTS: BuiltinTtsSettings = {
   maxQueue: 20,
   cooldownMs: 0,
   blockedWords: [],
+  events: false,
+  readSubMessage: true,
 };
 
 export function normalizeBuiltinTts(value: unknown): BuiltinTtsSettings {
@@ -62,6 +68,8 @@ export function normalizeBuiltinTts(value: unknown): BuiltinTtsSettings {
     maxQueue: clampInt(row.maxQueue, 1, 100, DEFAULT_BUILTIN_TTS.maxQueue),
     cooldownMs: clampInt(row.cooldownMs, 0, 120_000, DEFAULT_BUILTIN_TTS.cooldownMs),
     blockedWords: readWords(row.blockedWords),
+    events: row.events === true,
+    readSubMessage: row.readSubMessage !== false,
   };
 }
 
@@ -223,6 +231,55 @@ function clampInt(value: unknown, min: number, max: number, fallback: number): n
   const numeric = typeof value === "number" ? value : Number(value);
   if (!Number.isInteger(numeric)) return fallback;
   return Math.max(min, Math.min(max, numeric));
+}
+
+export const EVENT_TEMPLATES: Record<string, string> = {
+  follow: "{user} followed.",
+  sub: "{user} subscribed.",
+  resub: "{user} subscribed again.",
+  subgift: "{user} gifted a sub.",
+  raid: "{user} raided with {amount} viewers.",
+  cheer: "{user} cheered {amount}.",
+  superchat: "{user} sent a Super Chat.",
+  redemption: "{user} redeemed {text}.",
+  membership: "{user} became a member.",
+};
+
+export function renderEventLine(kind: string, fields: { user: string; amount: string; text: string }): string {
+  const template = EVENT_TEMPLATES[kind] ?? "{user}.";
+  return template
+    .replaceAll("{user}", fields.user || "Someone")
+    .replaceAll("{amount}", fields.amount || "")
+    .replaceAll("{text}", fields.text || "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function shouldSpeakEvent(input: { kind: string; platform: string; youtubeLive: boolean; enabled: boolean }): boolean {
+  if (!input.enabled) return false;
+  if (!EVENT_TEMPLATES[input.kind]) return false;
+  if (input.platform === "youtube" && (input.kind === "membership" || input.kind === "sub") && !input.youtubeLive) return false;
+  return true;
+}
+
+export interface GiftBatch {
+  user: string;
+  count: number;
+  at: number;
+}
+
+/** Group gifted subs from the same person that arrive inside the window. */
+export function addGift(batches: GiftBatch[], user: string, now: number, windowMs: number): { batches: GiftBatch[]; ready: GiftBatch[] } {
+  const ready = batches.filter((batch) => now - batch.at >= windowMs);
+  const open = batches.filter((batch) => now - batch.at < windowMs).map((batch) => ({ ...batch }));
+  const existing = open.find((batch) => batch.user.toLowerCase() === user.toLowerCase());
+  if (existing) existing.count += 1;
+  else open.push({ user, count: 1, at: now });
+  return { batches: open, ready };
+}
+
+export function giftLine(batch: GiftBatch): string {
+  return batch.count === 1 ? `${batch.user} gifted a sub.` : `${batch.user} gifted ${batch.count} subs.`;
 }
 
 function escapeRegExp(value: string): string {
