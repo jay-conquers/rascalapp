@@ -210,6 +210,13 @@ export class Helix {
     );
   }
 
+  async deleteCustomReward(broadcasterId: string, rewardId: string): Promise<void> {
+    await this.request(
+      "DELETE",
+      `/channel_points/custom_rewards?broadcaster_id=${encodeURIComponent(broadcasterId)}&id=${encodeURIComponent(rewardId)}`,
+    );
+  }
+
   async fulfillRedemption(broadcasterId: string, rewardId: string, redemptionId: string): Promise<void> {
     await this.request(
       "PATCH",

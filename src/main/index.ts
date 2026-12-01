@@ -276,6 +276,18 @@ function registerIpc(runtime: Runtime): void {
       return runtime.createReward(title, cost);
     }),
   );
+  ipcMain.handle("app:redeems-delete", (_event, rewardId: unknown, title: unknown) =>
+    guard(() => {
+      if (typeof rewardId !== "string" || typeof title !== "string") throw new Error("Missing reward.");
+      return runtime.deleteReward(rewardId, title);
+    }),
+  );
+  ipcMain.handle("app:redeems-restore", (_event, rewardId: unknown) =>
+    guard(() => {
+      if (typeof rewardId !== "string") throw new Error("Missing reward.");
+      return runtime.restoreHiddenReward(rewardId);
+    }),
+  );
   ipcMain.handle("app:redeems-update", (_event, rewardId: unknown, patch: unknown) =>
     guard(() => {
       if (typeof rewardId !== "string") throw new Error("Missing reward.");

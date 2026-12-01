@@ -45,4 +45,4 @@ The top bar lists Redeems, Stream info, Chat overlay, TTS, and Bot. Chat is the 
 
 Hiding a panel removes its button. If that panel is open, the desk returns to Chat. The bot, platform connections, and overlays keep running. The headless bot does not read `tabs`.
 
-Redeems is also hidden while Twitch is off in the platform picker. Turning Twitch off does not add Redeems to `tabs.hidden`. Turning Twitch back on shows Redeems again, unless the user hid it under Tabs.
+Redeems is also hidden while Twitch is off in the platform picker. Turning Twitch off does not add Redeems to `tabs.hidden`. Turning Twitch back on shows Redeems again, unless the user hid it under Tabs. Delete on a reward this app created removes it on Twitch and from the app. Delete on any other row removes it from the app only. Those Twitch ids are stored in `redeems.json` and stay off the list after refresh or import until Show again.

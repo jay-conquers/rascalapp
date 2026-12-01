@@ -148,7 +148,7 @@ export class RedeemEngine {
 
   snapshot(): RedeemSnapshot {
     const auth = this.ctx.auth.state();
-    const rows = this.rewards.map((reward) => ({
+    const rows = this.rewards.filter((reward) => !this.isHidden(reward.id)).map((reward) => ({
       id: reward.id,
       title: reward.title,
       cost: reward.cost,
@@ -158,6 +158,7 @@ export class RedeemEngine {
       mapping: this.mappingFor(reward),
     }));
     for (const mapping of this.data.mappings) {
+      if (mapping.rewardId && this.isHidden(mapping.rewardId)) continue;
       if (mapping.rewardId && rows.some((row) => row.id === mapping.rewardId)) continue;
       if (rows.some((row) => sameTitle(row.title, mapping.title))) continue;
       rows.push({
@@ -181,6 +182,7 @@ export class RedeemEngine {
       staleOverlay: this.staleOverlay,
       soundFolder: this.data.soundFolder,
       rewards: rows,
+      hidden: this.hiddenList(),
       queue: this.queue.snapshot(),
     };
   }
@@ -241,11 +243,52 @@ export class RedeemEngine {
   }
 
   /**
+   * A reward this app created is deleted on Twitch first. Anything else is removed
+   * from the app only, and a Twitch id is remembered so refresh does not bring it back.
+   */
+  async deleteReward(rewardId: string, title: string): Promise<RedeemSnapshot> {
+    const id = rewardId.trim();
+    const name = title.trim();
+    if (id && this.manageable.has(id)) {
+      this.requireManage();
+      const user = this.requireUser();
+      await this.ctx.helix.deleteCustomReward(user.userId, id);
+      this.removeMapping(id, name);
+      this.rewards = this.rewards.filter((reward) => reward.id !== id);
+      this.manageable.delete(id);
+    } else if (id) {
+      this.removeMapping(id, name);
+      this.rememberHidden(id, name || id);
+    } else if (name) {
+      const index = this.data.mappings.findIndex((item) => !item.rewardId && sameTitle(item.title, name));
+      if (index < 0) throw new Error("That redeem is not in the app.");
+      this.data.mappings.splice(index, 1);
+    } else {
+      throw new Error("That redeem is not in the app.");
+    }
+    saveRedeemFile(this.file, this.data, this.ctx.host.files);
+    this.forgetQueued(id);
+    this.publish();
+    return this.snapshot();
+  }
+
+  /** Put a hidden Twitch reward back on the list. Twitch itself is unchanged. */
+  restoreHiddenReward(rewardId: string): Promise<RedeemSnapshot> {
+    const id = rewardId.trim();
+    this.data.hidden = this.hiddenList().filter((item) => item.id !== id);
+    saveRedeemFile(this.file, this.data, this.ctx.host.files);
+    this.publish();
+    return Promise.resolve(this.snapshot());
+  }
+
+  /**
    * Write a confirmed import. Existing file paths stay. Nothing is written when the plan does not change.
    */
   applyImported(effects: ImportedMapping[], twitch: TwitchRewardRef[]): { added: number; filled: number; left: number } {
-    const known = this.rewards.map((reward) => ({ id: reward.id, title: reward.title }));
-    const planned = planRewardImport(this.data.mappings, effects, twitch, known);
+    const known = this.rewards.filter((reward) => !this.isHidden(reward.id)).map((reward) => ({ id: reward.id, title: reward.title }));
+    const visibleTwitch = twitch.filter((reward) => !this.isHidden(reward.id));
+    const visibleEffects = effects.filter((effect) => !effect.twitchId || !this.isHidden(effect.twitchId));
+    const planned = planRewardImport(this.data.mappings, visibleEffects, visibleTwitch, known);
     if (!planned.changed) return { added: planned.added, filled: planned.filled, left: planned.left };
     const previous = this.data.mappings;
     this.data.mappings = planned.mappings;
@@ -347,6 +390,7 @@ export class RedeemEngine {
     this.manageable = new Set(owned.map((reward) => reward.id));
     let changed = false;
     for (const reward of all) {
+      if (this.isHidden(reward.id)) continue;
       const byTitle = this.data.mappings.find((item) => !item.rewardId && sameTitle(item.title, reward.title));
       if (byTitle) {
         byTitle.rewardId = reward.id;
@@ -517,6 +561,33 @@ export class RedeemEngine {
       "Cache-Control": "no-store",
     });
     this.ctx.host.media.stream(mapping.filePath).pipe(res);
+  }
+
+  private hiddenList(): { id: string; title: string }[] {
+    return this.data.hidden ?? [];
+  }
+
+  private isHidden(id: string): boolean {
+    return !!id && this.hiddenList().some((item) => item.id === id);
+  }
+
+  private rememberHidden(id: string, title: string): void {
+    if (this.isHidden(id)) return;
+    this.data.hidden = [...this.hiddenList(), { id, title }];
+  }
+
+  private removeMapping(id: string, title: string): void {
+    this.data.mappings = this.data.mappings.filter(
+      (item) => item.rewardId !== id && !(title && !item.rewardId && sameTitle(item.title, title)),
+    );
+  }
+
+  private forgetQueued(rewardId: string): void {
+    if (!rewardId) return;
+    this.queue.dropPending(rewardId);
+    if (this.queue.current?.rewardId !== rewardId) return;
+    this.queue.skip();
+    this.haltAndContinue();
   }
 
   private mappingFor(reward: TwitchReward): RedeemMapping {

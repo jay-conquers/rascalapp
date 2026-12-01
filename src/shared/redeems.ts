@@ -67,6 +67,12 @@ export interface AlertView {
   userName: string;
 }
 
+/** A Twitch reward id the user removed from this app. Refresh and import leave it out until they show it again. */
+export interface HiddenReward {
+  id: string;
+  title: string;
+}
+
 export interface RewardRow {
   id: string;
   title: string;
@@ -88,6 +94,8 @@ export interface RedeemSnapshot {
   staleOverlay: boolean;
   soundFolder: string;
   rewards: RewardRow[];
+  /** Rewards kept off the list. Show again removes an id from this list. */
+  hidden: HiddenReward[];
   queue: { current: AlertView | null; pending: AlertView[] };
 }
 

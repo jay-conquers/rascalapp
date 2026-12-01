@@ -77,6 +77,14 @@ export class Runtime extends RuntimeBot {
     return this.engine().updateTwitchReward(rewardId, patch);
   }
 
+  deleteReward(rewardId: string, title: string): Promise<RedeemSnapshot> {
+    return this.engine().deleteReward(rewardId, title);
+  }
+
+  restoreHiddenReward(rewardId: string): Promise<RedeemSnapshot> {
+    return this.engine().restoreHiddenReward(rewardId);
+  }
+
 
   importTwitchPreview(): Promise<ImportPreview> {
     return previewTwitchLogin(this.auth.state(), (userId) => this.helix.listCustomRewards(userId, false));
