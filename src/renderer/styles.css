@@ -358,6 +358,7 @@ img { max-width: 100%; }
   position: fixed;
   z-index: 30;
   width: 232px;
+  max-width: calc(100vw - 16px);
   padding: 8px;
   background: var(--bg-raise);
   border: 1px solid var(--line);
@@ -365,13 +366,18 @@ img { max-width: 100%; }
   box-shadow: var(--shadow);
   display: grid;
   gap: 4px;
+  overflow-wrap: anywhere;
 }
 .mod-menu-title {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
   margin: 0 2px 4px;
+  min-width: 0;
   font-weight: 700;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .mod-menu-title span, .mod-note, .mod-caveat { color: var(--faint); font-size: 12px; font-weight: 600; }
 .mod-menu button, .mention-list button {
@@ -391,8 +397,13 @@ img { max-width: 100%; }
   border-radius: 8px;
   padding: 6px 8px;
 }
-.mod-confirm { display: grid; }
-.mod-confirm p, .mod-note { margin: 0; }
+.mod-confirm { display: grid; min-width: 0; }
+.mod-confirm p, .mod-note {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
 .mod-caveat { margin: 6px 0 0; }
 .mention-list {
   position: absolute;

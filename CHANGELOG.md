@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A long name stays inside the moderation menu, including the ban confirmation.
+- Approve and Reject on a held speech line use the id the queue sent, including a numeric id.
+
 ## 0.16.0
 
 Internal groundwork for a future web dashboard, and a portal permission change.

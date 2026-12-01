@@ -98,10 +98,16 @@ function asItems(value: unknown): TtsItem[] {
   return items;
 }
 
+function itemId(value: unknown, index: number): string {
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (typeof value === "string" && value.trim()) return value.trim();
+  return String(index);
+}
+
 function asItem(value: unknown, index: number): TtsItem | null {
   const row = asRecord(value);
   if (!row) return null;
-  const id = typeof row.id === "string" && row.id.trim() ? row.id.trim() : String(index);
+  const id = itemId(row.id, index);
   return {
     id,
     platform: text(row.platform),
