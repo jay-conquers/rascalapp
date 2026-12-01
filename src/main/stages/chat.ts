@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import type { ServerResponse } from "node:http";
 import type { ChatOverlayFile } from "../../shared/chat-overlay";
@@ -15,10 +16,13 @@ import {
 import type { TtsPanel } from "../../shared/tts";
 import { writePrivateJson } from "../../shared/private-file";
 import { overlayHelloMessage } from "../redeems/overlay-page";
-import { buildCombinedOverlay, overlayLayer } from "../redeems/combined-overlay";
+import { buildCombinedOverlay, buildTtsOverlayPage, overlayLayer } from "../redeems/combined-overlay";
 import { buildChatOverlayPage } from "../chat/page";
 import type { AppContext, StageModule } from "./types";
 import { TtsClient } from "../tts/client";
+import { BuiltinSpeech, fontFileAllowed } from "../tts/builtin";
+import { overlayAsset } from "../../shared/overlay-address";
+import type { BuiltinTtsSettings } from "../../shared/tts-builtin";
 
 export interface ShortcutHooks {
   status(): { supported: boolean; detail: string };
@@ -35,9 +39,12 @@ export class ChatOverlayEngine {
   private unsubscribe: (() => void) | null = null;
   private removeOpen: (() => void) | null = null;
   private removeClose: (() => void) | null = null;
+  private removeText: (() => void) | null = null;
   private shortcutNote = "Global shortcuts are off.";
   private shortcutSupported = true;
   private readonly tts: TtsClient;
+  private readonly speech: BuiltinSpeech;
+  private readonly clips = new Map<string, Buffer>();
 
   constructor(
     private readonly ctx: AppContext,
@@ -47,6 +54,19 @@ export class ChatOverlayEngine {
     this.data = this.read();
     this.page = buildChatOverlayPage(ctx.version);
     this.tts = new TtsClient(() => this.data.ttsBaseUrl, fetchImpl);
+    this.speech = new BuiltinSpeech(path.dirname(ctx.settings.file), {
+      broadcast: (event) => this.ctx.server.broadcast(event, "/ws/tts"),
+      overlayCount: () => this.ctx.server.clientCount("/ws/tts"),
+      holdWav: (id, wav) => {
+        this.clips.set(id, wav);
+        if (this.clips.size > 20) {
+          const oldest = this.clips.keys().next().value;
+          if (oldest) this.clips.delete(oldest);
+        }
+      },
+      playLocal: (deviceId, wav) => this.ctx.emit({ type: "tts-play-local", deviceId, wavBase64: wav.toString("base64") }),
+      audioPath: (id) => overlayAsset("", `/overlay/tts-audio/${id}`),
+    });
   }
 
   get overlayHash(): string {
@@ -77,6 +97,38 @@ export class ChatOverlayEngine {
         }),
       );
     });
+    server.registerRoute("GET", "/overlay/tts", (_req, res) => {
+      sendPage(res, buildTtsOverlayPage(""));
+    });
+    server.registerPrefix("GET", "/overlay/tts-audio/", (_req, res, url) => {
+      const id = decodeURIComponent(url.pathname.slice("/overlay/tts-audio/".length));
+      const wav = this.clips.get(id);
+      if (!wav) {
+        res.writeHead(404);
+        res.end();
+        return;
+      }
+      res.writeHead(200, { "Content-Type": "audio/wav", "Content-Length": wav.length, "Cache-Control": "no-store" });
+      res.end(wav);
+    });
+    server.registerRoute("GET", "/overlay/tts-font", (_req, res) => {
+      const file = this.speech.read().cardFontPath;
+      if (!file || !fontFileAllowed(file)) {
+        res.writeHead(404);
+        res.end();
+        return;
+      }
+      try {
+        const bytes = fs.readFileSync(file);
+        const ext = path.extname(file).toLowerCase();
+        const type = ext === ".woff2" ? "font/woff2" : ext === ".woff" ? "font/woff" : ext === ".otf" ? "font/otf" : "font/ttf";
+        res.writeHead(200, { "Content-Type": type, "Content-Length": bytes.length, "Cache-Control": "no-store" });
+        res.end(bytes);
+      } catch {
+        res.writeHead(404);
+        res.end();
+      }
+    });
     this.removeOpen = server.onSocketOpen((pathname, info) => {
       if (pathname !== "/ws/overlay-chat") return;
       this.clients.set(info.id, info.preset);
@@ -88,6 +140,15 @@ export class ChatOverlayEngine {
       if (pathname !== "/ws/overlay-chat") return;
       this.clients.delete(info.id);
       this.ensureTick();
+    });
+    this.removeText = this.ctx.server.onClientText((text) => {
+      let message: { type?: string; id?: string };
+      try {
+        message = JSON.parse(text) as { type?: string; id?: string };
+      } catch {
+        return;
+      }
+      if (message.type === "tts-done") this.speech.done(typeof message.id === "string" ? message.id : "");
     });
     this.unsubscribe = this.ctx.chat.subscribe({
       onMessage: () => this.pushAll(),
@@ -105,8 +166,10 @@ export class ChatOverlayEngine {
     this.unsubscribe = null;
     this.removeOpen?.();
     this.removeClose?.();
+    this.removeText?.();
     this.removeOpen = null;
     this.removeClose = null;
+    this.removeText = null;
     this.clients.clear();
     this.ctx.host.shortcuts?.clear();
   }
@@ -149,23 +212,34 @@ export class ChatOverlayEngine {
     return this.replace({ ...this.data, presets });
   }
 
-  saveTts(patch: { baseUrl?: string; shortcuts?: boolean }): ChatOverlayFile {
+  saveTts(patch: { baseUrl?: string; shortcuts?: boolean } & Partial<BuiltinTtsSettings>): ChatOverlayFile {
     const next = { ...this.data };
     if (typeof patch.baseUrl === "string") next.ttsBaseUrl = parseTtsBaseUrl(patch.baseUrl);
     if (typeof patch.shortcuts === "boolean") next.ttsShortcuts = patch.shortcuts;
     const saved = this.replace(next);
+    this.speech.save(patch);
     this.applyShortcuts();
     return saved;
   }
 
   async panel(): Promise<TtsPanel> {
+    const builtin = this.speech.read();
+    const shared = {
+      baseUrl: this.data.ttsBaseUrl,
+      shortcuts: this.shortcutStatus(),
+      mode: builtin.mode,
+      builtin,
+      speakers: this.speech.speakers(),
+    };
+    if (builtin.mode === "builtin") {
+      return { ...shared, ok: true, error: "", state: this.speech.state() };
+    }
     const result = await this.tts.state();
     return {
-      baseUrl: this.data.ttsBaseUrl,
+      ...shared,
       ok: result.ok,
       error: result.ok ? "" : result.error,
       state: result.ok ? result.state : null,
-      shortcuts: this.shortcutStatus(),
     };
   }
 
@@ -178,11 +252,18 @@ export class ChatOverlayEngine {
 
   async inject(payload: unknown): Promise<TtsPanel> {
     const row = payload && typeof payload === "object" ? (payload as { platform?: unknown; user?: unknown; text?: unknown }) : {};
-    const result = await this.tts.inject({
+    const input = {
       platform: typeof row.platform === "string" ? row.platform : "twitch",
       user: typeof row.user === "string" ? row.user : "",
       text: typeof row.text === "string" ? row.text : "",
-    });
+    };
+    if (this.speech.read().mode === "builtin") {
+      const result = this.speech.offer(input);
+      const panel = await this.panel();
+      if (!result.ok) return { ...panel, error: result.error };
+      return panel;
+    }
+    const result = await this.tts.inject(input);
     const panel = await this.panel();
     if (!result.ok) return { ...panel, error: result.error };
     return panel;
@@ -210,10 +291,14 @@ export class ChatOverlayEngine {
     }
     const result = hooks.apply({
       skip: () => {
-        void this.tts.skip();
+        if (this.speech.read().mode === "builtin") this.speech.skip();
+        else void this.tts.skip();
       },
       togglePause: () => {
-        void this.tts.togglePause();
+        if (this.speech.read().mode === "builtin") {
+          if (this.speech.state().paused) this.speech.resume();
+          else this.speech.pause();
+        } else void this.tts.togglePause();
       },
     });
     this.shortcutNote = result.detail;
@@ -229,6 +314,19 @@ export class ChatOverlayEngine {
   }
 
   private async dispatch(name: string, id?: string): Promise<{ ok: true } | { ok: false; error: string }> {
+    if (this.speech.read().mode === "builtin") {
+      if (name === "skip") this.speech.skip();
+      else if (name === "clear") this.speech.clear();
+      else if (name === "pause") this.speech.pause();
+      else if (name === "resume") this.speech.resume();
+      else if (name === "hold-on") this.speech.hold(true);
+      else if (name === "hold-off") this.speech.hold(false);
+      else if (name === "approve-next") this.speech.approveNext();
+      else if (name === "approve") this.speech.approve(id ?? "");
+      else if (name === "reject") this.speech.reject(id ?? "");
+      else return { ok: false, error: "That TTS control is not available." };
+      return { ok: true };
+    }
     if (name === "skip") return this.tts.skip();
     if (name === "clear") return this.tts.clear();
     if (name === "pause") return this.tts.pause();

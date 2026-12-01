@@ -1,4 +1,5 @@
 import { asRecord } from "./record";
+import type { BuiltinTtsSettings } from "./tts-builtin";
 
 export interface TtsItem {
   id: string;
@@ -48,6 +49,9 @@ export interface TtsPanel {
   error: string;
   state: TtsState | null;
   shortcuts: TtsShortcutState;
+  mode: BuiltinTtsSettings["mode"];
+  builtin: BuiltinTtsSettings;
+  speakers: string[];
 }
 
 export function parseTtsState(value: unknown): TtsState | null {

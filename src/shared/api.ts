@@ -81,7 +81,7 @@ export interface RascalApi {
   testRedeem(rewardId: string, mapping?: RedeemMapping): Promise<void>;
   skipAlert(): Promise<RedeemSnapshot>;
   clearAlerts(): Promise<RedeemSnapshot>;
-  pickMediaFile(kind: "video" | "sound" | "image" | "clip"): Promise<string | null>;
+  pickMediaFile(kind: "video" | "sound" | "image" | "clip" | "piper" | "voice" | "font"): Promise<string | null>;
   actionsState(): Promise<ActionsScreen>;
   actionsSetEnabled(enabled: boolean): Promise<ActionsScreen>;
   actionsSave(rules: EditorRule[]): Promise<ActionsScreen>;
@@ -97,7 +97,25 @@ export interface RascalApi {
   ttsState(): Promise<TtsPanel>;
   ttsCommand(command: string, id?: string): Promise<TtsPanel>;
   ttsInject(payload: { platform?: string; user?: string; text?: string }): Promise<TtsPanel>;
-  saveTtsSettings(patch: { baseUrl?: string; shortcuts?: boolean }): Promise<TtsPanel>;
+  saveTtsSettings(patch: {
+    baseUrl?: string;
+    shortcuts?: boolean;
+    mode?: "builtin" | "external";
+    piperBin?: string;
+    modelPath?: string;
+    speakerName?: string;
+    lengthScale?: number;
+    noiseScale?: number;
+    noiseW?: number;
+    sentenceSilence?: number;
+    cardFontPath?: string;
+    outputDeviceId?: string;
+    pronunciations?: { from: string; to: string }[];
+    maxChars?: number;
+    maxQueue?: number;
+    cooldownMs?: number;
+    blockedWords?: string[];
+  }): Promise<TtsPanel>;
   botState(): Promise<BotSnapshot>;
   botLogin(): Promise<BotSnapshot>;
   botLogout(): Promise<BotSnapshot>;

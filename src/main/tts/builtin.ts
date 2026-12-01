@@ -1,0 +1,147 @@
+import fs from "node:fs";
+import path from "node:path";
+import { readSpeakerMap, type BuiltinTtsSettings } from "../../shared/tts-builtin";
+import type { TtsState } from "../../shared/tts";
+import { BuiltinQueue, type SpokenLine } from "./builtin-queue";
+import { loadTtsSettings, saveTtsSettings, ttsSettingsPath } from "./settings-file";
+import { synthesizeLine } from "./speak";
+
+export interface TtsPlayback {
+  broadcast(event: unknown): void;
+  overlayCount(): number;
+  holdWav(id: string, wav: Buffer): void;
+  playLocal(deviceId: string, wav: Buffer): void;
+  audioPath(id: string): string;
+}
+
+/** Speaks with Piper, then espeak, and shows the line on /overlay. */
+export class BuiltinSpeech {
+  readonly queue: BuiltinQueue;
+  private settings: BuiltinTtsSettings;
+  private speakingId = "";
+
+  constructor(
+    private readonly dir: string,
+    private readonly playback: TtsPlayback,
+    private readonly now: () => number = () => Date.now(),
+  ) {
+    this.settings = loadTtsSettings(ttsSettingsPath(dir));
+    this.queue = new BuiltinQueue(() => this.settings);
+  }
+
+  read(): BuiltinTtsSettings {
+    return this.settings;
+  }
+
+  save(patch: Partial<BuiltinTtsSettings>): BuiltinTtsSettings {
+    this.settings = saveTtsSettings(ttsSettingsPath(this.dir), { ...this.settings, ...patch });
+    return this.settings;
+  }
+
+  speakers(): string[] {
+    if (!this.settings.modelPath) return [];
+    return Object.keys(readSpeakerMap(readJson(`${this.settings.modelPath}.json`)));
+  }
+
+  state(): TtsState {
+    return this.queue.state(this.playback.overlayCount());
+  }
+
+  offer(input: { platform: string; user: string; text: string }): { ok: true } | { ok: false; error: string } {
+    const result = this.queue.offer(input, this.now());
+    if (!result.ok) return { ok: false, error: result.reason };
+    this.kick();
+    return { ok: true };
+  }
+
+  skip(): void {
+    this.speakingId = "";
+    this.queue.skip();
+    this.kick();
+  }
+
+  clear(): void {
+    this.speakingId = "";
+    this.queue.clear();
+  }
+
+  pause(): void {
+    this.queue.pause();
+  }
+
+  resume(): void {
+    this.queue.resume();
+    this.kick();
+  }
+
+  hold(on: boolean): void {
+    this.queue.setHold(on);
+  }
+
+  approve(id: string): void {
+    this.queue.approve(id);
+    this.kick();
+  }
+
+  reject(id: string): void {
+    this.queue.reject(id);
+  }
+
+  approveNext(): void {
+    this.queue.approveNext();
+    this.kick();
+  }
+
+  done(id: string): void {
+    const current = this.queue.speaking();
+    if (!current || (id && current.id !== id)) return;
+    this.speakingId = "";
+    this.queue.finished(current.id, true);
+    this.kick();
+  }
+
+  private kick(): void {
+    const line = this.queue.speaking();
+    if (!line || line.id === this.speakingId) return;
+    this.speakingId = line.id;
+    void this.speak(line);
+  }
+
+  private async speak(line: SpokenLine): Promise<void> {
+    const result = await synthesizeLine(line.text, this.settings);
+    if (this.speakingId !== line.id) return;
+    if ("error" in result) {
+      this.queue.finished(line.id, false);
+      this.speakingId = "";
+      this.kick();
+      return;
+    }
+    this.playback.holdWav(line.id, result.wav);
+    this.playback.broadcast({
+      type: "tts-show",
+      id: line.id,
+      user: line.user,
+      text: line.text,
+      audio: this.playback.audioPath(line.id),
+    });
+    if (this.settings.cardFontPath) this.playback.broadcast({ type: "tts-font", url: true });
+    if (this.settings.outputDeviceId) this.playback.playLocal(this.settings.outputDeviceId, result.wav);
+    if (this.playback.overlayCount() === 0 && !this.settings.outputDeviceId) {
+      this.queue.finished(line.id, true);
+      this.speakingId = "";
+      this.kick();
+    }
+  }
+}
+
+function readJson(file: string): unknown {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8")) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+export function fontFileAllowed(filePath: string): boolean {
+  return [".ttf", ".otf", ".woff", ".woff2"].includes(path.extname(filePath).toLowerCase());
+}

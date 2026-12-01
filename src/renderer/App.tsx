@@ -115,6 +115,7 @@ export function App() {
       else if (event.type === "stream") setStream(event.stream);
       else if (event.type === "redeems") setRedeems(event.redeems);
       else if (event.type === "toast") setToast({ tone: event.tone, text: event.text });
+      else if (event.type === "tts-play-local") void playLocalWav(event.wavBase64, event.deviceId);
     };
     const unsubscribe = bridge.onEvent((event) => {
       if (!live) queued.push(event);
@@ -555,5 +556,22 @@ export function App() {
       )}
     </div>
   );
+}
+
+async function playLocalWav(wavBase64: string, deviceId: string): Promise<void> {
+  if (!deviceId) return;
+  const bytes = Uint8Array.from(atob(wavBase64), (char) => char.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+  const audio = new Audio(url);
+  const withSink = audio as HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> };
+  if (withSink.setSinkId) {
+    try {
+      await withSink.setSinkId(deviceId);
+    } catch {
+      // The overlay still plays the line when this device cannot be opened.
+    }
+  }
+  audio.onended = () => URL.revokeObjectURL(url);
+  await audio.play().catch(() => URL.revokeObjectURL(url));
 }
 

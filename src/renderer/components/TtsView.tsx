@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { platformVisible, visiblePlatforms, type PlatformSelection } from "../../shared/platform/selection";
 import { CheckRow } from "./CheckRow";
 import { brand } from "../../shared/brand";
+import { DEFAULT_BUILTIN_TTS } from "../../shared/tts-builtin";
 import type { TtsPanel } from "../../shared/tts";
 
 const EMPTY: TtsPanel = {
@@ -11,6 +12,9 @@ const EMPTY: TtsPanel = {
   error: "",
   state: null,
   shortcuts: { enabled: false, supported: true, detail: "Checking shortcut support…" },
+  mode: "external",
+  builtin: DEFAULT_BUILTIN_TTS,
+  speakers: [],
 };
 
 export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {}) {
@@ -96,7 +100,11 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
       <header className="redeem-bar">
         <div>
           <h2>TTS</h2>
-          <p>Controls the tts-queue service. {brand.displayName} does not replace it.</p>
+          <p>
+            {panel.mode === "builtin"
+              ? `Built-in speech. One OBS browser source at /overlay plays the audio and the text card. /overlay/tts is optional.`
+              : `Controls an external tts-queue service. ${brand.displayName} does not replace that service while this mode is on.`}
+          </p>
         </div>
         <p className={down ? "tts-down" : "tts-up"}>{down ? "Service down" : "Connected"}</p>
       </header>
@@ -107,6 +115,24 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
         </div>
       ) : null}
 
+      <div className="form-actions">
+        <button
+          type="button"
+          className={panel.mode === "builtin" ? "primary" : "ghost"}
+          onClick={() => void run(() => api()!.saveTtsSettings({ mode: "builtin" }))}
+        >
+          Built-in
+        </button>
+        <button
+          type="button"
+          className={panel.mode === "external" ? "primary" : "ghost"}
+          onClick={() => void run(() => api()!.saveTtsSettings({ mode: "external" }))}
+        >
+          External service
+        </button>
+      </div>
+      {panel.mode === "builtin" ? <BuiltinFields panel={panel} busy={busy} run={run} /> : null}
+      {panel.mode === "external" ? (
       <form
         className="tts-address"
         onSubmit={(event) => {
@@ -122,6 +148,7 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
           Save address
         </button>
       </form>
+      ) : null}
 
       <CheckRow
         checked={panel.shortcuts.enabled}
@@ -266,6 +293,126 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
         </>
       )}
     </section>
+  );
+}
+
+function BuiltinFields({
+  panel,
+  busy,
+  run,
+}: {
+  panel: TtsPanel;
+  busy: boolean;
+  run: (work: () => Promise<TtsPanel>) => Promise<void>;
+}) {
+  const saved = panel.builtin;
+  const [piperBin, setPiperBin] = useState(saved.piperBin);
+  const [modelPath, setModelPath] = useState(saved.modelPath);
+  const [speakerName, setSpeakerName] = useState(saved.speakerName);
+  const [lengthScale, setLengthScale] = useState(String(saved.lengthScale));
+  const [noiseScale, setNoiseScale] = useState(String(saved.noiseScale));
+  const [noiseW, setNoiseW] = useState(String(saved.noiseW));
+  const [sentenceSilence, setSentenceSilence] = useState(String(saved.sentenceSilence));
+  const [cardFontPath, setCardFontPath] = useState(saved.cardFontPath);
+  const [outputDeviceId, setOutputDeviceId] = useState(saved.outputDeviceId);
+  const [words, setWords] = useState(saved.pronunciations.map((item) => `${item.from}=${item.to}`).join("\n"));
+  const [blocked, setBlocked] = useState(saved.blockedWords.join(", "));
+
+  return (
+    <form
+      className="tts-address"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const pronunciations = words.split("\n").map((line) => {
+          const [from, ...rest] = line.split("=");
+          return { from: (from ?? "").trim(), to: rest.join("=").trim() };
+        }).filter((item) => item.from);
+        void run(() => api()!.saveTtsSettings({
+          mode: "builtin",
+          piperBin,
+          modelPath,
+          speakerName,
+          lengthScale: Number(lengthScale),
+          noiseScale: Number(noiseScale),
+          noiseW: Number(noiseW),
+          sentenceSilence: Number(sentenceSilence),
+          cardFontPath,
+          outputDeviceId,
+          pronunciations,
+          blockedWords: blocked.split(",").map((item) => item.trim()).filter(Boolean),
+        }));
+      }}
+    >
+      <p className="form-note">Point this at a Piper program and a .onnx voice you already have. Speaker is the name in that voice's speaker_id_map. Length, noise, and pause match Piper's own flags.</p>
+      <PathField label="Piper program" value={piperBin} onChange={setPiperBin} kind="piper" />
+      <PathField label="Voice file" value={modelPath} onChange={setModelPath} kind="voice" />
+      <label>
+        Speaker name
+        {panel.speakers.length > 0 ? (
+          <select value={speakerName} onChange={(event) => setSpeakerName(event.target.value)}>
+            <option value="">Default speaker</option>
+            {panel.speakers.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        ) : (
+          <input value={speakerName} onChange={(event) => setSpeakerName(event.target.value)} placeholder="Name from speaker_id_map" />
+        )}
+      </label>
+      <div className="custom-offset">
+        <label>length_scale<input value={lengthScale} onChange={(event) => setLengthScale(event.target.value)} /></label>
+        <label>noise_scale<input value={noiseScale} onChange={(event) => setNoiseScale(event.target.value)} /></label>
+        <label>noise_w<input value={noiseW} onChange={(event) => setNoiseW(event.target.value)} /></label>
+        <label>sentence_silence<input value={sentenceSilence} onChange={(event) => setSentenceSilence(event.target.value)} /></label>
+      </div>
+      <PathField label="Text card font" value={cardFontPath} onChange={setCardFontPath} kind="font" />
+      <label>
+        Play on this computer too
+        <input value={outputDeviceId} onChange={(event) => setOutputDeviceId(event.target.value)} placeholder="Output device id, or leave empty for the overlay only" />
+      </label>
+      <label>
+        Pronunciations
+        <textarea value={words} onChange={(event) => setWords(event.target.value)} placeholder={"word=spoken"} rows={4} />
+      </label>
+      <label>
+        Skip lines containing
+        <input value={blocked} onChange={(event) => setBlocked(event.target.value)} placeholder="comma separated" />
+      </label>
+      <p className="form-note">Mods can type !tts skip, !tts clear, or !tts followed by a line. The combined /overlay page plays the audio and shows the card. /overlay/tts is an extra page, not required.</p>
+      <button type="submit" className="primary" disabled={busy}>Save built-in voice</button>
+    </form>
+  );
+}
+
+function PathField({
+  label,
+  value,
+  onChange,
+  kind,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  kind: "piper" | "voice" | "font";
+}) {
+  return (
+    <label>
+      {label}
+      <span className="file-row">
+        <input value={value} onChange={(event) => onChange(event.target.value)} spellCheck={false} />
+        {allows(api()?.capabilities, "filePicker") ? (
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => {
+              void api()?.pickMediaFile(kind).then((file) => {
+                if (file) onChange(file);
+              });
+            }}
+          >
+            Browse
+          </button>
+        ) : null}
+      </span>
+    </label>
   );
 }
 

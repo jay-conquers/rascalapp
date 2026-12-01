@@ -185,10 +185,26 @@ export class Runtime extends RuntimeBot {
 
 
   saveTtsSettings(patch: unknown): Promise<TtsPanel> {
-    const row = patch && typeof patch === "object" ? (patch as { baseUrl?: unknown; shortcuts?: unknown }) : {};
+    const row = patch && typeof patch === "object" ? (patch as Record<string, unknown>) : {};
+    const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
     this.chat().saveTts({
       baseUrl: typeof row.baseUrl === "string" ? row.baseUrl : undefined,
       shortcuts: typeof row.shortcuts === "boolean" ? row.shortcuts : undefined,
+      mode: row.mode === "builtin" || row.mode === "external" ? row.mode : undefined,
+      piperBin: typeof row.piperBin === "string" ? row.piperBin : undefined,
+      modelPath: typeof row.modelPath === "string" ? row.modelPath : undefined,
+      speakerName: typeof row.speakerName === "string" ? row.speakerName : undefined,
+      lengthScale: number(row.lengthScale),
+      noiseScale: number(row.noiseScale),
+      noiseW: number(row.noiseW),
+      sentenceSilence: number(row.sentenceSilence),
+      cardFontPath: typeof row.cardFontPath === "string" ? row.cardFontPath : undefined,
+      outputDeviceId: typeof row.outputDeviceId === "string" ? row.outputDeviceId : undefined,
+      pronunciations: Array.isArray(row.pronunciations) ? row.pronunciations as { from: string; to: string }[] : undefined,
+      maxChars: number(row.maxChars),
+      maxQueue: number(row.maxQueue),
+      cooldownMs: number(row.cooldownMs),
+      blockedWords: Array.isArray(row.blockedWords) ? row.blockedWords.filter((item): item is string => typeof item === "string") : undefined,
     });
     return this.chat().panel();
   }

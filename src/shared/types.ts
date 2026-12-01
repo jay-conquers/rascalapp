@@ -225,6 +225,7 @@ export type AppEvent =
   | { seq: number; type: "mod-log"; action: ModAction }
   | { seq: number; type: "mod-log-clear" }
   | { seq: number; type: "toast"; tone: "error" | "ok"; text: string }
+  | { seq: number; type: "tts-play-local"; deviceId: string; wavBase64: string }
   | { seq: number; type: "chat-alert" };
 
 export interface AppSnapshot {
