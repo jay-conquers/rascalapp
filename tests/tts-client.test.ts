@@ -52,6 +52,33 @@ describe("tts client", () => {
     expect(JSON.parse(inject?.body ?? "{}")).toEqual({ platform: "youtube", user: "viewer", text: "test line" });
   });
 
+  it("approves and rejects the id the queue sent, including a numeric id", async () => {
+    const calls: string[] = [];
+    const fetchImpl = mockFetch(async (url, init) => {
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url.endsWith("/api/state")) {
+        return Response.json({
+          ...state,
+          pending: [
+            { id: 7, platform: "twitch", user: "one", text: "held number" },
+            { id: "held-2", platform: "youtube", user: "two", text: "held text" },
+          ],
+        });
+      }
+      return Response.json({ ok: true });
+    });
+    const client = new TtsClient(() => "http://127.0.0.1:17761", fetchImpl);
+    const read = await client.state();
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.state.pending.map((item) => item.id)).toEqual(["7", "held-2"]);
+    expect(await client.approve(read.state.pending[0]?.id ?? "")).toEqual({ ok: true });
+    expect(await client.reject(read.state.pending[1]?.id ?? "")).toEqual({ ok: true });
+    expect(calls.some((call) => call.endsWith("/api/approve/7"))).toBe(true);
+    expect(calls.some((call) => call.endsWith("/api/reject/held-2"))).toBe(true);
+    expect(calls.some((call) => call.includes("/api/approve/0") || call.includes("/api/reject/0"))).toBe(false);
+  });
+
   it("reports a down service without throwing", async () => {
     const client = new TtsClient(
       () => "http://127.0.0.1:17761",
