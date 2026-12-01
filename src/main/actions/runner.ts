@@ -61,6 +61,7 @@ export class ActionRunner {
       placement?: import("../../shared/redeems").VideoPlacement;
     }) => Promise<void>;
     publish?: (frame: EventSocketFrame) => void;
+    speak?: (line: { platform: string; user: string; text: string }) => void;
     postingIds: () => string[];
     now?: () => number;
   }) {}
@@ -267,6 +268,12 @@ export class ActionRunner {
         (result) => this.remember(step.id, event.kind, "webhook", result.code),
         () => this.remember(step.id, event.kind, "webhook", "failed"),
       );
+      return;
+    }
+    if (step.type === "tts") {
+      if (step.run !== true) return;
+      this.deps.speak?.({ platform: event.platform, user: event.actor.displayName, text: step.text });
+      this.remember(step.id, event.kind, "tts", "queued");
       return;
     }
     if (step.type !== "sound") return;

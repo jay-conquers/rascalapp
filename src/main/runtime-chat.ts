@@ -26,7 +26,7 @@ import { overlayAlertMessage } from "../shared/event-frame";
 import { editorRule, planEditorTest } from "../shared/actions-form";
 import { alertClipKind } from "../shared/alert-media";
 import { placementBox, type VideoPlacement } from "../shared/redeems";
-import { addGift, amountAllows, audienceAllows, giftLine, parseTtsChatCommand, renderEventLine, shouldSpeakEvent, type GiftBatch } from "../shared/tts-builtin";
+import { addGift, amountAllows, audienceAllows, giftLine, parseTtsChatCommand, renderEventLine, shouldSpeakEvent, triggerAllowed, type GiftBatch } from "../shared/tts-builtin";
 import { ActionRunner } from "./actions/runner";
 import { TipClient } from "./actions/tip-client";
 import { readBrandEnv } from "../shared/brand";
@@ -307,6 +307,7 @@ export class RuntimeChat extends RuntimeCore {
       void chat.command(parsed.kind);
       return;
     }
+    if (!triggerAllowed(chat.readTts().triggerPlatforms.command, message.platform)) return;
     if (!audienceAllows(chat.readTts().commandAudience, kinds)) return;
     if (chat.readTts().blockedUsers.some((name) => name.toLowerCase() === message.username.toLowerCase())) return;
     void chat.inject({
@@ -354,6 +355,9 @@ export class RuntimeChat extends RuntimeCore {
         show: (clip) => this.showAlertClip(clip),
         hook: (call) => sendActionWebhook(call, fetch, { allowPrivateHttp: process.env.RASCAL_HOOK_PRIVATE_HTTP === "1" }).then((result) => ({ code: result.code })),
         publish: (frame) => this.server.broadcast(frame, "/ws/events"),
+        speak: (line) => {
+          void this.host.chat?.inject({ platform: line.platform, user: line.user, text: line.text });
+        },
       });
     }
     return this.actions;
@@ -479,15 +483,17 @@ export class RuntimeChat extends RuntimeCore {
     if (!chat || !message.noticeKind) return;
     const settings = chat.readTts();
     if (!settings.events || !settings.eventKinds.includes(message.noticeKind)) return;
+    if (!triggerAllowed(settings.triggerPlatforms[message.noticeKind as keyof typeof settings.triggerPlatforms], message.platform)) return;
     if (message.noticeKind === "cheer" && !amountAllows(settings.bitsMin, message.amount ?? "")) return;
     if (message.noticeKind === "superchat" && !amountAllows(settings.superChatMin, message.amount ?? "")) return;
     if (message.noticeKind === "subgift") {
       const grouped = addGift(this.giftBatches, message.displayName || message.username, message.timestamp, settings.giftWindowSec * 1000);
       this.giftBatches = grouped.batches;
-      for (const batch of grouped.ready) this.offerEventLine(giftLine(batch), message.platform);
+      for (const batch of grouped.ready) this.offerEventLine(giftLine(batch, settings.templates), message.platform);
       if (this.giftTimer) clearTimeout(this.giftTimer);
       this.giftTimer = setTimeout(() => {
-        for (const batch of this.giftBatches) this.offerEventLine(giftLine(batch), message.platform);
+        const templates = this.host.chat?.readTts().templates;
+        for (const batch of this.giftBatches) this.offerEventLine(giftLine(batch, templates), message.platform);
         this.giftBatches = [];
         this.giftTimer = null;
       }, settings.giftWindowSec * 1000);
@@ -499,7 +505,7 @@ export class RuntimeChat extends RuntimeCore {
         user: message.displayName || message.username,
         amount: message.amount ?? "",
         text: "",
-      });
+      }, settings.templates);
       setTimeout(() => this.offerEventLine(line, platform), settings.raidDelaySec * 1000);
       return;
     }
@@ -508,13 +514,14 @@ export class RuntimeChat extends RuntimeCore {
       platform: message.platform,
       youtubeLive: this.status.youtube.state === "live",
       enabled: settings.events,
+      platforms: settings.triggerPlatforms[message.noticeKind as keyof typeof settings.triggerPlatforms],
     })) return;
     const userText = settings.readSubMessage && (message.noticeKind === "sub" || message.noticeKind === "resub") ? message.plainText : "";
     const line = renderEventLine(message.noticeKind, {
       user: message.displayName || message.username,
       amount: message.amount ?? "",
       text: message.noticeKind === "redemption" ? (message.amount || message.plainText) : userText,
-    });
+    }, settings.templates);
     this.offerEventLine(line, message.platform, true);
   }
 
@@ -1002,6 +1009,7 @@ export class RuntimeChat extends RuntimeCore {
         }
       }
       if (step.type === "chat") await this.postActionLine(step.text, step.platforms);
+      if (step.type === "tts") void this.host.chat?.inject({ platform: "twitch", user: "test", text: step.text });
       if (step.type === "webhook") {
         const result = await sendActionWebhook(
           { url: step.url, method: step.method, body: step.text },

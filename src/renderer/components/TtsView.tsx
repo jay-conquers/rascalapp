@@ -4,8 +4,8 @@ import { platformVisible, visiblePlatforms, type PlatformSelection } from "../..
 import { AlertOutputPicker } from "./AlertOutputPicker";
 import { CheckRow } from "./CheckRow";
 import { brand } from "../../shared/brand";
-import { DEFAULT_BUILTIN_TTS } from "../../shared/tts-builtin";
-import type { TtsPanel } from "../../shared/tts";
+import { DEFAULT_BUILTIN_TTS, DEFAULT_TEMPLATES, type TtsTemplateKey } from "../../shared/tts-builtin";
+import type { TtsPanel, TtsVoiceChoice } from "../../shared/tts";
 
 const EMPTY: TtsPanel = {
   baseUrl: "http://127.0.0.1:17761",
@@ -16,6 +16,8 @@ const EMPTY: TtsPanel = {
   mode: "external",
   builtin: DEFAULT_BUILTIN_TTS,
   speakers: [],
+  library: { phase: "idle", received: 0, total: 0, message: "", installed: [] },
+  catalog: [],
 };
 
 export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {}) {
@@ -82,19 +84,7 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
 
   const state = panel.state;
   const down = !panel.ok;
-
-  if (!allows(api()?.capabilities, "localTts")) {
-    return (
-      <section className="tts-page">
-        <header className="redeem-bar">
-          <div>
-            <h2>TTS</h2>
-            <p>TTS controls for a service on this computer are not available in this client.</p>
-          </div>
-        </header>
-      </section>
-    );
-  }
+  const desktop = allows(api()?.capabilities, "localTts");
 
   return (
     <section className="tts-page">
@@ -110,7 +100,7 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
         <p className={down ? "tts-down" : "tts-up"}>{down ? "Service down" : "Connected"}</p>
       </header>
 
-      {panel.mode === "external" && !panel.builtin.dismissedBuiltinBanner ? (
+      {desktop && panel.mode === "external" && !panel.builtin.dismissedBuiltinBanner ? (
         <div className="banner">
           <p>An external speech service is configured. Built-in speech can run in this app instead, and the combined overlay page plays it.</p>
           <button type="button" onClick={() => void run(() => api()!.saveTtsSettings({ mode: "builtin", dismissedBuiltinBanner: true }))}>Switch to built-in TTS</button>
@@ -123,7 +113,7 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
         </div>
       ) : null}
 
-      <div className="form-actions">
+      {desktop ? <div className="form-actions">
         <button
           type="button"
           className={panel.mode === "builtin" ? "primary" : "ghost"}
@@ -138,9 +128,9 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
         >
           External service
         </button>
-      </div>
+      </div> : null}
       {panel.mode === "builtin" ? <BuiltinFields panel={panel} busy={busy} run={run} /> : null}
-      {panel.mode === "external" ? (
+      {desktop && panel.mode === "external" ? (
       <form
         className="tts-address"
         onSubmit={(event) => {
@@ -158,14 +148,20 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
       </form>
       ) : null}
 
-      <CheckRow
-        checked={panel.shortcuts.enabled}
-        disabled={busy}
-        onChange={(shortcuts) => void run(() => api()!.saveTtsSettings({ shortcuts }))}
-      >
-        Global shortcuts
-      </CheckRow>
-      <p className="form-note">{panel.shortcuts.detail}</p>
+      {desktop ? (
+        <>
+          <CheckRow
+            checked={panel.shortcuts.enabled}
+            disabled={busy}
+            onChange={(shortcuts) => void run(() => api()!.saveTtsSettings({ shortcuts }))}
+          >
+            Global shortcuts
+          </CheckRow>
+          <p className="form-note">{panel.shortcuts.detail}</p>
+        </>
+      ) : (
+        <p className="form-note">Voice setup and the local speaker stay on the desktop app. This page still shows the queue and plays through the overlay.</p>
+      )}
 
       {down || !state ? (
         <p className="tts-wait">The queue, now playing, and recent log show up when tts-queue answers on that address.</p>
@@ -332,6 +328,23 @@ function BuiltinFields({
   const [superChatMin, setSuperChatMin] = useState(String(saved.superChatMin));
   const [giftWindowSec, setGiftWindowSec] = useState(String(saved.giftWindowSec));
   const [raidDelaySec, setRaidDelaySec] = useState(String(saved.raidDelaySec));
+  const [templates, setTemplates] = useState(saved.templates);
+  const [query, setQuery] = useState("");
+  const [language, setLanguage] = useState("");
+  const [quality, setQuality] = useState("");
+  const desktop = allows(api()?.capabilities, "localTts");
+  const library = panel.library;
+
+  useEffect(() => {
+    if (!desktop || saved.engine !== "piper" || saved.piperBin || library.phase !== "idle") return;
+    void run(() => api()!.ttsLibrary("install-piper"));
+  }, [desktop, saved.engine, saved.piperBin, library.phase]);
+
+  useEffect(() => {
+    setLengthScale(String(saved.lengthScale));
+    setNoiseScale(String(saved.noiseScale));
+    setNoiseW(String(saved.noiseW));
+  }, [saved.lengthScale, saved.noiseScale, saved.noiseW]);
 
   return (
     <form
@@ -361,43 +374,100 @@ function BuiltinFields({
           superChatMin: Number(superChatMin),
           giftWindowSec: Number(giftWindowSec),
           raidDelaySec: Number(raidDelaySec),
+          scalesCustom: true,
+          templates,
         }));
       }}
     >
-      <p className="form-note">Point this at a Piper program and a .onnx voice you already have. Speaker is the name in that voice's speaker_id_map. Length, noise, and pause match Piper's own flags.</p>
-      <PathField label="Piper program" value={piperBin} onChange={setPiperBin} kind="piper" />
-      <PathField label="Voice file" value={modelPath} onChange={setModelPath} kind="voice" />
-      <label>
-        Speaker name
-        {panel.speakers.length > 0 ? (
-          <select value={speakerName} onChange={(event) => setSpeakerName(event.target.value)}>
-            <option value="">Default speaker</option>
-            {panel.speakers.map((name) => <option key={name} value={name}>{name}</option>)}
-          </select>
-        ) : (
-          <input value={speakerName} onChange={(event) => setSpeakerName(event.target.value)} placeholder="Name from speaker_id_map" />
-        )}
-      </label>
-      <div className="custom-offset">
-        <label>Speed (length_scale)<input type="range" min="0.5" max="2" step="0.05" value={lengthScale} onChange={(event) => setLengthScale(event.target.value)} />{lengthScale}</label>
-        <label>Variation (noise_scale)<input type="range" min="0" max="1" step="0.05" value={noiseScale} onChange={(event) => setNoiseScale(event.target.value)} />{noiseScale}</label>
-        <label>Noise<input type="range" min="0" max="1" step="0.05" value={noiseW} onChange={(event) => setNoiseW(event.target.value)} />{noiseW}</label>
-        <label>Pause between sentences<input type="range" min="0" max="2" step="0.05" value={sentenceSilence} onChange={(event) => setSentenceSilence(event.target.value)} />{sentenceSilence}</label>
-        <label>Volume<input type="range" min="0" max="100" step="1" value={volume} onChange={(event) => setVolume(event.target.value)} />{volume}</label>
-        <label>Gain (dB)<input type="range" min="-20" max="20" step="1" value={gainDb} onChange={(event) => setGainDb(event.target.value)} />{gainDb}</label>
-      </div>
+      {desktop ? (
+        <>
+          <p className="form-note">Built-in speech downloads Piper the first time it is turned on, then a voice from the list. An existing program and voice file stay available under Advanced.</p>
+          {library.phase === "downloading" || library.phase === "checking" || library.phase === "extracting" ? (
+            <p className="form-note">{library.message}{library.total > 0 ? ` ${Math.min(100, Math.round((library.received / library.total) * 100))}%` : ""}</p>
+          ) : null}
+          {library.phase === "error" ? (
+            <div className="banner">
+              <p>{library.message}</p>
+              <button type="button" className="ghost" disabled={busy} onClick={() => void run(() => api()!.ttsLibrary("install-piper"))}>Try again</button>
+            </div>
+          ) : null}
+          {library.phase === "ready" && saved.piperBin ? <p className="form-note">{library.message || "Piper is ready."}</p> : null}
+          <VoiceBrowser
+            catalog={panel.catalog}
+            installed={library.installed.map((item) => item.id)}
+            query={query}
+            language={language}
+            quality={quality}
+            busy={busy}
+            onQuery={setQuery}
+            onLanguage={setLanguage}
+            onQuality={setQuality}
+            onCatalog={() => void run(() => api()!.ttsLibrary("catalog"))}
+            onDownload={(id) => void run(() => api()!.ttsLibrary("download-voice", id))}
+            onPreview={(id) => void run(() => api()!.ttsLibrary("preview", id))}
+            onDelete={(id) => void run(() => api()!.ttsLibrary("delete-voice", id))}
+          />
+          <details>
+            <summary>Use a voice file…</summary>
+            <PathField label="Piper program" value={piperBin} onChange={setPiperBin} kind="piper" />
+            <PathField label="Voice file" value={modelPath} onChange={setModelPath} kind="voice" />
+          </details>
+        </>
+      ) : null}
+      {desktop ? (
+        <>
+          <label>
+            Speaker
+            {panel.speakers.length > 0 ? (
+              <select value={speakerName} onChange={(event) => setSpeakerName(event.target.value)}>
+                <option value="">Default speaker</option>
+                {panel.speakers.map((name) => <option key={name} value={name}>{name}</option>)}
+              </select>
+            ) : (
+              <input value={speakerName} onChange={(event) => setSpeakerName(event.target.value)} placeholder="Name from speaker_id_map" />
+            )}
+          </label>
+          <div className="custom-offset">
+            <label>Speed (length_scale)<input type="range" min="0.5" max="2" step="0.05" value={lengthScale} onChange={(event) => setLengthScale(event.target.value)} />{lengthScale}</label>
+            <label>Variation (noise_scale)<input type="range" min="0" max="1" step="0.05" value={noiseScale} onChange={(event) => setNoiseScale(event.target.value)} />{noiseScale}</label>
+            <label>Noise<input type="range" min="0" max="1" step="0.05" value={noiseW} onChange={(event) => setNoiseW(event.target.value)} />{noiseW}</label>
+            <label>Pause between sentences<input type="range" min="0" max="2" step="0.05" value={sentenceSilence} onChange={(event) => setSentenceSilence(event.target.value)} />{sentenceSilence}</label>
+            <label>Volume<input type="range" min="0" max="100" step="1" value={volume} onChange={(event) => setVolume(event.target.value)} />{volume}</label>
+            <label>Gain (dB)<input type="range" min="-20" max="20" step="1" value={gainDb} onChange={(event) => setGainDb(event.target.value)} />{gainDb}</label>
+          </div>
+          <button
+            type="button"
+            className="ghost"
+            disabled={busy}
+            onClick={() => void run(() => api()!.ttsLibrary("reset-scales"))}
+          >
+            Reset to voice defaults
+          </button>
+          <AlertOutputPicker
+            deviceId={outputDeviceId}
+            onDeviceId={(id) => {
+              setOutputDeviceId(id);
+              void run(() => api()!.saveTtsSettings({ outputDeviceId: id }));
+            }}
+            onTest={(id) => {
+              setOutputDeviceId(id);
+              void run(() => api()!.saveTtsSettings({ outputDeviceId: id }));
+            }}
+          />
+          <label>
+            Engine
+            <select
+              value={saved.engine}
+              onChange={(event) => void run(() => api()!.saveTtsSettings({ engine: event.target.value === "system" || event.target.value === "espeak" ? event.target.value : "piper" }))}
+            >
+              <option value="piper">Piper</option>
+              <option value="system">System voice</option>
+              <option value="espeak">espeak-ng</option>
+            </select>
+          </label>
+        </>
+      ) : null}
       <PathField label="Text card font" value={cardFontPath} onChange={setCardFontPath} kind="font" />
-      <AlertOutputPicker
-        deviceId={outputDeviceId}
-        onDeviceId={(id) => {
-          setOutputDeviceId(id);
-          void run(() => api()!.saveTtsSettings({ outputDeviceId: id }));
-        }}
-        onTest={(id) => {
-          setOutputDeviceId(id);
-          void run(() => api()!.saveTtsSettings({ outputDeviceId: id }));
-        }}
-      />
       <label>
         Pronunciations
         <textarea value={words} onChange={(event) => setWords(event.target.value)} placeholder={"word=spoken"} rows={4} />
@@ -414,17 +484,23 @@ function BuiltinFields({
         Read selected thank-you lines
       </CheckRow>
       {(["follow", "sub", "resub", "subgift", "raid", "cheer", "redemption", "superchat"] as const).map((kind) => (
-        <CheckRow
-          key={kind}
-          checked={saved.eventKinds.includes(kind)}
-          disabled={busy}
-          onChange={(on) => {
-            const eventKinds = on ? [...saved.eventKinds, kind] : saved.eventKinds.filter((item) => item !== kind);
-            void run(() => api()!.saveTtsSettings({ events: eventKinds.length > 0, eventKinds }));
-          }}
-        >
-          {kind}
-        </CheckRow>
+        <div key={kind}>
+          <CheckRow
+            checked={saved.eventKinds.includes(kind)}
+            disabled={busy}
+            onChange={(on) => {
+              const eventKinds = on ? [...saved.eventKinds, kind] : saved.eventKinds.filter((item) => item !== kind);
+              void run(() => api()!.saveTtsSettings({ events: eventKinds.length > 0, eventKinds }));
+            }}
+          >
+            {kind}
+          </CheckRow>
+          <PlatformToggles
+            flags={saved.triggerPlatforms[kind]}
+            disabled={busy}
+            onChange={(flags) => void run(() => api()!.saveTtsSettings({ triggerPlatforms: { ...saved.triggerPlatforms, [kind]: flags } }))}
+          />
+        </div>
       ))}
       <label>
         Who can use !tts
@@ -441,23 +517,38 @@ function BuiltinFields({
           <option value="mods">Moderators</option>
         </select>
       </label>
+      <PlatformToggles
+        flags={saved.triggerPlatforms.command}
+        disabled={busy}
+        onChange={(flags) => void run(() => api()!.saveTtsSettings({ triggerPlatforms: { ...saved.triggerPlatforms, command: flags } }))}
+      />
       <div className="custom-offset">
         <label>Bits minimum<input value={bitsMin} onChange={(event) => setBitsMin(event.target.value)} /></label>
         <label>Super Chat minimum<input value={superChatMin} onChange={(event) => setSuperChatMin(event.target.value)} /></label>
         <label>Group gifts within seconds<input value={giftWindowSec} onChange={(event) => setGiftWindowSec(event.target.value)} /></label>
         <label>Raid delay seconds<input value={raidDelaySec} onChange={(event) => setRaidDelaySec(event.target.value)} /></label>
       </div>
-      <label>
-        Engine
-        <select
-          value={saved.engine}
-          onChange={(event) => void run(() => api()!.saveTtsSettings({ engine: event.target.value === "system" || event.target.value === "espeak" ? event.target.value : "piper" }))}
-        >
-          <option value="piper">Piper</option>
-          <option value="system">System voice</option>
-          <option value="espeak">espeak-ng</option>
-        </select>
-      </label>
+      {(Object.keys(DEFAULT_TEMPLATES) as TtsTemplateKey[]).map((key) => (
+        <label key={key}>
+          {key === "subgiftGroup" ? "Grouped gifts" : key}
+          <input
+            value={templates[key]}
+            onChange={(event) => setTemplates({ ...templates, [key]: event.target.value })}
+          />
+          <button
+            type="button"
+            className="ghost"
+            disabled={busy}
+            onClick={() => {
+              const next = { ...templates, [key]: DEFAULT_TEMPLATES[key] };
+              setTemplates(next);
+              void run(() => api()!.saveTtsSettings({ templates: next }));
+            }}
+          >
+            Reset
+          </button>
+        </label>
+      ))}
       <CheckRow
         checked={saved.readSubMessage}
         disabled={busy}
@@ -469,6 +560,105 @@ function BuiltinFields({
       <p className="form-note">Mods can type !tts skip, !tts clear, or !tts followed by a line. The combined /overlay page plays the audio and shows the card. /overlay/tts is an extra page, not required.</p>
       <button type="submit" className="primary" disabled={busy}>Save built-in voice</button>
     </form>
+  );
+}
+
+function PlatformToggles({
+  flags,
+  disabled,
+  onChange,
+}: {
+  flags: { twitch: boolean; youtube: boolean; kick: boolean };
+  disabled: boolean;
+  onChange: (flags: { twitch: boolean; youtube: boolean; kick: boolean }) => void;
+}) {
+  return (
+    <div className="custom-offset">
+      {(["twitch", "youtube", "kick"] as const).map((id) => (
+        <CheckRow key={id} checked={flags[id]} disabled={disabled} onChange={(on) => onChange({ ...flags, [id]: on })}>
+          {id === "twitch" ? "Twitch" : id === "youtube" ? "YouTube" : "Kick"}
+        </CheckRow>
+      ))}
+    </div>
+  );
+}
+
+function VoiceBrowser({
+  catalog,
+  installed,
+  query,
+  language,
+  quality,
+  busy,
+  onQuery,
+  onLanguage,
+  onQuality,
+  onCatalog,
+  onDownload,
+  onPreview,
+  onDelete,
+}: {
+  catalog: TtsVoiceChoice[];
+  installed: string[];
+  query: string;
+  language: string;
+  quality: string;
+  busy: boolean;
+  onQuery: (value: string) => void;
+  onLanguage: (value: string) => void;
+  onQuality: (value: string) => void;
+  onCatalog: () => void;
+  onDownload: (id: string) => void;
+  onPreview: (id: string) => void;
+  onDelete: (id: string) => void;
+}) {
+  const languages = [...new Set(catalog.map((voice) => voice.language))].sort();
+  const qualities = [...new Set(catalog.map((voice) => voice.quality))].sort();
+  const needle = query.trim().toLowerCase();
+  const shown = catalog.filter((voice) => {
+    if (language && voice.language !== language) return false;
+    if (quality && voice.quality !== quality) return false;
+    if (!needle) return true;
+    return `${voice.name} ${voice.languageName} ${voice.language} ${voice.id}`.toLowerCase().includes(needle);
+  }).slice(0, 40);
+  return (
+    <div>
+      <div className="form-actions">
+        <button type="button" className="ghost" disabled={busy} onClick={onCatalog}>Show voices</button>
+      </div>
+      {catalog.length > 0 ? (
+        <>
+          <div className="custom-offset">
+            <label>Search<input value={query} onChange={(event) => onQuery(event.target.value)} /></label>
+            <label>
+              Language
+              <select value={language} onChange={(event) => onLanguage(event.target.value)}>
+                <option value="">All</option>
+                {languages.map((code) => <option key={code} value={code}>{catalog.find((voice) => voice.language === code)?.languageName || code}</option>)}
+              </select>
+            </label>
+            <label>
+              Quality
+              <select value={quality} onChange={(event) => onQuality(event.target.value)}>
+                <option value="">All</option>
+                {qualities.map((level) => <option key={level} value={level}>{level}</option>)}
+              </select>
+            </label>
+          </div>
+          <ul className="tts-list">
+            {shown.map((voice) => (
+              <li key={voice.id}>
+                <Line platform={voice.language} user={voice.quality} text={`${voice.name}${voice.speakers.length > 1 ? ` · ${voice.speakers.length} speakers` : ""}`} />
+                <button type="button" className="ghost" disabled={busy} onClick={() => onDownload(voice.id)}>Download</button>
+                <button type="button" className="ghost" disabled={busy} onClick={() => onPreview(voice.id)}>Preview</button>
+                {installed.includes(voice.id) ? <button type="button" className="ghost" disabled={busy} onClick={() => onDelete(voice.id)}>Delete</button> : null}
+              </li>
+            ))}
+          </ul>
+          {shown.length === 0 ? <p className="form-note">No voices match that search.</p> : null}
+        </>
+      ) : null}
+    </div>
   );
 }
 

@@ -336,6 +336,12 @@ function registerIpc(runtime: Runtime): void {
     }),
   );
   on("app:tts-inject", (payload) => runtime.ttsInject(payload));
+  ipcMain.handle("app:tts-library", (_event, op: unknown, id: unknown) =>
+    guard(() => {
+      if (typeof op !== "string") throw new Error("Missing speech setup.");
+      return runtime.ttsLibrary(op, typeof id === "string" ? id : "");
+    }),
+  );
   on("app:tts-settings", (patch) => runtime.saveTtsSettings(patch));
   on("app:bot-state", () => runtime.botState());
   on("app:bot-login", () => runtime.botLogin());
@@ -501,7 +507,7 @@ function asStreamUpdate(value: unknown): StreamUpdate {
 function asMapping(value: unknown): RedeemMapping {
   const row = asRecord(value);
   if (!row || typeof row.title !== "string") throw new Error("That mapping is incomplete.");
-  const action = row.action === "video" || row.action === "sound" || row.action === "none" ? row.action : "none";
+  const action = row.action === "video" || row.action === "sound" || row.action === "tts" || row.action === "none" ? row.action : "none";
   return {
     rewardId: typeof row.rewardId === "string" ? row.rewardId : "",
     title: row.title,

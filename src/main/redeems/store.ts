@@ -55,7 +55,7 @@ export function normalizeHidden(value: unknown): HiddenReward[] {
 
 export function normalizeMapping(value: unknown): RedeemMapping {
   const row = value && typeof value === "object" ? (value as Partial<RedeemMapping>) : {};
-  const action = row.action === "video" || row.action === "sound" || row.action === "none" ? row.action : "none";
+  const action = row.action === "video" || row.action === "sound" || row.action === "tts" || row.action === "none" ? row.action : "none";
   const max = typeof row.maxDurationMs === "number" && row.maxDurationMs > 0 ? Math.round(row.maxDurationMs) : null;
   return {
     rewardId: typeof row.rewardId === "string" ? row.rewardId : "",

@@ -335,6 +335,7 @@ function RuleEditor({
           <button type="button" className="ghost" onClick={() => onChange({ ...rule, steps: [...rule.steps, emptyStep("sound")] })}>Add sound</button>
           <button type="button" className="ghost" onClick={() => onChange({ ...rule, steps: [...rule.steps, emptyStep("alert")] })}>Add alert</button>
           <button type="button" className="ghost" onClick={() => onChange({ ...rule, steps: [...rule.steps, emptyStep("webhook")] })}>Add webhook</button>
+          <button type="button" className="ghost" onClick={() => onChange({ ...rule, steps: [...rule.steps, emptyStep("tts")] })}>Read with TTS</button>
         </div>
       )}
       <p className={error ? "form-error" : "count"} aria-live="polite">{error || notice || "\u00a0"}</p>
@@ -381,7 +382,14 @@ function StepEditor({
   const kind = clipKindOf(step.path);
   return (
     <fieldset>
-      <legend>{step.type === "chat" ? "Chat" : step.type === "sound" ? "Sound" : step.type === "webhook" ? "Webhook" : "Alert"}</legend>
+      <legend>{step.type === "chat" ? "Chat" : step.type === "sound" ? "Sound" : step.type === "webhook" ? "Webhook" : step.type === "tts" ? "Read with TTS" : "Alert"}</legend>
+      {step.type === "tts" && (
+        <label>
+          Spoken line
+          <input value={step.text} onChange={(event) => onChange({ ...step, text: event.target.value })} />
+          <span className="count">{"{text}"} is the viewer's redeem text. {"{user}"} is their name.</span>
+        </label>
+      )}
       {step.type === "chat" && (
         <label>
           Text

@@ -48,6 +48,7 @@ describe("built-in speech settings", () => {
       "0.3",
       "--sentence_silence",
       "0.3",
+      "--quiet",
       "--speaker",
       "2",
     ]);
@@ -96,7 +97,7 @@ describe("thank-you lines", () => {
     expect(second.ready).toEqual([]);
     expect(second.batches[0]?.count).toBe(2);
     const later = addGift(second.batches, "Bee", 7000, 4000);
-    expect(later.ready.map(giftLine)).toEqual(["Ace gifted 2 subs."]);
+    expect(later.ready.map((batch) => giftLine(batch))).toEqual(["Ace gifted 2 subs."]);
   });
 });
 

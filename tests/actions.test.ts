@@ -273,6 +273,18 @@ describe("action matching and limits", () => {
     config.rules[0]!.rewardTitle = "with ice";
     expect(considerEvent(config, redeem, emptyActionMemory(), emptyQueue(), now).type).toBe("none");
   });
+
+  it("reads a channel-point redeem's text with a speech step", () => {
+    const config = ruleFile("{text}");
+    config.rules[0]!.kinds = ["redeem"];
+    config.rules[0]!.rewardTitle = "Speak";
+    config.rules[0]!.steps = [{ id: "say", type: "tts", text: "{text}" }];
+    const redeem = event({ kind: "redeem", title: "Speak", text: "hello there" });
+    const hit = considerEvent(config, redeem, emptyActionMemory(), emptyQueue(), now);
+    expect(hit.type).toBe("enqueue");
+    if (hit.type !== "enqueue") return;
+    expect(hit.jobs[0]?.steps[0]).toMatchObject({ type: "tts", run: true, text: "hello there" });
+  });
 });
 
 describe("actions wiring", () => {

@@ -22,7 +22,10 @@ import type { AppContext, StageModule } from "./types";
 import { TtsClient } from "../tts/client";
 import { BuiltinSpeech, fontFileAllowed } from "../tts/builtin";
 import { overlayAsset } from "../../shared/overlay-address";
-import type { BuiltinTtsSettings } from "../../shared/tts-builtin";
+import { nextScales, type BuiltinTtsSettings } from "../../shared/tts-builtin";
+import { electronUserDataDir } from "../../shared/paths";
+import { readVoiceInference } from "../../shared/piper-voices";
+import { TtsLibrary } from "../tts/delivery";
 
 export interface ShortcutHooks {
   status(): { supported: boolean; detail: string };
@@ -44,6 +47,7 @@ export class ChatOverlayEngine {
   private shortcutSupported = true;
   private readonly tts: TtsClient;
   private readonly speech: BuiltinSpeech;
+  private readonly library: TtsLibrary;
   private readonly clips = new Map<string, Buffer>();
 
   constructor(
@@ -54,6 +58,7 @@ export class ChatOverlayEngine {
     this.data = this.read();
     this.page = buildChatOverlayPage(ctx.version);
     this.tts = new TtsClient(() => this.data.ttsBaseUrl, fetchImpl);
+    this.library = new TtsLibrary(path.join(electronUserDataDir(), "tts"), fetchImpl);
     this.speech = new BuiltinSpeech(path.dirname(ctx.settings.file), {
       broadcast: (event) => this.ctx.server.broadcast(event, "/ws/tts"),
       overlayCount: () => this.ctx.server.clientCount("/ws/tts"),
@@ -234,6 +239,8 @@ export class ChatOverlayEngine {
       mode: builtin.mode,
       builtin,
       speakers: this.speech.speakers(),
+      library: this.library.view(),
+      catalog: this.library.choices(),
     };
     if (builtin.mode === "builtin") {
       return { ...shared, ok: true, error: "", state: this.speech.state() };
@@ -252,6 +259,37 @@ export class ChatOverlayEngine {
     const panel = await this.panel();
     if (!result.ok) return { ...panel, error: result.error };
     return panel;
+  }
+
+  async libraryOp(op: string, id = ""): Promise<TtsPanel> {
+    if (op === "install-piper") {
+      const result = await this.library.installPiper();
+      if (!result.ok && result.error === "already") return this.panel();
+      if (result.ok) this.speech.save({ piperBin: result.bin });
+      return this.finishLibrary(result);
+    }
+    if (op === "catalog") return this.finishLibrary(await this.library.loadCatalog());
+    if (op === "download-voice") return this.finishLibrary(await this.useVoice(id, false));
+    if (op === "delete-voice") {
+      const current = this.speech.read().modelPath;
+      const result = this.library.deleteVoice(id);
+      if (result.ok && current.includes(`${path.sep}voices${path.sep}${id}${path.sep}`)) this.speech.save({ modelPath: "", speakerName: "" });
+      return this.finishLibrary(result);
+    }
+    if (op === "preview") {
+      if (id) {
+        const ready = await this.useVoice(id, false);
+        if (!ready.ok) return this.finishLibrary(ready);
+      }
+      return this.inject({ platform: "twitch", user: "", text: "This is how this voice sounds.", exempt: true });
+    }
+    if (op === "reset-scales") {
+      const settings = this.speech.read();
+      const inference = settings.modelPath ? readVoiceInference(readJsonFile(`${settings.modelPath}.json`)) : null;
+      this.speech.save(nextScales(settings, inference, true));
+      return this.panel();
+    }
+    return this.finishLibrary({ ok: false, error: "That speech setup is not available." });
   }
 
   async inject(payload: unknown): Promise<TtsPanel> {
@@ -307,6 +345,23 @@ export class ChatOverlayEngine {
     });
     this.shortcutNote = result.detail;
     if (!result.enabled) this.shortcutSupported = false;
+  }
+
+  private async finishLibrary(result: { ok: boolean; error?: string }): Promise<TtsPanel> {
+    const panel = await this.panel();
+    if (!result.ok) return { ...panel, error: result.error || "Speech setup failed." };
+    return panel;
+  }
+
+  private async useVoice(id: string, reset: boolean): Promise<{ ok: true; modelPath: string } | { ok: false; error: string }> {
+    const existing = this.library.modelFile(id);
+    const ready = existing ? { ok: true as const, modelPath: existing } : await this.library.downloadVoice(id);
+    if (!ready.ok && ready.error === "already") return { ok: true, modelPath: this.speech.read().modelPath };
+    if (!ready.ok) return ready;
+    const settings = this.speech.read();
+    const inference = readVoiceInference(readJsonFile(`${ready.modelPath}.json`));
+    this.speech.save({ modelPath: ready.modelPath, ...nextScales(settings, inference, reset) });
+    return ready;
   }
 
   private shortcutStatus(): TtsPanel["shortcuts"] {
@@ -395,6 +450,14 @@ export class ChatOverlayEngine {
         this.ctx.emoteForOverlay,
       ),
     });
+  }
+}
+
+function readJsonFile(file: string): unknown {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8")) as unknown;
+  } catch {
+    return null;
   }
 }
 

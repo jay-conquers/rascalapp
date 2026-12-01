@@ -48,6 +48,50 @@ export interface BuiltinTtsSettings {
   /** One-time prompt when an external service was already configured. */
   dismissedBuiltinBanner: boolean;
   engine: "piper" | "system" | "espeak";
+  /** True once a person has saved the sliders. A new install takes the voice file's defaults. */
+  scalesCustom: boolean;
+  templates: TtsTemplates;
+  triggerPlatforms: Record<TtsTrigger, PlatformFlags>;
+}
+
+export interface PlatformFlags {
+  twitch: boolean;
+  youtube: boolean;
+  kick: boolean;
+}
+
+export const TTS_TRIGGERS = ["command", "follow", "sub", "resub", "subgift", "raid", "cheer", "redemption", "superchat"] as const;
+
+export type TtsTrigger = (typeof TTS_TRIGGERS)[number];
+
+export type TtsTemplateKey = "follow" | "sub" | "resub" | "subgift" | "subgiftGroup" | "raid" | "cheer" | "superchat" | "redemption";
+
+export type TtsTemplates = Record<TtsTemplateKey, string>;
+
+export const DEFAULT_TEMPLATES: TtsTemplates = {
+  follow: "{name} followed.",
+  sub: "{name} subscribed. {message}",
+  resub: "{name} subscribed for {months} months. {message}",
+  subgift: "{name} gifted a sub.",
+  subgiftGroup: "{name} gifted {count} subs.",
+  raid: "{name} raided with {count} viewers.",
+  cheer: "{name} cheered {count}.",
+  superchat: "{name} sent a Super Chat. {message}",
+  redemption: "{name} redeemed {message}.",
+};
+
+export function defaultTriggerPlatforms(): Record<TtsTrigger, PlatformFlags> {
+  return {
+    command: { twitch: true, youtube: true, kick: true },
+    follow: { twitch: true, youtube: true, kick: true },
+    sub: { twitch: true, youtube: true, kick: true },
+    resub: { twitch: true, youtube: true, kick: true },
+    subgift: { twitch: true, youtube: true, kick: true },
+    raid: { twitch: true, youtube: true, kick: true },
+    cheer: { twitch: true, youtube: true, kick: true },
+    redemption: { twitch: true, youtube: true, kick: true },
+    superchat: { twitch: true, youtube: true, kick: true },
+  };
 }
 
 export const DEFAULT_BUILTIN_TTS: BuiltinTtsSettings = {
@@ -85,6 +129,9 @@ export const DEFAULT_BUILTIN_TTS: BuiltinTtsSettings = {
   readSubMessage: true,
   dismissedBuiltinBanner: false,
   engine: "piper",
+  scalesCustom: false,
+  templates: { ...DEFAULT_TEMPLATES },
+  triggerPlatforms: defaultTriggerPlatforms(),
 };
 
 export function normalizeBuiltinTts(value: unknown): BuiltinTtsSettings {
@@ -124,6 +171,9 @@ export function normalizeBuiltinTts(value: unknown): BuiltinTtsSettings {
     readSubMessage: row.readSubMessage !== false,
     dismissedBuiltinBanner: row.dismissedBuiltinBanner === true,
     engine: row.engine === "system" || row.engine === "espeak" ? row.engine : "piper",
+    scalesCustom: scalesWereSaved(row),
+    templates: readTemplates(row.templates),
+    triggerPlatforms: readTriggerPlatforms(row.triggerPlatforms),
   };
 }
 
@@ -165,6 +215,7 @@ export function piperArgs(settings: BuiltinTtsSettings, speakerId: number | null
     String(settings.noiseW),
     "--sentence_silence",
     String(settings.sentenceSilence),
+    "--quiet",
   ];
   if (speakerId != null) args.push("--speaker", String(speakerId));
   return args;
@@ -304,6 +355,37 @@ function collapseRepeats(text: string, max: number): string {
   return text.replace(/(.)\1{2,}/g, (run, char: string) => char.repeat(Math.min(run.length, max)));
 }
 
+function scalesWereSaved(row: Partial<BuiltinTtsSettings>): boolean {
+  if (row.scalesCustom === true) return true;
+  if (row.scalesCustom === false) return false;
+  return "lengthScale" in row || "noiseScale" in row || "noiseW" in row;
+}
+
+function readTemplates(value: unknown): TtsTemplates {
+  const row = value && typeof value === "object" ? (value as Partial<TtsTemplates>) : {};
+  const next = { ...DEFAULT_TEMPLATES };
+  for (const key of Object.keys(DEFAULT_TEMPLATES) as TtsTemplateKey[]) {
+    const text = cleanLabel(row[key], 240);
+    if (text) next[key] = text;
+  }
+  return next;
+}
+
+function readTriggerPlatforms(value: unknown): Record<TtsTrigger, PlatformFlags> {
+  const next = defaultTriggerPlatforms();
+  const row = value && typeof value === "object" ? (value as Partial<Record<TtsTrigger, Partial<PlatformFlags>>>) : {};
+  for (const key of TTS_TRIGGERS) {
+    const flags = row[key];
+    if (!flags || typeof flags !== "object") continue;
+    next[key] = {
+      twitch: flags.twitch !== false,
+      youtube: flags.youtube !== false,
+      kick: flags.kick !== false,
+    };
+  }
+  return next;
+}
+
 function readPronunciations(value: unknown): Pronunciation[] {
   if (!Array.isArray(value)) return [];
   const rules: Pronunciation[] = [];
@@ -355,18 +437,23 @@ function clampInt(value: unknown, min: number, max: number, fallback: number): n
 }
 
 export const EVENT_TEMPLATES: Record<string, string> = {
-  follow: "{name} followed.",
-  sub: "{name} subscribed. {message}",
-  resub: "{name} subscribed for {months} months. {message}",
-  subgift: "{name} gifted a sub.",
-  raid: "{name} raided with {count} viewers.",
-  cheer: "{name} cheered {count}.",
-  superchat: "{name} sent a Super Chat. {message}",
-  redemption: "{name} redeemed {message}.",
+  follow: DEFAULT_TEMPLATES.follow,
+  sub: DEFAULT_TEMPLATES.sub,
+  resub: DEFAULT_TEMPLATES.resub,
+  subgift: DEFAULT_TEMPLATES.subgift,
+  raid: DEFAULT_TEMPLATES.raid,
+  cheer: DEFAULT_TEMPLATES.cheer,
+  superchat: DEFAULT_TEMPLATES.superchat,
+  redemption: DEFAULT_TEMPLATES.redemption,
 };
 
-export function renderEventLine(kind: string, fields: { user: string; amount: string; text: string; months?: string }): string {
-  const template = EVENT_TEMPLATES[kind] ?? "{name}.";
+export function renderEventLine(
+  kind: string,
+  fields: { user: string; amount: string; text: string; months?: string },
+  templates: Partial<TtsTemplates> = DEFAULT_TEMPLATES,
+): string {
+  const custom = templates[kind as TtsTemplateKey]?.trim();
+  const template = custom || DEFAULT_TEMPLATES[kind as TtsTemplateKey] || "{name}.";
   const name = fields.user || "Someone";
   const count = fields.amount || "";
   const months = fields.months || fields.amount || "";
@@ -390,12 +477,41 @@ export function amountAllows(min: number, amount: string): boolean {
   return Number.isFinite(value) && value >= min;
 }
 
-export function shouldSpeakEvent(input: { kind: string; platform: string; youtubeLive: boolean; enabled: boolean }): boolean {
+export function shouldSpeakEvent(input: {
+  kind: string;
+  platform: string;
+  youtubeLive: boolean;
+  enabled: boolean;
+  platforms?: PlatformFlags;
+}): boolean {
   if (!input.enabled) return false;
   if (input.kind === "membership" || input.kind === "gifted-membership") return false;
   if (!EVENT_TEMPLATES[input.kind]) return false;
+  if (!triggerAllowed(input.platforms, input.platform)) return false;
   if (input.platform === "youtube" && input.kind === "sub" && !input.youtubeLive) return false;
   return true;
+}
+
+export function triggerAllowed(flags: PlatformFlags | undefined, platform: string): boolean {
+  if (!flags) return true;
+  if (platform === "twitch") return flags.twitch;
+  if (platform === "youtube") return flags.youtube;
+  if (platform === "kick") return flags.kick;
+  return false;
+}
+
+export function nextScales(
+  settings: Pick<BuiltinTtsSettings, "lengthScale" | "noiseScale" | "noiseW" | "scalesCustom">,
+  inference: { lengthScale: number; noiseScale: number; noiseW: number } | null,
+  reset: boolean,
+): { lengthScale: number; noiseScale: number; noiseW: number; scalesCustom: boolean } {
+  if (!reset && settings.scalesCustom) {
+    return { lengthScale: settings.lengthScale, noiseScale: settings.noiseScale, noiseW: settings.noiseW, scalesCustom: true };
+  }
+  if (!inference) {
+    return { lengthScale: settings.lengthScale, noiseScale: settings.noiseScale, noiseW: settings.noiseW, scalesCustom: reset ? false : settings.scalesCustom };
+  }
+  return { lengthScale: inference.lengthScale, noiseScale: inference.noiseScale, noiseW: inference.noiseW, scalesCustom: false };
 }
 
 export interface GiftBatch {
@@ -414,10 +530,16 @@ export function addGift(batches: GiftBatch[], user: string, now: number, windowM
   return { batches: open, ready };
 }
 
-export function giftLine(batch: GiftBatch): string {
+export function giftLine(batch: GiftBatch, templates: Partial<TtsTemplates> = DEFAULT_TEMPLATES): string {
   const anonymous = !batch.user || /^anonymous$/i.test(batch.user);
-  if (anonymous) return batch.count === 1 ? "Someone gifted a sub." : `Someone gifted ${batch.count} subs.`;
-  return batch.count === 1 ? `${batch.user} gifted a sub.` : `${batch.user} gifted ${batch.count} subs.`;
+  const kind = batch.count === 1 ? "subgift" : "subgiftGroup";
+  return renderEventLine(kind, { user: anonymous ? "" : batch.user, amount: String(batch.count), text: "" }, templates);
+}
+
+export function redeemSpeechText(action: string, userInput: string): string | null {
+  if (action !== "tts") return null;
+  const text = userInput.trim();
+  return text || null;
 }
 
 function escapeRegExp(value: string): string {
