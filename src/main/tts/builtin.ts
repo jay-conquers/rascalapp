@@ -47,7 +47,7 @@ export class BuiltinSpeech {
     return this.queue.state(this.playback.overlayCount());
   }
 
-  offer(input: { platform: string; user: string; text: string }): { ok: true } | { ok: false; error: string } {
+  offer(input: { platform: string; user: string; text: string; exempt?: boolean; alert?: boolean }): { ok: true } | { ok: false; error: string } {
     const result = this.queue.offer(input, this.now());
     if (!result.ok) return { ok: false, error: result.reason };
     this.kick();
@@ -117,15 +117,18 @@ export class BuiltinSpeech {
       return;
     }
     this.playback.holdWav(line.id, result.wav);
+    const gain = Math.pow(10, this.settings.gainDb / 20);
     this.playback.broadcast({
       type: "tts-show",
       id: line.id,
       user: line.user,
-      text: line.text,
+      text: line.display,
       audio: this.playback.audioPath(line.id),
+      volume: Math.max(0, Math.min(1, (this.settings.volume / 100) * gain)),
     });
     if (this.settings.cardFontPath) this.playback.broadcast({ type: "tts-font", url: true });
     if (this.settings.outputDeviceId) this.playback.playLocal(this.settings.outputDeviceId, result.wav);
+    setTimeout(() => this.done(line.id), this.settings.maxPlaySec * 1000);
     if (this.playback.overlayCount() === 0 && !this.settings.outputDeviceId) {
       this.queue.finished(line.id, true);
       this.speakingId = "";

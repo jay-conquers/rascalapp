@@ -255,14 +255,14 @@ export class ChatOverlayEngine {
   }
 
   async inject(payload: unknown): Promise<TtsPanel> {
-    const row = payload && typeof payload === "object" ? (payload as { platform?: unknown; user?: unknown; text?: unknown }) : {};
+    const row = payload && typeof payload === "object" ? (payload as { platform?: unknown; user?: unknown; text?: unknown; exempt?: unknown; alert?: unknown }) : {};
     const input = {
       platform: typeof row.platform === "string" ? row.platform : "twitch",
       user: typeof row.user === "string" ? row.user : "",
       text: typeof row.text === "string" ? row.text : "",
     };
     if (this.speech.read().mode === "builtin") {
-      const result = this.speech.offer(input);
+      const result = this.speech.offer({ ...input, exempt: row.exempt === true, alert: row.alert === true });
       const panel = await this.panel();
       if (!result.ok) return { ...panel, error: result.error };
       return panel;
@@ -328,6 +328,7 @@ export class ChatOverlayEngine {
       else if (name === "approve-next") this.speech.approveNext();
       else if (name === "approve") this.speech.approve(id ?? "");
       else if (name === "reject") this.speech.reject(id ?? "");
+      else if (name === "remove") this.speech.queue.remove(id ?? "");
       else return { ok: false, error: "That TTS control is not available." };
       return { ok: true };
     }

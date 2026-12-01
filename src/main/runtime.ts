@@ -206,7 +206,19 @@ export class Runtime extends RuntimeBot {
       cooldownMs: number(row.cooldownMs),
       blockedWords: Array.isArray(row.blockedWords) ? row.blockedWords.filter((item): item is string => typeof item === "string") : undefined,
       events: typeof row.events === "boolean" ? row.events : undefined,
+      eventKinds: Array.isArray(row.eventKinds) ? row.eventKinds.filter((item): item is string => typeof item === "string") : undefined,
       readSubMessage: typeof row.readSubMessage === "boolean" ? row.readSubMessage : undefined,
+      dismissedBuiltinBanner: typeof row.dismissedBuiltinBanner === "boolean" ? row.dismissedBuiltinBanner : undefined,
+      bitsMin: number(row.bitsMin),
+      superChatMin: number(row.superChatMin),
+      giftWindowSec: number(row.giftWindowSec),
+      raidDelaySec: number(row.raidDelaySec),
+      volume: number(row.volume),
+      gainDb: number(row.gainDb),
+      userCooldownMs: number(row.userCooldownMs),
+      commandAudience: row.commandAudience === "everyone" || row.commandAudience === "subs" || row.commandAudience === "vips" || row.commandAudience === "mods" ? row.commandAudience : undefined,
+      engine: row.engine === "piper" || row.engine === "system" || row.engine === "espeak" ? row.engine : undefined,
+      blockedUsers: Array.isArray(row.blockedUsers) ? row.blockedUsers.filter((item): item is string => typeof item === "string") : undefined,
     });
     return this.chat().panel();
   }

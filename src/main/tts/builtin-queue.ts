@@ -5,7 +5,11 @@ export interface SpokenLine {
   id: string;
   platform: string;
   user: string;
+  /** Spoken after pronunciations. */
   text: string;
+  /** Shown on the overlay. Pronunciations do not change this. */
+  display: string;
+  at: number;
 }
 
 /**
@@ -19,19 +23,34 @@ export class BuiltinQueue {
   private queue: SpokenLine[] = [];
   private pending: SpokenLine[] = [];
   private lastAcceptedAt = 0;
+  private readonly lastUserAt = new Map<string, number>();
+  private alertTimes: number[] = [];
   private seq = 0;
   readonly stats = { accepted: 0, blocked: 0, cooldown: 0, played: 0, skipped: 0, expired: 0, failed: 0 };
   readonly recent: { t: string; result: string; platform: string; user: string; text: string; reason: string }[] = [];
 
   constructor(private readonly settings: () => BuiltinTtsSettings) {}
 
-  offer(input: { platform: string; user: string; text: string }, nowMs: number): { ok: true; id: string } | { ok: false; reason: string } {
+  offer(input: { platform: string; user: string; text: string; exempt?: boolean; alert?: boolean }, nowMs: number): { ok: true; id: string } | { ok: false; reason: string } {
+    this.dropOld(nowMs);
     const settings = this.settings();
+    const userKey = input.user.trim().toLowerCase();
     const screened = screenTtsLine(input.text, settings, {
       queueLength: this.queue.length + (this.current ? 1 : 0),
       lastAcceptedAt: this.lastAcceptedAt,
+      lastUserAt: this.lastUserAt.get(userKey) ?? 0,
       nowMs,
+      exempt: input.exempt,
+      alert: input.alert,
     });
+    if (input.alert) {
+      this.alertTimes = this.alertTimes.filter((at) => nowMs - at < 60_000);
+      if (this.alertTimes.length >= settings.alertPerMinute) {
+        this.stats.blocked += 1;
+        this.note("rate", input.platform, input.user, input.text);
+        return { ok: false, reason: "rate" };
+      }
+    }
     if (!screened.ok) {
       if (screened.reason === "cooldown") this.stats.cooldown += 1;
       else this.stats.blocked += 1;
@@ -43,9 +62,13 @@ export class BuiltinQueue {
       platform: input.platform,
       user: input.user,
       text: screened.text,
+      display: screened.display,
+      at: nowMs,
     };
+    if (userKey) this.lastUserAt.set(userKey, nowMs);
     this.stats.accepted += 1;
     this.lastAcceptedAt = nowMs;
+    if (input.alert) this.alertTimes.push(nowMs);
     if (this.hold) this.pending.push(line);
     else this.queue.push(line);
     this.pump();
@@ -58,6 +81,17 @@ export class BuiltinQueue {
     this.note("skipped", this.current.platform, this.current.user, this.current.text);
     this.current = null;
     this.pump();
+  }
+
+  remove(id: string): boolean {
+    const before = this.queue.length;
+    this.queue = this.queue.filter((item) => item.id !== id);
+    this.pending = this.pending.filter((item) => item.id !== id);
+    if (this.current?.id === id) {
+      this.current = null;
+      this.pump();
+    }
+    return this.queue.length !== before || this.current?.id === id;
   }
 
   clear(): void {
@@ -130,8 +164,16 @@ export class BuiltinQueue {
     };
   }
 
+  private dropOld(nowMs: number): void {
+    const maxAge = this.settings().maxAgeSec * 1000;
+    const keep = (item: SpokenLine) => nowMs - item.at <= maxAge;
+    const dropped = this.queue.filter((item) => !keep(item));
+    this.queue = this.queue.filter(keep);
+    this.stats.expired += dropped.length;
+  }
+
   private pump(): void {
-    if (this.paused || this.hold || this.current || this.queue.length === 0) return;
+    if (this.paused || this.current || this.queue.length === 0) return;
     this.current = this.queue.shift() ?? null;
   }
 
@@ -142,5 +184,5 @@ export class BuiltinQueue {
 }
 
 function asItem(line: SpokenLine): TtsItem {
-  return { id: line.id, platform: line.platform, user: line.user, text: line.text };
+  return { id: line.id, platform: line.platform, user: line.user, text: line.display };
 }

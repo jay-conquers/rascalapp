@@ -19,11 +19,15 @@ Set the Piper program path and the `.onnx` file. The speaker list is the names i
 - `noise_w` (default 0.3)
 - `sentence_silence` (default 0.3)
 
-The app does not download Piper or the voice. Point the settings at copies you already have.
+The app does not download Piper or the voice in this build. Point the settings at copies you already have. The official Piper 2023.11.14-2 archives are checksummed in the app for a later download step.
+
+New installs use built-in speech. If an external service was already chosen, the TTS tab offers a one-time switch.
+
+Thank-you lines are each off until selected. A YouTube membership is not a new subscriber. The live chat feed does not include a free new-subscriber event, so that line is not read.
 
 ## Thank-you lines
 
-Turn on thank-you lines to read a follow, subscription, raid, cheer, channel-point redeem, or Super Chat. Gifted subs from the same person within a few seconds are one line. A new YouTube member is read only while that channel is live. The subscriber's message is optional.
+Turn on thank-you lines to read a follow, subscription, raid, cheer, channel-point redeem, or Super Chat. A minimum of 0 reads every cheer or Super Chat. Gifted subs from the same person within a few seconds are one line. A YouTube membership is not read. The subscriber's message is optional.
 
 ## Shoutout clips
 
