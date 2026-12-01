@@ -182,16 +182,19 @@ const STATUS: ConnectionStatus = {
 };
 
 describe("desk tab window", () => {
-  it("shows the same panels as before when nothing is hidden", () => {
+  it("shows Chat first and marks it active while the live chat is open", () => {
     const html = renderToStaticMarkup(
       createElement(DeskTabs, { view: "desk", tabs: defaultTabs(), platforms: BOTH, onOpen: () => undefined, onHide: () => undefined }),
     );
+    expect(html.indexOf('data-testid="desk-tab-chat"')).toBeGreaterThan(-1);
+    expect(html.indexOf('data-testid="desk-tab-chat"')).toBeLessThan(html.indexOf('data-testid="desk-tab-redeems"'));
+    expect(html).toMatch(/data-testid="desk-tab-chat"[^>]*class="text-button on"/);
     expect(html).toContain('data-testid="desk-tab-redeems"');
     expect(html).toContain('data-testid="desk-tab-stream"');
     expect(html).toContain('data-testid="desk-tab-overlay"');
     expect(html).toContain('data-testid="desk-tab-tts"');
     expect(html).toContain('data-testid="desk-tab-bot"');
-    expect(html).not.toContain('data-testid="desk-tab-chat"');
+    expect(html).toContain(">Chat<");
     expect(html).toContain("Redeems");
     expect(html).toContain("Stream info");
     expect(html).toContain("Chat overlay");
@@ -199,7 +202,17 @@ describe("desk tab window", () => {
     expect(html).toContain("Bot");
     expect(html).toContain("Right-click to hide");
     expect(html).not.toContain("Hide tab");
+    const chat = html.match(/<button[^>]*data-testid="desk-tab-chat"[^>]*>/)?.[0] ?? "";
+    expect(chat).toContain('title="Live chat"');
+    expect(chat).not.toContain("Right-click to hide");
     expect(html.toLowerCase()).not.toContain("jeeves");
+
+    const elsewhere = renderToStaticMarkup(
+      createElement(DeskTabs, { view: "tts", tabs: defaultTabs(), platforms: BOTH, onOpen: () => undefined, onHide: () => undefined }),
+    );
+    expect(elsewhere).toMatch(/data-testid="desk-tab-chat"[^>]*class="text-button"/);
+    expect(elsewhere).toMatch(/data-testid="desk-tab-tts"[^>]*class="text-button on"/);
+    expect(elsewhere).not.toMatch(/data-testid="desk-tab-chat"[^>]*class="text-button on"/);
   });
 
   it("drops a hidden panel, and drops Redeems while Twitch is off without forgetting the checkbox", () => {
@@ -216,12 +229,14 @@ describe("desk tab window", () => {
     expect(hidden).not.toContain('data-testid="desk-tab-bot"');
     expect(hidden).toContain('data-testid="desk-tab-redeems"');
     expect(hidden).toContain('data-testid="desk-tab-stream"');
+    expect(hidden).toContain('data-testid="desk-tab-chat"');
     expect(hidden).toContain('data-testid="desk-tab-overlay"');
 
     const youtube = renderToStaticMarkup(
       createElement(DeskTabs, { view: "desk", tabs: defaultTabs(), platforms: YOUTUBE_ONLY, onOpen: () => undefined, onHide: () => undefined }),
     );
     expect(youtube).not.toContain('data-testid="desk-tab-redeems"');
+    expect(youtube).toContain('data-testid="desk-tab-chat"');
     expect(youtube).toContain('data-testid="desk-tab-bot"');
 
     const menu = renderToStaticMarkup(createElement(HideTabMenu, { x: 12, y: 16, onHide: () => undefined }));

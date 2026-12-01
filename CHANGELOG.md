@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The app is now called Stream Cleric. The window, installers, and icons use that name. Settings stay in the existing `rascal` / `Rascal` folders.
+- The top bar starts with Chat. It opens the live chat and stays highlighted while that view is open. Clicking the tab that is already open still returns to Chat.
 - A long name stays inside the moderation menu, including the ban confirmation.
 - Approve and Reject on a held speech line use the id the queue sent, including a numeric id.
 - Redeems can be deleted. A reward this app created is removed on Twitch and from the app. Any other row is removed from the app only, and stays off the list after refresh until you choose Show again.
