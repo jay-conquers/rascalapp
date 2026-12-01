@@ -88,7 +88,7 @@ describe("tts client", () => {
     );
     const result = await client.state();
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toContain("Can't reach tts-queue");
+    if (!result.ok) expect(result.error).toContain("Can't reach the external TTS service");
     expect(parseTtsState("nope")).toBeNull();
   });
 });

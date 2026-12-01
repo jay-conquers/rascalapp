@@ -52,7 +52,7 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
           ...current,
           ok: false,
           state: null,
-          error: err instanceof Error ? err.message : "Could not reach tts-queue.",
+          error: err instanceof Error ? err.message : "Could not reach the external TTS service.",
         }));
       }
     }
@@ -90,11 +90,11 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
     <section className="tts-page">
       <header className="redeem-bar">
         <div>
-          <h2>TTS</h2>
+          <h2>Text-to-speech</h2>
           <p>
             {panel.mode === "builtin"
-              ? `Built-in speech. One OBS browser source at /overlay plays the audio and the text card. /overlay/tts is optional.`
-              : `Controls an external tts-queue service. ${brand.displayName} does not replace that service while this mode is on.`}
+              ? "Built-in speech. One OBS browser source at /overlay plays the audio and the text card. /overlay/tts is optional."
+              : "Use an external TTS service over HTTP."}
           </p>
         </div>
         <p className={down ? "tts-down" : "tts-up"}>{down ? "Service down" : "Connected"}</p>
@@ -164,7 +164,7 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
       )}
 
       {down || !state ? (
-        <p className="tts-wait">The queue, now playing, and recent log show up when tts-queue answers on that address.</p>
+        <p className="tts-wait">The queue, now playing, and recent log show up when the external service answers.</p>
       ) : (
         <>
           <dl className="tts-status">
