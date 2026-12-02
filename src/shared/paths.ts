@@ -6,19 +6,19 @@ import { brand } from "./brand.ts";
 /**
  * Platform paths for the desktop app and the headless bot.
  *
- * Linux keeps the locations this app already uses:
- * - config, tokens, and bot files: `$XDG_CONFIG_HOME/rascal` or `~/.config/rascal`
- * - Electron window data: `$XDG_CONFIG_HOME/Rascal` or `~/.config/Rascal`
- * - default alert media: `~/Streaming/Rascal-Assets/Sounds`
+ * Linux:
+ * - config, tokens, and bot files: `$XDG_CONFIG_HOME/stream-cleric` or `~/.config/stream-cleric`
+ * - Electron window data: `$XDG_CONFIG_HOME/Stream Cleric` or `~/.config/Stream Cleric`
+ * - default alert media: `~/Streaming/StreamCleric-Assets/Sounds`
  *
- * Windows and macOS use the standard per-user app data directory
- * (`app.getPath("appData")` when the desktop app supplies it):
- * `%APPDATA%\Rascal` and `~/Library/Application Support/Rascal`.
- * Those file systems treat `rascal` and `Rascal` as one folder, so the
- * lowercase XDG name is not used there.
+ * Windows and macOS use one folder, because those file systems treat names
+ * that differ only by case as the same directory:
+ * `%APPDATA%\Stream Cleric` and `~/Library/Application Support/Stream Cleric`.
+ * Default alert media is `StreamCleric-Assets/Sounds` inside Music
+ * (Documents if Music is missing).
  *
- * The folder names stay Rascal / rascal after the Stream Cleric rename so an
- * existing install keeps its settings, tokens, and downloaded voices.
+ * `legacyConfigDir`, `legacyElectronUserDataDir`, and `legacyDefaultAssetFolder`
+ * are the previous locations. Startup copies them when the new folder is absent.
  *
  * A saved asset folder (redeems.json `soundFolder`) is never passed through
  * these helpers. Callers only use `defaultAssetFolder` when the file has none.
@@ -63,13 +63,16 @@ export function configHome(host: PathHost = currentPathHost()): string {
   return host.env.XDG_CONFIG_HOME || path.join(host.homedir, ".config");
 }
 
-/** Folder that holds settings, tokens, redeems, and the bot files. */
-export function configDir(host: PathHost = currentPathHost()): string {
-  const name = host.platform === "win32" || host.platform === "darwin" ? brand.dataDirName : brand.configDirName;
-  return path.join(configHome(host), name);
+function appDataDirName(host: PathHost, names: { config: string; data: string }): string {
+  return host.platform === "win32" || host.platform === "darwin" ? names.data : names.config;
 }
 
-/** Electron `userData`. On Linux this stays `~/.config/Rascal`, separate from `~/.config/rascal`. */
+/** Folder that holds settings, tokens, redeems, and the bot files. */
+export function configDir(host: PathHost = currentPathHost()): string {
+  return path.join(configHome(host), appDataDirName(host, { config: brand.configDirName, data: brand.dataDirName }));
+}
+
+/** Electron `userData`. On Linux this is `~/.config/Stream Cleric`, separate from `~/.config/stream-cleric`. */
 export function electronUserDataDir(host: PathHost = currentPathHost()): string {
   if (host.platform === "win32" || host.platform === "darwin") return configDir(host);
   return path.join(configHome(host), brand.dataDirName);
@@ -77,10 +80,30 @@ export function electronUserDataDir(host: PathHost = currentPathHost()): string 
 
 /**
  * Default folder for alert sounds and videos when redeems.json has no `soundFolder`.
- * Linux stays `~/Streaming/Rascal-Assets/Sounds`. Other platforms use Music, then Documents.
+ * Linux is `~/Streaming/StreamCleric-Assets/Sounds`. Other platforms use Music, then Documents.
  */
 export function defaultAssetFolder(host: PathHost = currentPathHost()): string {
-  const tail = [brand.soundFolderName, "Sounds"];
+  return assetFolder(host, brand.soundFolderName);
+}
+
+/** Previous Linux config directory, or the previous single folder on Windows and macOS. */
+export function legacyConfigDir(host: PathHost = currentPathHost()): string {
+  return path.join(configHome(host), appDataDirName(host, { config: brand.legacy.configDirName, data: brand.legacy.dataDirName }));
+}
+
+/** Previous Electron `userData`. On Windows and macOS this is the same folder as `legacyConfigDir`. */
+export function legacyElectronUserDataDir(host: PathHost = currentPathHost()): string {
+  if (host.platform === "win32" || host.platform === "darwin") return legacyConfigDir(host);
+  return path.join(configHome(host), brand.legacy.dataDirName);
+}
+
+/** Previous default alert-media folder. A `soundFolder` saved in redeems.json is not rewritten to this. */
+export function legacyDefaultAssetFolder(host: PathHost = currentPathHost()): string {
+  return assetFolder(host, brand.legacy.soundFolderName);
+}
+
+function assetFolder(host: PathHost, name: string): string {
+  const tail = [name, "Sounds"];
   if (host.platform !== "win32" && host.platform !== "darwin") {
     return path.join(host.homedir, "Streaming", ...tail);
   }

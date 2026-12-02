@@ -23,7 +23,7 @@ await renderer.listen();
 
 const child = spawn(electron, ["."], {
   stdio: "inherit",
-  env: { ...process.env, RASCAL_RENDERER_URL: "http://127.0.0.1:5273" },
+  env: { ...process.env, STREAMCLERIC_RENDERER_URL: "http://127.0.0.1:5273" },
 });
 
 const shutdown = () => {

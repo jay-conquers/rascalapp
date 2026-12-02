@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Stream Cleric
+GenericName=Stream desk
+Comment=Twitch, YouTube, and Kick chat and stream info
+Exec=StreamCleric.AppImage --ozone-platform-hint=auto %U
+Icon=stream-cleric
+Terminal=false
+Categories=AudioVideo;Network;
+StartupWMClass=stream-cleric
+Keywords=twitch;youtube;kick;chat;stream;
+StartupNotify=true

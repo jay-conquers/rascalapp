@@ -2,17 +2,17 @@
 #   fly deploy --config deploy/fly/fly.toml
 # Change `app` to a name that is free on Fly. App names are global.
 
-# If "rascal" is already taken on Fly, use rascalapp instead and say so in the docs.
-app = "rascal"
+# If "stream-cleric" is already taken on Fly, use streamcleric instead and say so in the docs.
+app = "stream-cleric"
 primary_region = "iad"
 
 [build]
   dockerfile = "packages/bot/Dockerfile"
 
 [env]
-  RASCAL_BOT_BIND = "0.0.0.0"
-  RASCAL_BOT_PORT = "4788"
-  RASCAL_BOT_DIR = "/data"
+  STREAMCLERIC_BOT_BIND = "0.0.0.0"
+  STREAMCLERIC_BOT_PORT = "4788"
+  STREAMCLERIC_BOT_DIR = "/data"
 
 [http_service]
   internal_port = 4788
@@ -29,7 +29,7 @@ primary_region = "iad"
     path = "/healthz"
 
 [[mounts]]
-  source = "rascal_bot_data"
+  source = "stream_cleric_bot_data"
   destination = "/data"
 
 [[vm]]

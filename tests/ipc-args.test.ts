@@ -25,7 +25,7 @@ describe("IPC argument parsers", () => {
 
 describe("IPC handlers through the desk runtime", () => {
   it("sends a Kick-only chat line that the parser kept", async () => {
-    const dir = tempDir("rascal-ipc-");
+    const dir = tempDir("cleric-ipc-");
     writeJson(dir, "settings.json", {
       platforms: { confirmed: true, enabled: ["kick"], kickAcknowledged: true },
     });
@@ -36,8 +36,8 @@ describe("IPC handlers through the desk runtime", () => {
       expiresAt: Date.now() + 24 * 3600_000,
       scopes: ["chat:write"],
       userId: "4242",
-      login: "rascal",
-      slug: "rascal",
+      login: "stream-cleric",
+      slug: "stream-cleric",
     });
     const { fetchImpl, calls } = fetchRouter((request) => {
       if (request.where === "api.kick.com/public/v1/chat" && request.method === "POST") return json({});
@@ -53,7 +53,7 @@ describe("IPC handlers through the desk runtime", () => {
   });
 
   it("persists the Kick relay address that the parser kept", async () => {
-    const dir = tempDir("rascal-ipc-");
+    const dir = tempDir("cleric-ipc-");
     const runtime = new Runtime({ dir, version: "0.14.0" });
     const patch = asSettingsPatch({ kickRelayUrl: " wss://relay.example/v1/events " });
     const saved = await runtime.updateSettings(patch);

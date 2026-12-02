@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "rascal-config-"));
+  return fs.mkdtempSync(path.join(os.tmpdir(), "cleric-config-"));
 }
 
 function backups(dir: string, base: string): string[] {
@@ -83,7 +83,7 @@ describe("saved file guard", () => {
     }
   });
 
-  it("does not copy or replace a file the computer will not let Rascal read", () => {
+  it("does not copy or replace a file the computer will not let Stream Cleric read", () => {
     const writes: string[] = [];
     const io: ConfigIo = {
       readFile: () => {

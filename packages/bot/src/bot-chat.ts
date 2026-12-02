@@ -102,7 +102,7 @@ export class BotChat extends BotEditing {
       broadcasterId: subject.broadcasterId,
       publishedAt: message.publishedAt,
       duplicate: this.rememberHookMessage(message.messageId),
-      sentByRascal: this.echoOfOurs(platform, line, now),
+      sentByStreamCleric: this.echoOfOurs(platform, line, now),
     };
     const hookDecision = decideChatHook(this.file.hooks, line, now, this.memory, gate);
     if (hookDecision.action === "fire") void this.dispatchHook(platform, hookDecision.hook, line, hookDecision.text, now, gate);

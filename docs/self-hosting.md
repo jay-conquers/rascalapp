@@ -24,7 +24,7 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-Edit `.env`. `PUBLIC_HOST` is the DNS name. `PUBLIC_BASE_URL` is `https://` plus that name, with no path. Generate the two secrets with `openssl rand -hex 32` and put one in `RASCAL_BOT_API_KEY` and the other in `RASCAL_BOT_SESSION_SECRET`. The API key is also the admin token you type into the desktop app.
+Edit `.env`. `PUBLIC_HOST` is the DNS name. `PUBLIC_BASE_URL` is `https://` plus that name, with no path. Generate the two secrets with `openssl rand -hex 32` and put one in `STREAMCLERIC_BOT_API_KEY` and the other in `STREAMCLERIC_BOT_SESSION_SECRET`. The API key is also the admin token you type into the desktop app. A server that already uses the `RASCAL_` prefix keeps working. When both names are set, the `STREAMCLERIC_` value is the one that is used. An empty value counts as unset.
 
 Do not commit `.env`.
 
@@ -36,7 +36,7 @@ docker compose ps
 docker compose logs -f bot
 ```
 
-The bot container has no published host port. It listens on the compose network. Caddy publishes 80 and 443 and proxies to `bot:4788`. Check `https://bot.example.com/healthz`. A healthy process returns `{"ok":true,"service":"rascal-bot"}`.
+The bot container has no published host port. It listens on the compose network. Caddy publishes 80 and 443 and proxies to `bot:4788`. Check `https://bot.example.com/healthz`. A healthy process returns `{"ok":true,"service":"stream-cleric-bot"}`.
 
 The container starts as root only long enough to give `/data` to the image's `node` user, then the bot listens as that user. Only Caddy is reachable from the network. Caddy still starts as root so it can bind ports 80 and 443.
 
@@ -50,11 +50,11 @@ https://bot.example.com/portal/callback
 
 `PUBLIC_BASE_URL` derives that address: the origin, then `/portal/callback`. If you also use the desktop app's own portal, add `http://localhost:4788/portal/callback` as a second redirect. Twitch will not save `127.0.0.1`.
 
-A public client does not have a secret. Leave `RASCAL_TWITCH_CLIENT_SECRET` empty. The portal login uses PKCE, and the bot account login uses the device-code flow. Neither one sends a secret.
+A public client does not have a secret. Leave `STREAMCLERIC_TWITCH_CLIENT_SECRET` empty. The portal login uses PKCE, and the bot account login uses the device-code flow. Neither one sends a secret.
 
-If the Twitch application is confidential, paste its secret into `RASCAL_TWITCH_CLIENT_SECRET` and restart the bot. The portal code exchange then includes it. Do not put the secret in git or in a log.
+If the Twitch application is confidential, paste its secret into `STREAMCLERIC_TWITCH_CLIENT_SECRET` and restart the bot. The portal code exchange then includes it. Do not put the secret in git or in a log.
 
-Put the client id in `RASCAL_BOT_CLIENT_ID`.
+Put the client id in `STREAMCLERIC_BOT_CLIENT_ID`.
 
 ## 5. Google application
 
@@ -64,7 +64,7 @@ Create an OAuth client of type **Web application**. The authorized redirect URI 
 https://bot.example.com/youtube/callback
 ```
 
-That is `PUBLIC_BASE_URL` plus `/youtube/callback`. Put the client id and secret in `RASCAL_GOOGLE_CLIENT_ID` and `RASCAL_GOOGLE_CLIENT_SECRET`.
+That is `PUBLIC_BASE_URL` plus `/youtube/callback`. Put the client id and secret in `STREAMCLERIC_GOOGLE_CLIENT_ID` and `STREAMCLERIC_GOOGLE_CLIENT_SECRET`.
 
 The desktop app logs YouTube in on the streamer's computer at `http://127.0.0.1:4799/youtube/callback`. Add that too if you connect YouTube from the desktop. A server login uses the public redirect, and the browser must be able to open `https://bot.example.com/youtube/callback`.
 
@@ -74,7 +74,7 @@ In Settings, open Chat & Bot, then Bot connection:
 
 - Mode: **Server you run**
 - Server URL: `https://bot.example.com`
-- Admin token: the same value as `RASCAL_BOT_API_KEY`
+- Admin token: the same value as `STREAMCLERIC_BOT_API_KEY`
 
 The URL must be https. `http://localhost` is the only exception, for a server on that computer. Saving the connection does not start a second bot on the desktop.
 
@@ -88,7 +88,7 @@ A hook runs inside the bot process, on the server, not on the streamer's PC.
 
 - `http://127.0.0.1` from a hook is the bot container, not the desktop.
 - A program on the streamer's computer is not reachable that way. Run it on the server, or give it an https address.
-- Another container on this compose network can be called with plain http only if you set `RASCAL_HOOK_PRIVATE_HTTP=1` and use a name like `http://reader:8787/hook` or a private IP. Leave that unset unless you need it. It does not allow link-local addresses.
+- Another container on this compose network can be called with plain http only if you set `STREAMCLERIC_HOOK_PRIVATE_HTTP=1` and use a name like `http://reader:8787/hook` or a private IP. Leave that unset unless you need it. It does not allow link-local addresses.
 
 ## 8. Backups
 
@@ -97,7 +97,7 @@ The bot's config, tokens, and secrets are in the `bot-data` volume, mounted at `
 ```bash
 docker compose stop bot
 docker run --rm -v self-host_bot-data:/data -v "$PWD":/backup alpine \
-  tar czf /backup/rascal-bot-data.tgz -C /data .
+  tar czf /backup/stream-cleric-bot-data.tgz -C /data .
 docker compose start bot
 ```
 
@@ -124,4 +124,4 @@ docker compose logs --tail 100 bot
 - The firewall allows 22, 80, and 443. It does not allow 4788 from the internet.
 - The desktop admin token is a long random string, not a Twitch password.
 - Rebuild the image when you update the server. An old image keeps old code.
-- `RASCAL_HOOK_PRIVATE_HTTP` stays unset unless a companion container needs plain HTTP.
+- `STREAMCLERIC_HOOK_PRIVATE_HTTP` stays unset unless a companion container needs plain HTTP.

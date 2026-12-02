@@ -129,7 +129,7 @@ describe("videos.list concurrent viewers", () => {
   });
 
   it("uses the desk login and returns null when the login cannot answer", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-yt-viewers-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-yt-viewers-"));
     const urls: string[] = [];
     const fetchImpl: typeof fetch = async (input) => {
       urls.push(String(input));
@@ -139,12 +139,12 @@ describe("videos.list concurrent viewers", () => {
     await expect(signedOut.concurrentViewers(VIDEO)).resolves.toBeNull();
     expect(urls).toEqual([]);
 
-    const signedIn = youtubeDesk(fs.mkdtempSync(path.join(os.tmpdir(), "rascal-yt-viewers-in-")), { fetchImpl });
+    const signedIn = youtubeDesk(fs.mkdtempSync(path.join(os.tmpdir(), "cleric-yt-viewers-in-")), { fetchImpl });
     signedIn.replace(tokens());
     await expect(signedIn.concurrentViewers(VIDEO)).resolves.toEqual({ count: 15, ended: false });
     expect(urls.some((url) => url.includes("part=liveStreamingDetails"))).toBe(true);
 
-    const failing = youtubeDesk(fs.mkdtempSync(path.join(os.tmpdir(), "rascal-yt-viewers-err-")), {
+    const failing = youtubeDesk(fs.mkdtempSync(path.join(os.tmpdir(), "cleric-yt-viewers-err-")), {
       fetchImpl: async () => json({ error: { code: 403, message: "forbidden", errors: [{ reason: "forbidden", message: "forbidden" }] } }, 403),
     });
     failing.replace(tokens());

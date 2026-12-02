@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { brand } from "../src/shared/brand";
 import { BotStore } from "./helpers/bot";
 import { normalizeBotFile } from "../packages/bot/src/model";
 import { SettingsStore } from "../src/main/settings";
@@ -33,7 +34,7 @@ function expected(name: string): unknown {
 }
 
 function tempDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "rascal-config-"));
+  return fs.mkdtempSync(path.join(os.tmpdir(), "cleric-config-"));
 }
 
 describe("bot.json", () => {
@@ -128,11 +129,18 @@ describe("token files", () => {
     const replaced = new BotStore(dir).loadSecrets();
     expect(replaced.apiKey).not.toBe("short");
     expect(replaced).toMatchObject({ sessionSecret: "s".repeat(20), seJwt: "jwt" });
-    process.env.RASCAL_BOT_API_KEY = "k".repeat(24);
+    const currentKey = `${brand.envPrefix}_BOT_API_KEY`;
+    const previousKey = `${brand.legacy.envPrefix}_BOT_API_KEY`;
+    process.env[previousKey] = "p".repeat(24);
     try {
-      expect(new BotStore(dir).loadSecrets().apiKey).toBe("k".repeat(24));
+      expect(new BotStore(dir).loadSecrets().apiKey).toBe("p".repeat(24));
+      process.env[currentKey] = "n".repeat(24);
+      expect(new BotStore(dir).loadSecrets().apiKey).toBe("n".repeat(24));
+      process.env[currentKey] = "";
+      expect(new BotStore(dir).loadSecrets().apiKey).toBe("p".repeat(24));
     } finally {
-      delete process.env.RASCAL_BOT_API_KEY;
+      delete process.env[currentKey];
+      delete process.env[previousKey];
     }
   });
 });

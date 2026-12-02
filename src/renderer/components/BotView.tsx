@@ -271,7 +271,7 @@ export function BotView({ enabledIds }: { enabledIds?: readonly string[] } = {})
         </div>
         <label>
           Google client ID
-          <input value={clientId} onChange={(event) => setClientId(event.target.value)} placeholder={state.googleClientFromEnv ? "Using RASCAL_GOOGLE_CLIENT_ID" : "apps.googleusercontent.com"} autoComplete="off" />
+          <input value={clientId} onChange={(event) => setClientId(event.target.value)} placeholder={state.googleClientFromEnv ? `Using ${brand.envPrefix}_GOOGLE_CLIENT_ID` : "apps.googleusercontent.com"} autoComplete="off" />
         </label>
         <label>
           Google client secret

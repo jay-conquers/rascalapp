@@ -47,7 +47,7 @@ describe("desktop shell", () => {
     expect(seen.find((row) => row.platform === "linux")).toEqual({ platform: "linux", ids: [], menu: [null] });
     expect(seen.find((row) => row.platform === "win32")).toEqual({
       platform: "win32",
-      ids: ["app.rascal.desktop"],
+      ids: ["app.streamcleric.desktop"],
       menu: [null],
     });
     expect(windowsAppUserModelId("win32")).toBe(brand.appId);
@@ -59,6 +59,12 @@ describe("desktop shell", () => {
 
     const builder = readFileSync(path.join(root, "electron-builder.yml"), "utf8");
     expect(builder).toContain(`appId: ${brand.appId}`);
+    expect(builder).toContain(`executableName: ${brand.executableName}`);
+    expect(builder).toContain(`StartupWMClass: ${brand.wmClass}`);
+    const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as { name: string; productName: string; desktopName: string };
+    expect(pkg.name).toBe(brand.packageName);
+    expect(pkg.productName).toBe(brand.productName);
+    expect(pkg.desktopName).toBe(brand.desktopFile);
     const main = readFileSync(path.join(root, "src/main/index.ts"), "utf8");
     expect(main).toContain("applyDesktopShell(process.platform, app.name");
     expect(main).toContain("Menu.setApplicationMenu(null)");

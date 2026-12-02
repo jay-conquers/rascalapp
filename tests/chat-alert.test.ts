@@ -31,7 +31,7 @@ const viewer: AlertMessage = {
 const identity: AlertIdentity = {
   selfNames: ["Jay"],
   selfIds: ["7"],
-  botNames: ["rascalbot"],
+  botNames: ["clericbot"],
   botIds: ["99"],
 };
 
@@ -63,7 +63,7 @@ describe("chat alert", () => {
   it("skips the streamer, the bot, duplicates, history, and notices unless asked", () => {
     expect(decide({ ...viewer, username: "Jay", authorId: "7" }).reason).toBe("own");
     expect(decide({ ...viewer, username: "someone", authorId: "7" }).reason).toBe("own");
-    expect(decide({ ...viewer, username: "rascalbot", authorId: "99" }).reason).toBe("bot");
+    expect(decide({ ...viewer, username: "clericbot", authorId: "99" }).reason).toBe("bot");
     expect(decide(viewer, {}, { duplicate: true }).reason).toBe("duplicate");
     expect(decide({ ...viewer, timestamp: now - CHAT_ALERT_BACKFILL_MS - 1 }).reason).toBe("backfill");
     const resub = { ...viewer, kind: "system", noticeKind: "resub" };
@@ -77,7 +77,7 @@ describe("chat alert", () => {
   });
 
   it("persists an enabled chime and drops a remote sound path", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-alert-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-alert-"));
     const store = new SettingsStore(dir);
     expect(store.load().chatAlert.enabled).toBe(false);
     store.update({ chatAlert: { ...defaultChatAlert(), enabled: true, volume: 0.4, notices: true, soundPath: "/tmp/chime.wav" } });
@@ -95,7 +95,7 @@ describe("chat alert", () => {
   });
 
   it("persists the output device and falls back when that device is gone", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-sink-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-sink-"));
     const store = new SettingsStore(dir);
     store.update({ chatAlert: { ...defaultChatAlert(), enabled: true, outputDeviceId: "headphones" } });
     store.update({ twitchChannel: "examplechannel" });
@@ -108,7 +108,7 @@ describe("chat alert", () => {
     expect(mergeChatAlert(loaded.chatAlert, { outputDeviceId: "x".repeat(300) }).outputDeviceId).toBe("");
     expect(defaultChatAlert().outputDeviceId).toBe("");
 
-    const legacyDir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-sink-old-"));
+    const legacyDir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-sink-old-"));
     fs.writeFileSync(
       path.join(legacyDir, "settings.json"),
       JSON.stringify({ chatAlert: { enabled: true, volume: 0.5, cooldownMs: 1000, notices: false, soundPath: "" } }),
@@ -130,7 +130,7 @@ describe("chat alert", () => {
     const wav = buildChimeWav();
     expect(sniffAudio(wav)).toBe("audio/wav");
     expect(ascii(wav, 0, 4)).toBe("RIFF");
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-wav-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-wav-"));
     const file = path.join(dir, "chime.wav");
     fs.writeFileSync(file, wav);
     expect(readChatSoundFile(file).mime).toBe("audio/wav");

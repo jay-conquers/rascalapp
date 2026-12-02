@@ -1,6 +1,6 @@
 /**
  * The relay is a small forwarder. Kick posts webhooks to it.
- * Rascal connects out over a WebSocket and authenticates with a shared secret.
+ * Stream Cleric connects out over a WebSocket and authenticates with a shared secret.
  * A future hosted tier runs this same process. The desktop app is just another client.
  */
 

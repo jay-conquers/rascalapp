@@ -177,10 +177,10 @@ describe("firebot import", () => {
 
 describe("redeem file", () => {
   it("stores mappings as a private json file and reloads them", () => {
-    const dir = mkdtempSync(path.join(os.tmpdir(), "rascal-redeems-"));
+    const dir = mkdtempSync(path.join(os.tmpdir(), "cleric-redeems-"));
     const file = path.join(dir, "redeems.json");
     saveRedeemFile(file, {
-      soundFolder: path.join(os.homedir(), "Streaming", "Rascal-Assets", "Sounds"),
+      soundFolder: path.join(os.homedir(), "Streaming", "StreamCleric-Assets", "Sounds"),
       mappings: [
         {
           rewardId: "abc",
@@ -195,11 +195,11 @@ describe("redeem file", () => {
     });
     const loaded = loadRedeemFile(file, "/fallback");
     expect(loaded.mappings[0]).toMatchObject({ title: "Rip", volume: 70, maxDurationMs: 4000, filePath: "" });
-    expect(loaded.soundFolder).toContain("Rascal-Assets");
+    expect(loaded.soundFolder).toContain("StreamCleric-Assets");
   });
 
   it("keeps a saved sound folder and only uses the platform default when none is stored", () => {
-    const dir = mkdtempSync(path.join(os.tmpdir(), "rascal-sounds-"));
+    const dir = mkdtempSync(path.join(os.tmpdir(), "cleric-sounds-"));
     const file = path.join(dir, "redeems.json");
     const saved = path.join("D:", "Clips", "custom");
     saveRedeemFile(file, {

@@ -29,7 +29,7 @@ export interface AlertIdentity {
   /** The streamer's logins, display names, and channel ids. */
   selfNames: string[];
   selfIds: string[];
-  /** Accounts Rascal posts as: the bot login and its user or channel id. */
+  /** Accounts Stream Cleric posts as: the bot login and its user or channel id. */
   botNames: string[];
   botIds: string[];
 }

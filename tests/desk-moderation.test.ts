@@ -10,7 +10,7 @@ const VIEWER = "UCviewer0000000000000001";
 const OWNER = "UCexamplechannel00000001";
 
 function desk(options: { scopes?: string[]; youtube?: boolean; handler?: FetchHandler } = {}) {
-  const dir = tempDir("rascal-mod-");
+  const dir = tempDir("cleric-mod-");
   writeJson(dir, "settings.json", { twitchChannel: "examplechannel", youtubeChannelId: OWNER, twitchClientId: "client1234567890" });
   writeJson(dir, "tokens.json", {
     clientId: "client1234567890",

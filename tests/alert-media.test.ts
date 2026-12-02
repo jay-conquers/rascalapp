@@ -50,7 +50,7 @@ function memoryMedia(files: Record<string, Buffer>): AlertMedia & { asked: strin
 
 describe("alert media resolver", () => {
   it("reads a local file and does not invent a path", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-media-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-media-"));
     const file = path.join(dir, "tone.wav");
     fs.writeFileSync(file, wavBytes());
     const media = localAlertMedia();

@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import { brand } from "../shared/brand";
-import type { RascalApi } from "../shared/api";
+import type { StreamClericApi } from "../shared/api";
 import type { AppEvent } from "../shared/types";
 
 /** Paint before the page script so a saved light theme does not flash the navy desk. */
@@ -19,7 +19,7 @@ ipcRenderer.on("app:theme", (_event, theme: unknown) => {
   if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
 });
 
-const api: RascalApi = {
+const api: StreamClericApi = {
   getSnapshot: () => ipcRenderer.invoke("app:snapshot"),
   onEvent: (listener) => {
     const wrapped = (_event: IpcRendererEvent, payload: AppEvent) => listener(payload);

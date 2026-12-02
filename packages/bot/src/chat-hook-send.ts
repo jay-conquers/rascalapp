@@ -1,6 +1,8 @@
 import { createHmac } from "node:crypto";
+import { readBrandEnvFlag } from "../../../src/shared/brand.ts";
 import {
   HOOK_BODY_LIMIT,
+  HOOK_LEGACY_SIGNATURE_HEADER,
   HOOK_SIGNATURE_HEADER,
   checkHookUrl,
   parseHookReply,
@@ -34,7 +36,7 @@ export async function callChatHook(
   const url = checkHookUrl(hook.url);
   if (!url) throw new Error("That address is not allowed.");
   const target = new URL(url);
-  const allowPrivateHttp = process.env.RASCAL_HOOK_PRIVATE_HTTP === "1";
+  const allowPrivateHttp = readBrandEnvFlag("HOOK_PRIVATE_HTTP");
   // Real fetches resolve DNS and connect to that address. A test double is used as-is
   // after the URL check, unless the test supplies its own resolver.
   const pinNetwork = fetchImpl === fetch || Boolean(options?.resolve);
@@ -51,7 +53,11 @@ export async function callChatHook(
   }
   const body = JSON.stringify(payload);
   const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json, text/plain" };
-  if (hook.secret) headers[HOOK_SIGNATURE_HEADER] = signHookBody(hook.secret, body);
+  if (hook.secret) {
+    const signature = signHookBody(hook.secret, body);
+    headers[HOOK_SIGNATURE_HEADER] = signature;
+    headers[HOOK_LEGACY_SIGNATURE_HEADER] = signature;
+  }
   const started = Date.now();
   const signal = AbortSignal.timeout(hook.timeoutMs);
   let response: Response;

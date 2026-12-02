@@ -28,7 +28,7 @@ describe("overlay server", () => {
     expect(port).toBeGreaterThan(0);
 
     const health = await fetch(`http://127.0.0.1:${port}/health`).then((res) => res.json());
-    expect(health).toMatchObject({ ok: true, service: "rascal", stage: 1 });
+    expect(health).toMatchObject({ ok: true, service: "stream-cleric", stage: 1 });
 
     const recent = await fetch(`http://127.0.0.1:${port}/api/chat/recent`).then((res) => res.json());
     expect(recent.messages[0].plainText).toBe("hi");

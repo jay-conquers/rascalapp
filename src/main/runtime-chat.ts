@@ -29,7 +29,7 @@ import { placementBox, type VideoPlacement } from "../shared/redeems";
 import { addGift, amountAllows, audienceAllows, giftLine, parseTtsChatCommand, renderEventLine, shouldSpeakEvent, triggerAllowed, type GiftBatch } from "../shared/tts-builtin";
 import { ActionRunner } from "./actions/runner";
 import { TipClient } from "./actions/tip-client";
-import { readBrandEnv } from "../shared/brand";
+import { readBrandEnv, readBrandEnvFlag } from "../shared/brand";
 import { loadKickRelay } from "./kick/files";
 import { sendActionWebhook } from "./actions/webhook";
 import { loadBotLink } from "./bot-link";
@@ -353,7 +353,7 @@ export class RuntimeChat extends RuntimeCore {
         post: (text, platforms) => this.postActionLine(text, platforms),
         play: (sound) => this.playActionSound(sound),
         show: (clip) => this.showAlertClip(clip),
-        hook: (call) => sendActionWebhook(call, fetch, { allowPrivateHttp: process.env.RASCAL_HOOK_PRIVATE_HTTP === "1" }).then((result) => ({ code: result.code })),
+        hook: (call) => sendActionWebhook(call, fetch, { allowPrivateHttp: readBrandEnvFlag("HOOK_PRIVATE_HTTP") }).then((result) => ({ code: result.code })),
         publish: (frame) => this.server.broadcast(frame, "/ws/events"),
         speak: (line) => {
           void this.host.chat?.inject({ platform: line.platform, user: line.user, text: line.text });
@@ -909,7 +909,7 @@ export class RuntimeChat extends RuntimeCore {
   actionsState() {
     const disk = readActionsDisk(path.dirname(this.settings.file), this.host.files);
     const activity = this.actionRunner().activity();
-    return { ...disk, paused: activity.paused, log: activity.log, allowPrivateHttp: process.env.RASCAL_HOOK_PRIVATE_HTTP === "1" };
+    return { ...disk, paused: activity.paused, log: activity.log, allowPrivateHttp: readBrandEnvFlag("HOOK_PRIVATE_HTTP") };
   }
 
   actionsSetEnabled(enabled: boolean) {
@@ -1014,7 +1014,7 @@ export class RuntimeChat extends RuntimeCore {
         const result = await sendActionWebhook(
           { url: step.url, method: step.method, body: step.text },
           fetch,
-          { allowPrivateHttp: process.env.RASCAL_HOOK_PRIVATE_HTTP === "1" },
+          { allowPrivateHttp: readBrandEnvFlag("HOOK_PRIVATE_HTTP") },
         );
         if (!result.ok) throw new Error(result.message);
         note = result.message;

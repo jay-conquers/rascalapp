@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { brand, readBrandEnvFlag } from "../../../src/shared/brand.ts";
 import { checkHookUrl as sharedCheckHookUrl, redactHookUrl } from "../../../src/shared/hook-url.ts";
 import { normalizeKeywords } from "./keywords.ts";
 import type { ChatLine, RuntimeMemory, UserLevel } from "./model.ts";
@@ -8,7 +9,8 @@ import { normalizePlatformTarget, targetsPlatform, type PlatformTarget } from ".
 export const HOOK_BACKFILL_MS = 12_000;
 export const HOOK_REPLY_LIMIT = 450;
 export const HOOK_BODY_LIMIT = 8_192;
-export const HOOK_SIGNATURE_HEADER = "x-rascal-signature";
+export const HOOK_SIGNATURE_HEADER = brand.signatureHeader;
+export const HOOK_LEGACY_SIGNATURE_HEADER = brand.legacy.signatureHeader;
 
 export interface ChatHook {
   id: string;
@@ -53,8 +55,8 @@ export interface HookGate {
   broadcasterId: string;
   publishedAt: number;
   duplicate: boolean;
-  /** This line is the echo of a message Rascal just posted. */
-  sentByRascal?: boolean;
+  /** This line is the echo of a message Stream Cleric just posted. */
+  sentByStreamCleric?: boolean;
 }
 
 export type HookSkip = "own" | "bot" | "backfill" | "duplicate" | "role" | "cooldown" | "none";
@@ -103,7 +105,7 @@ export function normalizeHook(value: unknown): ChatHook | null {
 }
 
 /** Same address rules as the shared check. Private http follows the existing hook env. */
-export function checkHookUrl(value: string, allowPrivateHttp = process.env.RASCAL_HOOK_PRIVATE_HTTP === "1"): string {
+export function checkHookUrl(value: string, allowPrivateHttp = readBrandEnvFlag("HOOK_PRIVATE_HTTP")): string {
   return sharedCheckHookUrl(value, allowPrivateHttp);
 }
 
@@ -117,7 +119,7 @@ export interface SentLine {
 
 const SENT_LINE_MS = 120_000;
 
-/** Remember a line Rascal posted, so the echo cannot fire a hook. */
+/** Remember a line Stream Cleric posted, so the echo cannot fire a hook. */
 export function noteOutgoing(sent: readonly SentLine[], platform: string, text: string, now: number): SentLine[] {
   const clean = text.trim().slice(0, HOOK_REPLY_LIMIT);
   const next = sent.filter((item) => now - item.at < SENT_LINE_MS && now - item.at >= 0);
@@ -136,7 +138,7 @@ export function consumeOutgoing(sent: readonly SentLine[], platform: string, tex
 }
 
 export function decideChatHook(hooks: readonly ChatHook[], line: ChatLine, now: number, memory: RuntimeMemory, gate: HookGate): HookDecision {
-  if (gate.sentByRascal) return { action: "skip", reason: "bot" };
+  if (gate.sentByStreamCleric) return { action: "skip", reason: "bot" };
   if (isSeparateBot(line, gate)) return { action: "skip", reason: "bot" };
   if (gate.publishedAt > 0 && now - gate.publishedAt > HOOK_BACKFILL_MS) return { action: "skip", reason: "backfill" };
   if (gate.duplicate) return { action: "skip", reason: "duplicate" };

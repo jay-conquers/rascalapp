@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { brand } from "../src/shared/brand";
 import { browserUserAgent } from "../src/shared/defaults";
 import {
   configDir,
@@ -11,6 +12,9 @@ import {
   electronUserDataDir,
   fileUrl,
   firebotRewardsFile,
+  legacyConfigDir,
+  legacyDefaultAssetFolder,
+  legacyElectronUserDataDir,
   usePathHost,
   type PathHost,
 } from "../src/shared/paths";
@@ -30,12 +34,15 @@ afterEach(() => {
 });
 
 describe("config paths", () => {
-  it("keeps the Linux XDG locations, including Rascal next to rascal", () => {
+  it("keeps the Linux XDG locations, including Stream Cleric next to stream-cleric", () => {
     const linux = host("linux");
     expect(configHome(linux)).toBe(path.join("/home", "tester", ".config"));
-    expect(configDir(linux)).toBe(path.join("/home", "tester", ".config", "rascal"));
-    expect(electronUserDataDir(linux)).toBe(path.join("/home", "tester", ".config", "Rascal"));
-    expect(defaultAssetFolder(linux)).toBe(path.join("/home", "tester", "Streaming", "Rascal-Assets", "Sounds"));
+    expect(configDir(linux)).toBe(path.join("/home", "tester", ".config", "stream-cleric"));
+    expect(electronUserDataDir(linux)).toBe(path.join("/home", "tester", ".config", "Stream Cleric"));
+    expect(defaultAssetFolder(linux)).toBe(path.join("/home", "tester", "Streaming", "StreamCleric-Assets", "Sounds"));
+    expect(legacyConfigDir(linux)).toBe(path.join("/home", "tester", ".config", brand.legacy.configDirName));
+    expect(legacyElectronUserDataDir(linux)).toBe(path.join("/home", "tester", ".config", brand.legacy.dataDirName));
+    expect(legacyDefaultAssetFolder(linux)).toBe(path.join("/home", "tester", "Streaming", brand.legacy.soundFolderName, "Sounds"));
   });
 
   it("honors XDG_CONFIG_HOME and ignores an Electron appData override on Linux", () => {
@@ -43,14 +50,16 @@ describe("config paths", () => {
       appData: path.join("/electron", "config"),
       env: { XDG_CONFIG_HOME: path.join("/xdg", "config") },
     });
-    expect(configDir(linux)).toBe(path.join("/xdg", "config", "rascal"));
-    expect(electronUserDataDir(linux)).toBe(path.join("/xdg", "config", "Rascal"));
+    expect(configDir(linux)).toBe(path.join("/xdg", "config", "stream-cleric"));
+    expect(electronUserDataDir(linux)).toBe(path.join("/xdg", "config", "Stream Cleric"));
+    expect(legacyConfigDir(linux)).toBe(path.join("/xdg", "config", brand.legacy.configDirName));
+    expect(legacyElectronUserDataDir(linux)).toBe(path.join("/xdg", "config", brand.legacy.dataDirName));
     expect(firebotRewardsFile(linux)).toBe(path.join("/xdg", "config", "Firebot", "v5", "profiles", "Main", "channel-rewards.json"));
   });
 
   it("treats an empty XDG_CONFIG_HOME as unset", () => {
     const linux = host("linux", { env: { XDG_CONFIG_HOME: "" } });
-    expect(configDir(linux)).toBe(path.join("/home", "tester", ".config", "rascal"));
+    expect(configDir(linux)).toBe(path.join("/home", "tester", ".config", "stream-cleric"));
   });
 
   it("uses Application Support on macOS", () => {
@@ -59,9 +68,11 @@ describe("config paths", () => {
       music: path.join("/Users", "tester", "Music"),
     });
     expect(configHome(mac)).toBe(path.join("/Users", "tester", "Library", "Application Support"));
-    expect(configDir(mac)).toBe(path.join("/Users", "tester", "Library", "Application Support", "Rascal"));
+    expect(configDir(mac)).toBe(path.join("/Users", "tester", "Library", "Application Support", "Stream Cleric"));
     expect(electronUserDataDir(mac)).toBe(configDir(mac));
-    expect(defaultAssetFolder(mac)).toBe(path.join("/Users", "tester", "Music", "Rascal-Assets", "Sounds"));
+    expect(legacyConfigDir(mac)).toBe(path.join("/Users", "tester", "Library", "Application Support", brand.legacy.dataDirName));
+    expect(legacyElectronUserDataDir(mac)).toBe(legacyConfigDir(mac));
+    expect(defaultAssetFolder(mac)).toBe(path.join("/Users", "tester", "Music", "StreamCleric-Assets", "Sounds"));
     expect(firebotRewardsFile(mac)).toBe(
       path.join("/Users", "tester", "Library", "Application Support", "Firebot", "v5", "profiles", "Main", "channel-rewards.json"),
     );
@@ -73,9 +84,11 @@ describe("config paths", () => {
       env: { APPDATA: path.join("/ignored", "Roaming") },
       music: path.join("/Users", "tester", "Music"),
     });
-    expect(configDir(win)).toBe(path.join("/Users", "tester", "AppData", "Roaming", "Rascal"));
+    expect(configDir(win)).toBe(path.join("/Users", "tester", "AppData", "Roaming", "Stream Cleric"));
     expect(electronUserDataDir(win)).toBe(configDir(win));
-    expect(defaultAssetFolder(win)).toBe(path.join("/Users", "tester", "Music", "Rascal-Assets", "Sounds"));
+    expect(legacyConfigDir(win)).toBe(path.join("/Users", "tester", "AppData", "Roaming", brand.legacy.dataDirName));
+    expect(legacyElectronUserDataDir(win)).toBe(legacyConfigDir(win));
+    expect(defaultAssetFolder(win)).toBe(path.join("/Users", "tester", "Music", "StreamCleric-Assets", "Sounds"));
     expect(firebotRewardsFile(win)).toBe(
       path.join("/Users", "tester", "AppData", "Roaming", "Firebot", "v5", "profiles", "Main", "channel-rewards.json"),
     );
@@ -87,9 +100,9 @@ describe("config paths", () => {
 
   it("falls back to Documents, then Music, for alert media", () => {
     const documents = path.join("/Users", "tester", "Documents");
-    expect(defaultAssetFolder(host("win32", { documents }))).toBe(path.join(documents, "Rascal-Assets", "Sounds"));
-    expect(defaultAssetFolder(host("darwin"))).toBe(path.join("/Users", "tester", "Music", "Rascal-Assets", "Sounds"));
-    expect(defaultAssetFolder(host("win32"))).toBe(path.join("/Users", "tester", "Music", "Rascal-Assets", "Sounds"));
+    expect(defaultAssetFolder(host("win32", { documents }))).toBe(path.join(documents, "StreamCleric-Assets", "Sounds"));
+    expect(defaultAssetFolder(host("darwin"))).toBe(path.join("/Users", "tester", "Music", "StreamCleric-Assets", "Sounds"));
+    expect(defaultAssetFolder(host("win32"))).toBe(path.join("/Users", "tester", "Music", "StreamCleric-Assets", "Sounds"));
   });
 
   it("builds a file URL without string-joining the path", () => {
@@ -103,7 +116,7 @@ describe("config paths", () => {
     const installed = host("darwin", { appData: path.join("/tmp", "appdata") });
     usePathHost(installed);
     expect(currentPathHost()).toBe(installed);
-    expect(configDir()).toBe(path.join("/tmp", "appdata", "Rascal"));
+    expect(configDir()).toBe(path.join("/tmp", "appdata", "Stream Cleric"));
     usePathHost(null);
     expect(currentPathHost().platform).toBe(process.platform);
   });

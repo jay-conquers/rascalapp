@@ -1,10 +1,20 @@
 # Changelog
 
+## Unreleased
+
+Internal names now match Stream Cleric. This is not a version bump.
+
+- Config, Electron window data, and the default alert-media folder use the Stream Cleric paths. The first launch copies the previous folders (`rascal` / `Rascal`, and `Rascal-Assets`) and leaves them in place. The copy does not run when the new folder already exists, and it does not print file contents.
+- `STREAMCLERIC_` is the environment prefix. `RASCAL_` is still read when the new name is unset or empty. The new name wins when both are set.
+- The app id is `app.streamcleric.desktop`. The executable, desktop file, and window class are `stream-cleric`. The window loads `stream-cleric://`.
+- Chat hooks sign the body as `X-Stream-Cleric-Signature` and also send that value as `X-Rascal-Signature`.
+- The overlay port stays 4777 and the bot portal port stays 4788.
+
 ## 0.17.0
 
 Dec 2, 2026. The desk is now Stream Cleric, and speech runs in the app.
 
-- The app is now called Stream Cleric. The window, logo, and icons use that name. Light and dark themes use blue and gold. Installers are named `StreamCleric-<version>`. Settings stay in the existing `rascal` / `Rascal` folders. The `rascal://` protocol, `RASCAL_` environment variables, and the other internal ids stay as they are.
+- The app is now called Stream Cleric. The window, logo, and icons use that name. Light and dark themes use blue and gold. Installers are named `StreamCleric-<version>`. Settings, the custom protocol, environment variables, and the other internal ids kept the names from before this release.
 - The top bar starts with Chat. It opens the live chat and stays highlighted while that view is open. Clicking the tab that is already open still returns to Chat. The speech page heading is Text-to-speech. The tab stays TTS.
 - A long name stays inside the moderation menu, including the ban confirmation.
 - Approve and Reject on a held speech line use the id the queue sent, including a numeric id.
@@ -27,7 +37,7 @@ Internal groundwork for a future web dashboard, and a portal permission change.
 
 Import, and one overlay address for chat and alerts.
 
-- Settings → App has one Import. Paste a Nightbot, StreamElements, Firebot, or Rascal export, preview it, then confirm. Nothing is written until you confirm. Commands, timers, and redeem files you already saved stay as they are.
+- Settings → App has one Import. Paste a Nightbot, StreamElements, Firebot, or Stream Cleric export, preview it, then confirm. Nothing is written until you confirm. Commands, timers, and redeem files you already saved stay as they are.
 - Twitch channel point rewards can be read with the login on this desk. Each one is saved as a redeem with no sound or video. Twitch does not include those files, and this does not create actions.
 - A StreamElements JWT or a Nightbot token is used for that one read and is not saved. The headless import route works the same way. Startup no longer reads a Firebot folder.
 - `/overlay` shows chat and alerts in one OBS browser source. `/overlay/chat` and `/overlay/alerts` stay as they are. `?layer=chat` or `?layer=alerts` shows one layer. Alert sound stays in the page, so Control audio via OBS still works.
@@ -54,6 +64,6 @@ First public release.
 - Desktop app for Twitch, YouTube, and Kick: chat, moderation, a chat bot, channel-point alerts, OBS overlays, and a headless bot you can host yourself.
 - Linux x64 AppImage, unsigned Windows x64 NSIS installer, and unsigned macOS Apple Silicon (arm64) DMG. An Intel Mac build is not produced. Checksums are in `SHA256SUMS.txt`.
 - macOS has the standard application menu (About, Edit, and Window), including Quit (Command+Q) and copy/paste. Linux and Windows have no application menu.
-- The Windows taskbar uses the app id `app.rascal.desktop`.
+- The Windows taskbar uses the desktop app id.
 - The macOS icon includes the 1024 pixel image. The window uses the system font on macOS and Windows, then Noto Sans, Liberation Sans, and DejaVu Sans.
 - The message chime can play through a chosen output device. The packaged window allows a blob audio element so the chime's media-element fallback can play.

@@ -64,7 +64,7 @@ export class YoutubeLive {
       onHealth?: (health: { ok: boolean; consecutiveFailures: number }) => void;
       log: PageReaderLog;
       fetchImpl?: typeof fetch;
-      /** Page-reader gap. Defaults to 1.5s and never below 1s. `RASCAL_YOUTUBE_POLL_MS` overrides it. */
+      /** Page-reader gap. Defaults to 1.5s and never below 1s. `STREAMCLERIC_YOUTUBE_POLL_MS` overrides it. */
       pollMs?: number;
     },
   ) {

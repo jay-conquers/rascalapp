@@ -63,8 +63,8 @@ describe("Kick channel update", () => {
       expiresAt: Date.now() + 60 * 60_000,
       scopes: ["user:read", "channel:read", "channel:write", "chat:write"],
       userId: "5",
-      login: "rascal",
-      slug: "rascal",
+      login: "stream-cleric",
+      slug: "stream-cleric",
     };
     const connection = connectionWith(tokens, fetchImpl);
     await connection.updateStream("Desk title", "101");

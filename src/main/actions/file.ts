@@ -1,4 +1,5 @@
 import path from "node:path";
+import { readBrandEnvFlag } from "../../shared/brand";
 import { ACTIONS_NEWER_MESSAGE, normalizeActions } from "../../shared/actions";
 import { editorRule, rulesFromFile, storedRule, validateRules, type EditorRule } from "../../shared/actions-form";
 import { defaultConfigGuard, type ConfigGuard } from "../../shared/config-guard";
@@ -82,7 +83,7 @@ export function writeActionsEnabled(dir: string, enabled: boolean, guard: Config
 
 export function writeActionsRules(dir: string, rules: readonly unknown[], guard: ConfigGuard = defaultConfigGuard): ActionsDisk {
   const editors = rules.map((rule) => editorRule(rule));
-  const errors = validateRules(editors, { allowPrivateHttp: process.env.RASCAL_HOOK_PRIVATE_HTTP === "1" });
+  const errors = validateRules(editors, { allowPrivateHttp: readBrandEnvFlag("HOOK_PRIVATE_HTTP") });
   if (errors.length > 0) throw new Error(errors[0]);
   const file = actionsFile(dir);
   const row = editable(file, guard);

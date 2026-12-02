@@ -6,7 +6,7 @@ import { chmodPrivate } from "../src/shared/private-mode";
 
 describe("private file mode", () => {
   it("applies 0600 on POSIX and does not chmod on Windows", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-mode-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-mode-"));
     const file = path.join(dir, "tokens.json");
     fs.writeFileSync(file, "{}\n");
     if (process.platform !== "win32") fs.chmodSync(file, 0o640);

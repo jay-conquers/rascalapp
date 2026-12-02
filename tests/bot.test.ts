@@ -95,7 +95,7 @@ describe("portal address", () => {
   it("uses localhost for Twitch and keeps a public override", () => {
     expect(portalBase("", 4788)).toBe("http://localhost:4788");
     expect(portalBase("https://bot.example.com/", 4788)).toBe("https://bot.example.com");
-    expect(validateBotServerUrl("https://rascal.fly.dev/portal")).toBe("https://rascal.fly.dev");
+    expect(validateBotServerUrl("https://stream-cleric.fly.dev/portal")).toBe("https://stream-cleric.fly.dev");
     expect(() => validateBotServerUrl("http://example.com")).toThrow(/https/);
   });
 });

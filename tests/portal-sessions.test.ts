@@ -6,7 +6,7 @@ import { hashSessionId, PortalSessions } from "../packages/bot/src/portal-sessio
 
 describe("portal session file", () => {
   it("stores a hash and drops a broken file", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-sessions-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-sessions-"));
     const file = path.join(dir, "portal-sessions.json");
     const secret = "session-secret-test";
     const saved = new PortalSessions(file, 1_000);

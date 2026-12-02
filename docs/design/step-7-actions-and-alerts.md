@@ -23,9 +23,9 @@ The documents and API pages cited here were read on 29 November 2026. Where a ve
 
 ## Current state
 
-Stream Cleric 0.14.5 is two programs on one chat model. The desk is Electron. The bot is a Node service that can run inside the desk or on its own. `packages/bot` does not import `src/main`, `src/renderer`, or Electron. `src/shared` does not import those at runtime. `tests/architecture.test.ts` locks that. The window talks to the main process through `src/preload/index.ts` and the `RascalApi` contract in `src/shared/api.ts`.
+Stream Cleric 0.14.5 is two programs on one chat model. The desk is Electron. The bot is a Node service that can run inside the desk or on its own. `packages/bot` does not import `src/main`, `src/renderer`, or Electron. `src/shared` does not import those at runtime. `tests/architecture.test.ts` locks that. The window talks to the main process through `src/preload/index.ts` and the `StreamClericApi` contract in `src/shared/api.ts`.
 
-There is no feature-flag module. Behavior is gated by settings, by `enabled` on bot items, and by environment variables such as `RASCAL_HOOK_PRIVATE_HTTP`.
+There is no feature-flag module. Behavior is gated by settings, by `enabled` on bot items, and by environment variables such as `STREAMCLERIC_HOOK_PRIVATE_HTTP`.
 
 ### What already reacts to events
 
@@ -79,7 +79,7 @@ Output listing and fallback live in `src/shared/audio-output.ts`. Playback uses 
 
 ### Bot, hooks, and secrets
 
-`bot.json` is normalized on load by `normalizeBotFile` (`packages/bot/src/config.ts`). There is no version field. Golden pairs under `tests/fixtures/config/` are the compatibility contract. Hooks are capped at 20. A hook URL is checked by `checkHookUrl` and again, after DNS, by `packages/bot/src/hook-guard.ts`. Link-local, metadata addresses, and non-canonical IP spellings are refused. Redirects are not followed. The body is HMAC-SHA256 in `X-Rascal-Signature` when a secret is set. A line Stream Cleric just posted is remembered by `noteOutgoing` / `consumeOutgoing` so the echo cannot fire the hook. History older than about 12 seconds is skipped (`HOOK_BACKFILL_MS`).
+`bot.json` is normalized on load by `normalizeBotFile` (`packages/bot/src/config.ts`). There is no version field. Golden pairs under `tests/fixtures/config/` are the compatibility contract. Hooks are capped at 20. A hook URL is checked by `checkHookUrl` and again, after DNS, by `packages/bot/src/hook-guard.ts`. Link-local, metadata addresses, and non-canonical IP spellings are refused. Redirects are not followed. The body is HMAC-SHA256 in `X-Stream-Cleric-Signature` when a secret is set. A line Stream Cleric just posted is remembered by `noteOutgoing` / `consumeOutgoing` so the echo cannot fire the hook. History older than about 12 seconds is skipped (`HOOK_BACKFILL_MS`).
 
 `expandTemplate` (`packages/bot/src/template.ts`) substitutes `{user}`, `{amount}`, `{random:…}`, and the channel facts. The replacement value is inserted without a second scan. A `{random:…}` choice is scanned again. Viewer text that lands inside a random choice would be scanned. Action chat must not use this function.
 
@@ -99,7 +99,7 @@ The desk reaches an embedded bot by calling `getBot().service` (`src/main/stages
 
 Secrets are written with `writePrivateJson` (`src/shared/private-file.ts`): mode `0600` and directory `0700` on Linux and macOS. Windows keeps the profile ACL (`src/shared/private-mode.ts`). Kick's relay secret is `kick-relay.json`, not `settings.json`. The StreamElements JWT used by the one-shot importer is a bot secret. Logs go through `src/shared/redact.ts`.
 
-Config paths are `src/shared/paths.ts`. Linux uses `$XDG_CONFIG_HOME/rascal` or `~/.config/rascal`. Windows uses `%APPDATA%\Rascal`. macOS uses `~/Library/Application Support/Rascal`.
+Config paths are `src/shared/paths.ts`. Linux uses `$XDG_CONFIG_HOME/stream-cleric` or `~/.config/stream-cleric`. Windows uses `%APPDATA%\Stream Cleric`. macOS uses `~/Library/Application Support/Stream Cleric`. The first launch copies the previous folders into these paths and leaves the old folders in place. The README lists that copy.
 
 ### Tabs and settings
 
@@ -174,7 +174,7 @@ type StreamEventKind =
 
 interface StreamEvent {
   v: 1;
-  id: string;            // rascal id, stable for one occurrence
+  id: string;            // stream-cleric id, stable for one occurrence
   sourceId: string;      // platform or provider id, used for dedupe
   kind: StreamEventKind;
   platform: StreamPlatform;
@@ -455,7 +455,7 @@ The sound step reads a local file through the existing IPC that already checks `
 
 ### Webhook step
 
-Outbound POST of the sanitized `StreamEvent` JSON. URL checks are `checkHookUrl` plus the DNS re-check in `hook-guard.ts`. Timeout default 5 seconds, clamped 500 ms to 15 seconds, the hook bounds. No redirects. When a secret is set, `X-Rascal-Signature: sha256=<hex>` over the raw body, the same header chats hooks use. The response body is discarded. Failure is a log line with the hook-style redacted URL (origin and path, no query).
+Outbound POST of the sanitized `StreamEvent` JSON. URL checks are `checkHookUrl` plus the DNS re-check in `hook-guard.ts`. Timeout default 5 seconds, clamped 500 ms to 15 seconds, the hook bounds. No redirects. When a secret is set, `X-Stream-Cleric-Signature: sha256=<hex>` over the raw body, the same header chats hooks use. The response body is discarded. Failure is a log line with the hook-style redacted URL (origin and path, no query).
 
 ### Failure, logging, panic
 
@@ -702,7 +702,7 @@ Incoming text is hostile. Names, chat, donation messages, redeem input, and webh
 | Replayed webhook | Provider id in relay memory (10 minutes) and in `action-seen.json` (48 hours). |
 | Stolen relay secret used to inject a tip | Relay clients cannot broadcast. Injection requires a verified provider POST, or control of the relay host. That is the same trust the Kick path already has. |
 | Donation email or Ko-fi token in a log, overlay, or chat | Stripped before the event exists. Bodies are not logged. `redact.ts` still wraps errors. |
-| Webhook step used as an SSRF pivot | `checkHookUrl` and the DNS re-check. No redirects. Private HTTP only when `RASCAL_HOOK_PRIVATE_HTTP=1`, which is the hook rule already. |
+| Webhook step used as an SSRF pivot | `checkHookUrl` and the DNS re-check. No redirects. Private HTTP only when `STREAMCLERIC_HOOK_PRIVATE_HTTP=1`, which is the hook rule already. |
 | Secret copied into the renderer or `settings.json` | Secrets stay in `action-secrets.json` or the relay environment. IPC returns booleans. |
 | Path from an event is opened as audio | Sound paths come from the rule the streamer saved, checked by `isSafeSoundPath`. Event payloads have no path field. |
 | Queue runs away during a raid or a gift bomb | Per-rule cooldown, per-actor cooldown, global budgets, queue cap, breaker that clears the queue and sets `enabled` false. |
@@ -718,7 +718,7 @@ One playback path, the Chromium path the chime already uses. No `aplay`, `afplay
 
 | Topic | Linux | Windows | macOS |
 |---|---|---|---|
-| Config directory | `$XDG_CONFIG_HOME/rascal` or `~/.config/rascal` | `%APPDATA%\Rascal` | `~/Library/Application Support/Rascal` |
+| Config directory | `$XDG_CONFIG_HOME/stream-cleric` or `~/.config/stream-cleric` | `%APPDATA%\Stream Cleric` | `~/Library/Application Support/Stream Cleric` |
 | Secret files | mode `0600`, directory `0700` | profile ACL, `chmod` is a no-op | mode `0600`, directory `0700` |
 | Sound device | `setSinkId` through PipeWire or Pulse, when Chromium exposes it. Empty labels become "Audio output N", which the picker already does. | WASAPI via the same Chromium API. An unplugged id falls back through `resolveOutputDeviceId`. | Same Chromium API. Device labels can be blank until the system allows them. The picker already treats blank labels as unlabeled. |
 | Permission | `speaker-selection` is already granted to the renderer. Microphone stays denied. | Same. | Same. An unsigned build still needs the Gatekeeper approval the README describes. This design adds no entitlement. |
@@ -756,7 +756,7 @@ The Actions panel, matching the bot editors more than the settings form:
 
 Settings → Tabs lists Actions only while the feature is enabled, so a disabled feature does not add a row.
 
-The renderer talks to new `RascalApi` methods: `actionsGet`, `actionsSetEnabled`, `actionsSave`, `actionsTest`, `actionsPanic`, `actionsSecretStatus`. Adding them is an IPC change in the UI slice and updates the architecture test's view of the contract. No method returns a secret or a raw provider body.
+The renderer talks to new `StreamClericApi` methods: `actionsGet`, `actionsSetEnabled`, `actionsSave`, `actionsTest`, `actionsPanic`, `actionsSecretStatus`. Adding them is an IPC change in the UI slice and updates the architecture test's view of the contract. No method returns a secret or a raw provider body.
 
 ## What must stay the same
 

@@ -45,8 +45,8 @@ Ko-fi and Fourthwall stay off until their variables are set. `KOFI_VERIFICATION_
 The image can also be built on its own:
 
 ```bash
-docker build --file packages/relay/Dockerfile --tag rascal-relay .
-docker run --rm -p 8790:8790 -e RELAY_SECRET='your-long-random-string' rascal-relay
+docker build --file packages/relay/Dockerfile --tag stream-cleric-relay .
+docker run --rm -p 8790:8790 -e RELAY_SECRET='your-long-random-string' stream-cleric-relay
 ```
 
 Put TLS in front of that port before anything but your own computer connects. Stream Cleric sends the secret on the socket. It allows `ws://` only for `localhost` and `127.0.0.1`. Any other host must be `wss://`.

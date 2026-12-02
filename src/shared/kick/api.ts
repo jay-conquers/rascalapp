@@ -100,7 +100,7 @@ export class KickApi {
     return id || null;
   }
 
-  /** Subscribe to the events Rascal reads. Returns the first Kick error, if one event was refused. */
+  /** Subscribe to the events Stream Cleric reads. Returns the first Kick error, if one event was refused. */
   async ensureSubscriptions(): Promise<string> {
     const current = await this.request("GET", "/events/subscriptions");
     const have = new Set(listRecords(current).map((row) => scalarText(row.event)));

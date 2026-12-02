@@ -27,7 +27,7 @@ describe("secret handling", () => {
   });
 
   it("writes settings and tokens as mode 0600 in a 0700 directory", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-secret-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-secret-"));
     const settings = new SettingsStore(dir);
     settings.update({ twitchClientId: "abc1234567890xyz" });
     expectPrivateMode(dir, 0o700);
@@ -48,15 +48,15 @@ describe("secret handling", () => {
     tokens.clear();
     expect(fs.existsSync(tokens.file)).toBe(false);
 
-    const log = new Logger(path.join(dir, "logs", "rascal.log"));
+    const log = new Logger(path.join(dir, "logs", "stream-cleric.log"));
     log.info("session ready", { note: "oauth:should-not-leak" });
-    const logText = fs.readFileSync(path.join(dir, "logs", "rascal.log"), "utf8");
+    const logText = fs.readFileSync(path.join(dir, "logs", "stream-cleric.log"), "utf8");
     expect(logText).not.toContain("should-not-leak");
-    expectPrivateMode(path.join(dir, "logs", "rascal.log"), 0o600);
+    expectPrivateMode(path.join(dir, "logs", "stream-cleric.log"), 0o600);
   });
 
   it("tightens a token file that was left group-readable", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-mode-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-mode-"));
     const file = path.join(dir, "tokens.json");
     writePrivateJson(file, { accessToken: "x" });
     if (process.platform === "win32") {
@@ -70,7 +70,7 @@ describe("secret handling", () => {
   });
 
   it("tightens Kick client, token, and relay files that were left group-readable", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-kick-mode-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-kick-mode-"));
     const client = path.join(dir, "kick-client.json");
     const tokens = path.join(dir, "kick-tokens.json");
     const relay = path.join(dir, "kick-relay.json");

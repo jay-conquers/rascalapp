@@ -72,7 +72,7 @@ describe("action webhooks", () => {
   });
 
   it("does not wait for a slow address before the next step, and does not post the answer", async () => {
-    const dir = tempDir("rascal-action-webhook-");
+    const dir = tempDir("cleric-action-webhook-");
     fs.writeFileSync(path.join(dir, "actions.json"), JSON.stringify({
       version: 1,
       enabled: true,
@@ -83,7 +83,7 @@ describe("action webhooks", () => {
         kinds: ["follow"],
         steps: [
           { id: "hook", type: "webhook", url: "https://hooks.example/in", method: "POST", body: "Hi {user}" },
-          { id: "beep", type: "sound", path: "/tmp/rascal-action.wav" },
+          { id: "beep", type: "sound", path: "/tmp/cleric-action.wav" },
         ],
       }],
     }));
