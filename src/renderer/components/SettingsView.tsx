@@ -52,7 +52,7 @@ function TipsSetup({ relayUrl }: { relayUrl: string }) {
       <p>3. Only a completed donation is kept. The signature is checked. The email is not kept.</p>
       <h4>StreamElements and Streamlabs</h4>
       <p>Not available yet. There is no token field and no connect button.</p>
-      <p className="count">Rascal listens on its own connection while actions are on. A repeat within 48 hours is ignored. The relay still keeps a payment in memory for 10 minutes if this window was closed.</p>
+      <p className="count">{brand.displayName} listens on its own connection while actions are on. A repeat within 48 hours is ignored. The relay still keeps a payment in memory for 10 minutes if this window was closed.</p>
     </>
   );
 }
@@ -442,7 +442,7 @@ export function SettingsView({
                     })}
                   </p>
                   <p className="count">
-                    Chat and events need a relay. Rascal hosting is not available yet.{" "}
+                    Chat and events need a relay. {brand.displayName} hosting is not available yet.{" "}
                     <a
                       href={KICK_RELAY_DOCS_URL}
                       onClick={(event) => {
@@ -774,7 +774,7 @@ export function SettingsView({
                 ))}
               </fieldset>
               <p className="count">
-                Dark is the warm charcoal desk. Light uses the same caramel and brown on warm paper. Match system follows this computer and updates when the computer does.
+                Dark is the navy desk. Light is off-white, with blue buttons and gold highlights. Match system follows this computer and updates when the computer does.
               </p>
               <p>
                 Version <span data-testid="settings-version">{version}</span>

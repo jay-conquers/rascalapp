@@ -28,10 +28,21 @@ import { twitchLoginMissesReadScopes } from "../shared/scopes";
 import { kickLink, twitchLink, youtubeLink, type SendTargets } from "../shared/send-targets";
 import { defaultChatAlert } from "../shared/chat-alert";
 import { playChatChime } from "./chat-sound";
-import { RascalMark, GearIcon, PinIcon } from "./components/icons";
+import { BrandMark, Wordmark, GearIcon, PinIcon } from "./components/icons";
 import { StatusPill } from "./components/StatusPill";
 import { DeskTabs } from "./components/DeskTabs";
 import { FirstRunPlatforms } from "./components/PlatformPicker";
+
+function brandTitle(name: string) {
+  const space = name.lastIndexOf(" ");
+  if (space <= 0) return name;
+  return (
+    <>
+      <span className="brand-stream">{name.slice(0, space)}</span>{" "}
+      <span className="brand-cleric">{name.slice(space + 1)}</span>
+    </>
+  );
+}
 
 export function FileNotice({ notices, onHide }: { notices: string[]; onHide: () => void }) {
   if (notices.length === 0) return null;
@@ -290,7 +301,7 @@ export function App() {
   if (!ready || !status || !auth || !settings) {
     return (
       <main className="boot">
-        <RascalMark className="boot-mark" />
+        <Wordmark className="boot-logo" alt="" />
         <p>Starting {brand.displayName}…</p>
       </main>
     );
@@ -336,9 +347,9 @@ export function App() {
       {fileNotice}
       <header className="topbar">
         <div className="brand">
-          <RascalMark />
+          <BrandMark />
           <div className="brand-copy">
-            <strong>{brand.displayName}</strong>
+            <strong className="brand-name">{brandTitle(brand.displayName)}</strong>
             <span title={channelLabel}>{channelLabel}</span>
           </div>
         </div>
@@ -524,7 +535,7 @@ export function App() {
               <button type="button" className={modOpen ? "text-button on" : "text-button"} onClick={() => setModOpen((open) => !open)}>
                 {modOpen ? "Hide mod log" : "Mod log"}
               </button>
-              <span>Private to Rascal. Never posted to chat.</span>
+              <span>Private to {brand.displayName}. Never posted to chat.</span>
             </div>
             <Composer
               channel={shownChannel}

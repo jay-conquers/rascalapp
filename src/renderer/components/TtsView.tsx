@@ -348,7 +348,7 @@ function BuiltinFields({
 
   return (
     <form
-      className="tts-address"
+      className="tts-builtin"
       onSubmit={(event) => {
         event.preventDefault();
         const pronunciations = words.split("\n").map((line) => {

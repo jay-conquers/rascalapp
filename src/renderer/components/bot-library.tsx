@@ -1,4 +1,5 @@
 import { api } from "../api";
+import { brand } from "../../shared/brand";
 import type { Dispatch, SetStateAction } from "react";
 import type { BotSnapshot } from "../../shared/api";
 import type { ShoutoutSettings, ThanksSettings } from "../../../packages/bot/src/model";
@@ -41,7 +42,7 @@ export function BotLibrary(props: {
       {showTwitch ? (
       <section className="bot-card">
         <h3>Shoutout</h3>
-        <p className="form-note">Mods use !so username. Rascal posts this line with the target's login and the game Helix last had on their channel. A custom !so still works for viewers who are not mods.</p>
+        <p className="form-note">Mods use !so username. {brand.displayName} posts this line with the target's login and the game Helix last had on their channel. A custom !so still works for viewers who are not mods.</p>
         <label>
           Shoutout line
           <textarea value={shoutout.template} onChange={(event) => setShoutout({ ...shoutout, template: event.target.value })} />
@@ -98,7 +99,7 @@ export function BotLibrary(props: {
       <section className="bot-card">
         <h3>Chat thank-yous</h3>
         <p className="form-note">
-          Off until you turn one on. The bot account posts the line when that notice is shown in chat. A hidden notice, or a duplicate Rascal already dropped, does not get a thank-you. Gifted subs from the same person a few seconds apart become one line.
+          Off until you turn one on. The bot account posts the line when that notice is shown in chat. A hidden notice, or a duplicate {brand.displayName} already dropped, does not get a thank-you. Gifted subs from the same person a few seconds apart become one line.
         </p>
         {THANK_ROWS.map((row) => (
           <div key={row.key}>
@@ -127,7 +128,7 @@ export function BotLibrary(props: {
       <section className="bot-card">
         <h3>Timers</h3>
         <p className="form-note">
-          A timer can run while the stream is live, while it is offline, or both. Each side has its own interval and chat-line minimum. Put one message per line and Rascal rotates through them. Live and offline come from Twitch and, when the page reader has an answer, from YouTube. YouTube only posts while that channel is live.
+          A timer can run while the stream is live, while it is offline, or both. Each side has its own interval and chat-line minimum. Put one message per line and {brand.displayName} rotates through them. Live and offline come from Twitch and, when the page reader has an answer, from YouTube. YouTube only posts while that channel is live.
         </p>
         {state.timers.map((timer) => (
           <TimerEditor

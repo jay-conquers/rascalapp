@@ -1,3 +1,4 @@
+import { brand } from "../../../../src/shared/brand.ts";
 import type { BotPlatform, HookSubject, LoginPromptView, PlatformAccountCard, PlatformFacts } from "../../../../src/shared/platform/bot-platform.ts";
 import { normalizeTwitchChatFields } from "../../../../src/shared/platform/normalize.ts";
 import type { NormalizedChatMessage, PlatformCapabilities, PlatformLiveStatus } from "../../../../src/shared/platform/types.ts";
@@ -70,7 +71,7 @@ export class TwitchChatPlatform implements BotPlatform {
       shoutout: deps.shoutout ?? (() => ({ template: "", helix: false })),
       log: deps.log,
       pushLog: deps.pushLog ?? noop,
-      productName: deps.productName ?? (() => "Rascal"),
+      productName: deps.productName ?? (() => brand.displayName),
       stopped: deps.serviceStopped ?? (() => false),
       open: () => this.open(),
       disconnect: () => this.disconnect(),

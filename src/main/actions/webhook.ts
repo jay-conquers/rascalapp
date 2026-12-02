@@ -1,6 +1,7 @@
 import { chooseHookAddress, resolveHookHost, type ResolvedAddress } from "../../../packages/bot/src/hook-guard.ts";
 import { pinnedRequest, readResponseText } from "../../../packages/bot/src/pinned-request.ts";
 import type { ActionWebhookMethod } from "../../shared/actions.ts";
+import { brand } from "../../shared/brand.ts";
 import { checkHookUrl, webhookUrlProblem } from "../../shared/hook-url.ts";
 
 export const WEBHOOK_TIMEOUT_MS = 5_000;
@@ -76,17 +77,17 @@ export async function sendActionWebhook(
   }
   if (response.status >= 300 && response.status < 400) {
     await discard(response);
-    return { ok: false, code: "redirect", message: "The address tried to redirect, so Rascal stopped." };
+    return { ok: false, code: "redirect", message: `The address tried to redirect, so ${brand.displayName} stopped.` };
   }
   try {
     await readResponseText(response, WEBHOOK_RESPONSE_LIMIT, "too-large");
   } catch {
-    return { ok: false, code: "too-large", message: "The answer was too large, so Rascal stopped reading it." };
+    return { ok: false, code: "too-large", message: `The answer was too large, so ${brand.displayName} stopped reading it.` };
   }
   if (!response.ok) {
     return { ok: false, code: `http-${response.status}`, message: `The address returned HTTP ${response.status}.` };
   }
-  return { ok: true, code: "sent", message: `The address answered HTTP ${response.status}. Rascal did not post the answer.` };
+  return { ok: true, code: "sent", message: `The address answered HTTP ${response.status}. ${brand.displayName} did not post the answer.` };
 }
 
 async function discard(response: Response): Promise<void> {

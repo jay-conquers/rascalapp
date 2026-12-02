@@ -17,10 +17,10 @@ describe("served pages", () => {
   it("serves the same alerts and chat overlay pages for this version", () => {
     const alerts = buildAlertsPage("0.8.1");
     const chat = buildChatOverlayPage("0.8.1");
-    expect(alerts.hash).toBe("55ac5fc40f48");
-    expect(sha256(alerts.html)).toBe("ec15b1660409814eb6756798b6d76e2c35cdd3b9b46a87a475c0adcc1d14949e");
-    expect(chat.hash).toBe("1dc51b363390");
-    expect(sha256(chat.html)).toBe("4d3f4db71ab4744d9e8a359621f69f173910be9a93b82b860cf90005748a7b28");
+    expect(alerts.hash).toBe("8257cc3a2cc8");
+    expect(sha256(alerts.html)).toBe("3355a0ec1828f2667522e1ce20cde8797aa92fce61026031a0aad070e02fbb70");
+    expect(chat.hash).toBe("b890c289e232");
+    expect(sha256(chat.html)).toBe("ccebf5736173658fc25c267174f8254319382c67c1d7736351e82e06b42e414d");
     for (const host of ALLOWED_HOSTS) expect(chat.html).toContain(`"${host}": 1`);
   });
 
@@ -60,6 +60,6 @@ describe("served pages", () => {
   });
 
   it("serves the same mod portal page", () => {
-    expect(sha256(portalPage())).toBe("96d13390e26248419b1fd3f51490323153974cb7ddeefe49c165c2e8b23f4c6a");
+    expect(sha256(portalPage())).toBe("b5810b072a30b4ac186738df12c9e362f768bd7f9338d8a2d045d3500679efdd");
   });
 });

@@ -2,9 +2,9 @@
 # Reproducible AppImage build. Requires Node 22, python3, and network
 # access so electron-builder can fetch Electron and appimagetool.
 # Icon render writes build/icons, build/icon.ico, and build/icon.icns from
-# build/icon.svg. The ICNS file includes the 1024px ic10 image.
+# the PNGs in build/brand. The ICNS file includes the 1024px ic10 image.
 # electron-builder's beforePack hook skips that step when those files are
-# already newer than the SVG.
+# already newer than the 1024px source.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -21,4 +21,4 @@ npx electron-builder --linux AppImage --publish never
 
 echo
 echo "AppImage:"
-find release -maxdepth 1 -name 'Rascal-*.AppImage' -printf '  %p\n'
+find release -maxdepth 1 -name 'StreamCleric-*.AppImage' -printf '  %p\n'

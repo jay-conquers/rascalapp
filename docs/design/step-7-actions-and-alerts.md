@@ -17,13 +17,13 @@ The documents and API pages cited here were read on 29 November 2026. Where a ve
 | Chat text | A new interpolator with a fixed placeholder list. Do not pass action text through `expandTemplate`. |
 | Sounds | Local cue on a chosen output, separate from the message chime. The future overlay frame carries no filesystem path. |
 | Overlay | New loopback socket `/ws/events`. Leave `/ws/alerts` and `/ws/overlay-chat` alone. Do not design the overlay page. |
-| Donations | Ko-fi and Fourthwall enter through the existing relay, on new paths, when those slices are reached. StreamElements and Streamlabs stay **not available yet**: the dashboard JWT's `tips:read` scope and a Streamlabs loopback redirect are still not stated in the official docs. No new dependency for either. Rascal never handles a payment. |
+| Donations | Ko-fi and Fourthwall enter through the existing relay, on new paths, when those slices are reached. StreamElements and Streamlabs stay **not available yet**: the dashboard JWT's `tips:read` scope and a Streamlabs loopback redirect are still not stated in the official docs. No new dependency for either. Stream Cleric never handles a payment. |
 | Duplicate platform events | Donation adapters emit tips only. They do not import follows, subs, cheers, or raids from StreamElements or Streamlabs. |
 | Panic | One switch sets `enabled` to false, drops the queue, and closes donation sockets. A rate breaker can trip the same switch. |
 
 ## Current state
 
-Rascal 0.14.5 is two programs on one chat model. The desk is Electron. The bot is a Node service that can run inside the desk or on its own. `packages/bot` does not import `src/main`, `src/renderer`, or Electron. `src/shared` does not import those at runtime. `tests/architecture.test.ts` locks that. The window talks to the main process through `src/preload/index.ts` and the `RascalApi` contract in `src/shared/api.ts`.
+Stream Cleric 0.14.5 is two programs on one chat model. The desk is Electron. The bot is a Node service that can run inside the desk or on its own. `packages/bot` does not import `src/main`, `src/renderer`, or Electron. `src/shared` does not import those at runtime. `tests/architecture.test.ts` locks that. The window talks to the main process through `src/preload/index.ts` and the `RascalApi` contract in `src/shared/api.ts`.
 
 There is no feature-flag module. Behavior is gated by settings, by `enabled` on bot items, and by environment variables such as `RASCAL_HOOK_PRIVATE_HTTP`.
 
@@ -79,7 +79,7 @@ Output listing and fallback live in `src/shared/audio-output.ts`. Playback uses 
 
 ### Bot, hooks, and secrets
 
-`bot.json` is normalized on load by `normalizeBotFile` (`packages/bot/src/config.ts`). There is no version field. Golden pairs under `tests/fixtures/config/` are the compatibility contract. Hooks are capped at 20. A hook URL is checked by `checkHookUrl` and again, after DNS, by `packages/bot/src/hook-guard.ts`. Link-local, metadata addresses, and non-canonical IP spellings are refused. Redirects are not followed. The body is HMAC-SHA256 in `X-Rascal-Signature` when a secret is set. A line Rascal just posted is remembered by `noteOutgoing` / `consumeOutgoing` so the echo cannot fire the hook. History older than about 12 seconds is skipped (`HOOK_BACKFILL_MS`).
+`bot.json` is normalized on load by `normalizeBotFile` (`packages/bot/src/config.ts`). There is no version field. Golden pairs under `tests/fixtures/config/` are the compatibility contract. Hooks are capped at 20. A hook URL is checked by `checkHookUrl` and again, after DNS, by `packages/bot/src/hook-guard.ts`. Link-local, metadata addresses, and non-canonical IP spellings are refused. Redirects are not followed. The body is HMAC-SHA256 in `X-Rascal-Signature` when a secret is set. A line Stream Cleric just posted is remembered by `noteOutgoing` / `consumeOutgoing` so the echo cannot fire the hook. History older than about 12 seconds is skipped (`HOOK_BACKFILL_MS`).
 
 `expandTemplate` (`packages/bot/src/template.ts`) substitutes `{user}`, `{amount}`, `{random:…}`, and the channel facts. The replacement value is inserted without a second scan. A `{random:…}` choice is scanned again. Viewer text that lands inside a random choice would be scanned. Action chat must not use this function.
 
@@ -126,7 +126,7 @@ Vitest, `npm test`, no network. The files an actions change is most likely to di
 
 1. A streamer can define a small list of actions that run when something happens on Twitch, YouTube, or Kick, using events those platforms actually deliver.
 2. One platform-neutral event is the input. The same event is what a later browser-source overlay subscribes to.
-3. Ko-fi, Fourthwall, StreamElements, and Streamlabs can notify Rascal of a tip. Rascal stores no card data, starts no checkout, and calls no payout or refund API.
+3. Ko-fi, Fourthwall, StreamElements, and Streamlabs can notify Stream Cleric of a tip. Stream Cleric stores no card data, starts no checkout, and calls no payout or refund API.
 4. A desktop with no public port can still receive the services that only offer webhooks, by the relay pattern Kick already uses.
 5. Each slice can merge on its own, stays off until the streamer turns it on, and can be reverted without migrating `settings.json` or `bot.json`.
 
@@ -137,13 +137,13 @@ Vitest, `npm test`, no network. The files an actions change is most likely to di
 - Posting action chat through `RuntimeChat.sendChat` or any other desk-account sender.
 - Changing redeem mappings, the redeem queue, or `/ws/alerts`.
 - Playing action audio through the redeem overlay.
-- A generic "run any Rascal feature" step. Moderation, shell, and "send this viewer text as a command" are out.
+- A generic "run any Stream Cleric feature" step. Moderation, shell, and "send this viewer text as a command" are out.
 - Twitch charity donations. `charity_donation` already returns null from `describeNotice` and stays that way.
 - `channel.bits.use`, custom Power-up redemptions, the Bits leaderboard, and Get Custom Power-up. `bits:read` allows them. This design does not call them.
 - Hype trains, polls, predictions, goals, ads, announcements, watch streaks, and mod anniversaries as action triggers.
 - YouTube Data API chat polling or `liveChatMessages.streamList` as an alert source. The page reader already delivers the paid and membership events.
-- Payment processing, tip jars inside Rascal, currency conversion, and receipts.
-- A hosted Rascal relay. The self-host relay remains the path. Hosting can run that same process later, which is the note already in `docs/kick-relay.md`.
+- Payment processing, tip jars inside Stream Cleric, currency conversion, and receipts.
+- A hosted Stream Cleric relay. The self-host relay remains the path. Hosting can run that same process later, which is the note already in `docs/kick-relay.md`.
 - New runtime dependencies.
 
 ## Unified event schema
@@ -308,7 +308,7 @@ The bot's StreamElements import token is a different file. The actions UI can of
 - `version` missing on an otherwise empty object: treat as version 1.
 - `version` equal to the current version: normalize in memory. Unknown rule fields are dropped from the in-memory copy. Unknown step `type` strings are preserved and skipped.
 - `version` lower than current: run `migrateActions` from that version to current, then normalize. v1 has no older version. The function exists so the next change has somewhere to go.
-- `version` higher than this build, or not an integer: do not rewrite the file. Force `enabled` false in memory and surface "This actions file was written by a newer Rascal." The streamer can turn nothing on until they update or move the file aside.
+- `version` higher than this build, or not an integer: do not rewrite the file. Force `enabled` false in memory and surface "This actions file was written by a newer Stream Cleric." The streamer can turn nothing on until they update or move the file aside.
 
 Writes happen in three places only:
 
@@ -467,13 +467,13 @@ The panic control writes `enabled: false`, clears the queue, and closes StreamEl
 
 ## Per-platform event availability
 
-Twitch limits below are from [Managing EventSub Subscriptions](https://dev.twitch.tv/docs/eventsub/manage-subscriptions/) and the subscription-type pages, read 29 November 2026. WebSocket transport: at most 3 connections per user token and client id, 300 enabled subscriptions per connection, and `max_total_cost` 10. Rascal already opens two connections (notices and redeems). Stream status has to join the notice socket. A third socket is not part of this design.
+Twitch limits below are from [Managing EventSub Subscriptions](https://dev.twitch.tv/docs/eventsub/manage-subscriptions/) and the subscription-type pages, read 29 November 2026. WebSocket transport: at most 3 connections per user token and client id, 300 enabled subscriptions per connection, and `max_total_cost` 10. Stream Cleric already opens two connections (notices and redeems). Stream status has to join the notice socket. A third socket is not part of this design.
 
-Subscriptions that require the user to authorize the app cost 0. `stream.online` costs 0 when that broadcaster has authorized the app, and costs 1 when they have not. The manage-subscriptions page states both. Rascal's token already carries scopes for the logged-in user, so `stream.online` and `stream.offline` for that user should cost 0. A `twitchChannel` that is a different broadcaster, who has not authorized this client, would cost 1 each. Either way the pair fits under 10. They are still gated on `enabled`, so today's installs do not gain the subscription.
+Subscriptions that require the user to authorize the app cost 0. `stream.online` costs 0 when that broadcaster has authorized the app, and costs 1 when they have not. The manage-subscriptions page states both. Stream Cleric's token already carries scopes for the logged-in user, so `stream.online` and `stream.offline` for that user should cost 0. A `twitchChannel` that is a different broadcaster, who has not authorized this client, would cost 1 each. Either way the pair fits under 10. They are still gated on `enabled`, so today's installs do not gain the subscription.
 
 | Event | Twitch | YouTube | Kick |
 |---|---|---|---|
-| Follow | Available now. `channel.follow` v2, scope `moderator:read:followers`. | No push in the Data API. The page reader does not emit follows. Not available. | `channel.followed` v1 is in Kick's event list. Rascal does not subscribe. |
+| Follow | Available now. `channel.follow` v2, scope `moderator:read:followers`. | No push in the Data API. The page reader does not emit follows. Not available. | `channel.followed` v1 is in Kick's event list. Stream Cleric does not subscribe. |
 | New sub | Available now, inside `channel.chat.notification` (`sub`). A separate `channel.subscribe` subscription would duplicate it and is not added. | No Twitch-style sub. Memberships come from the live chat the page reader already parses. | `channel.subscription.new` v1 exists. Not subscribed. |
 | Resub | Available now (`resub`). | No equivalent event found. | `channel.subscription.renewal` v1 exists. Not subscribed. |
 | Gifted sub | Available now (`sub_gift`, `community_sub_gift`). | Gifted memberships come from the page reader. | `channel.subscription.gifts` v1 exists. Not subscribed. Anonymous gifters are in Kick's sample payload. |
@@ -501,7 +501,7 @@ Verified from [Channel Cheer](https://dev.twitch.tv/docs/eventsub/reference/chan
 |---|---|
 | Subscription type | `channel.cheer` |
 | Version | `1` |
-| Scope | `bits:read` on a user access token. Rascal's EventSub already uses a user token, which WebSocket transport requires. |
+| Scope | `bits:read` on a user access token. Stream Cleric's EventSub already uses a user token, which WebSocket transport requires. |
 | Condition | `broadcaster_user_id` only. No `moderator_user_id`. |
 | Payload used | `is_anonymous`, `user_id`, `user_login`, `user_name` (the three user fields are null when anonymous), `message` (a string), `bits` (an integer). |
 | Cost | A subscription that requires the user to authorize the app costs 0. The manage-subscriptions page uses `channel.cheer` with `bits:read` as that example. It joins the existing notice socket. It does not open a third WebSocket. |
@@ -546,7 +546,7 @@ Two anonymous cheers with the same text and the same bit count inside 15 seconds
 
 ## Donation adapters
 
-Rascal receives a notification after a payment that happened somewhere else. The adapters share one pipeline: verify, dedupe, strip sensitive fields, build a `tip` event, hand it to the runner.
+Stream Cleric receives a notification after a payment that happened somewhere else. The adapters share one pipeline: verify, dedupe, strip sensitive fields, build a `tip` event, hand it to the runner.
 
 A tip event uses `platform: "donation"` and the provider name. It does not use `twitch` or `youtube`, even when the provider also reports those. StreamElements `channel.activities` and the Streamlabs socket both carry follows, subs, and raids. Those topics are not subscribed and those socket types are not accepted. Accepting them would double-fire with EventSub and the page reader.
 
@@ -671,7 +671,7 @@ The same socket page disagrees with itself about donation filtering. The sample 
 
 Poll interval is 20 seconds while enabled and the desk is running. On HTTP 429, back off to at least 2 minutes. The vendor pages read did not state a donations rate limit. The interval is a guess and should move if a real 429 arrives. The first response sets the cursor and creates no events.
 
-OAuth is authorization code against `https://streamlabs.com/api/v2.0/token`, with a client id and secret the streamer creates. Rascal does not ship a Streamlabs client. The documented sample redirect is `https://test.streamlabs.com/auth`. Whether Streamlabs allows a loopback redirect (`http://127.0.0.1:<port>/...`) was not verified. The implementation slice confirms that against the current OAuth docs before writing a flow. If loopback is refused, that slice stops. Streamlabs then waits for a hosted redirect, which this step does not build.
+OAuth is authorization code against `https://streamlabs.com/api/v2.0/token`, with a client id and secret the streamer creates. Stream Cleric does not ship a Streamlabs client. The documented sample redirect is `https://test.streamlabs.com/auth`. Whether Streamlabs allows a loopback redirect (`http://127.0.0.1:<port>/...`) was not verified. The implementation slice confirms that against the current OAuth docs before writing a flow. If loopback is refused, that slice stops. Streamlabs then waits for a hosted redirect, which this step does not build.
 
 Tokens go in `action-secrets.json`. Refresh uses the refresh token when the token response included one. The access token is not logged.
 
@@ -741,7 +741,7 @@ While it is on, the top bar gains **Actions**, a new `DESK_TABS` entry with no p
 
 The Actions panel, matching the bot editors more than the settings form:
 
-- A status line: on, paused by the breaker, or "file from a newer Rascal".
+- A status line: on, paused by the breaker, or "file from a newer Stream Cleric".
 - **Turn actions off**. Immediate. This is the panic control.
 - A short log (the ring buffer). No message text.
 - **Send test event**, with a kind picker and an optional amount. Runs the matcher with `test: true`.

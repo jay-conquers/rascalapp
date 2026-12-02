@@ -1,4 +1,4 @@
-/** Saved desk appearance. Dark is the warm charcoal scheme this app shipped with. */
+/** Saved desk appearance. Dark is the navy scheme. Light is off-white. */
 export const APPEARANCES = ["dark", "light", "system"] as const;
 
 export type Appearance = (typeof APPEARANCES)[number];

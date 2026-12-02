@@ -1,9 +1,11 @@
+import { brand } from "../../src/shared/brand.ts";
+
 /** Checks for the one-shot config upload. The script prints warnings, never token values. */
 
 export const TOKEN_UPLOAD_WARNING = [
   "Uploading bot-tokens.json copies the bot's Twitch access token and refresh token to that server.",
   "Whoever can read the server can chat and moderate as the bot until you revoke the token in Twitch.",
-  "Prefer logging the bot in from Rascal so the server gets its own session.",
+  `Prefer logging the bot in from ${brand.displayName} so the server gets its own session.`,
   "This command does not print the tokens.",
 ].join(" ");
 

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { brand } from "./brand.ts";
 import { chmodPrivate } from "./private-mode.ts";
 
 /**
@@ -65,8 +66,8 @@ export class ConfigGuard {
     }
     const notice =
       code === "EACCES" || code === "EPERM"
-        ? `${label(file)} could not be read because the computer refused access. The file was left unchanged. Rascal is using ${using} for now, and it will not save over that file.`
-        : `${label(file)} could not be read. The file was left unchanged. Rascal is using ${using} for now, and it will not save over that file.`;
+        ? `${label(file)} could not be read because the computer refused access. The file was left unchanged. ${brand.displayName} is using ${using} for now, and it will not save over that file.`
+        : `${label(file)} could not be read. The file was left unchanged. ${brand.displayName} is using ${using} for now, and it will not save over that file.`;
     this.setHold(id, "blocked", notice);
     return { kind: "blocked", notice };
   }
@@ -83,25 +84,25 @@ export class ConfigGuard {
   return { kind: "ok", value };
 }
 
-/** A readable file from a newer Rascal stays on disk and must not be replaced. */
+/** A readable file from a newer build stays on disk and must not be replaced. */
 protectFile(file: string, notice: string): void {
   this.setHold(path.resolve(file), "blocked", notice);
 }
 
-/** The file parsed, but Rascal cannot use it. Copy it before a later save replaces it. */
+/** The file parsed, but this app cannot use it. Copy it before a later save replaces it. */
 preserveUnusable(file: string, using: string, now = new Date(), io: ConfigIo = nodeIo): string {
   let bytes: Buffer;
   try {
     bytes = io.readFile(file);
   } catch {
-    const notice = `${label(file)} could not be used, and it could not be copied. The file was left unchanged. Rascal is using ${using} for now, and it will not save over that file.`;
+    const notice = `${label(file)} could not be used, and it could not be copied. The file was left unchanged. ${brand.displayName} is using ${using} for now, and it will not save over that file.`;
     this.setHold(path.resolve(file), "blocked", notice);
     return notice;
   }
   const backupPath = copyAside(file, bytes, now, io);
   const notice = backupPath
-    ? `Rascal could not use ${label(file)}. A copy of the original file is at ${backupPath}. Rascal is using ${using} for now. The next save writes a new ${path.basename(file)} and leaves that copy in place.`
-    : `Rascal could not use ${label(file)}, and it could not make a copy. The file was left unchanged. Rascal is using ${using} for now, and it will not save over that file.`;
+    ? `${brand.displayName} could not use ${label(file)}. A copy of the original file is at ${backupPath}. ${brand.displayName} is using ${using} for now. The next save writes a new ${path.basename(file)} and leaves that copy in place.`
+    : `${brand.displayName} could not use ${label(file)}, and it could not make a copy. The file was left unchanged. ${brand.displayName} is using ${using} for now, and it will not save over that file.`;
   this.setHold(path.resolve(file), backupPath ? "recover" : "blocked", notice);
   return notice;
 }
@@ -142,8 +143,8 @@ private preserve(file: string, bytes: Buffer, reason: "empty" | "invalid" | "sha
   const id = path.resolve(file);
   const backupPath = copyAside(file, bytes, now, io);
   const notice = backupPath
-    ? `Rascal could not read ${label(file)}. A copy of the original file is at ${backupPath}. Rascal is using ${using} for now. The next save writes a new ${path.basename(file)} and leaves that copy in place.`
-    : `Rascal could not read ${label(file)}, and it could not make a copy. The file was left unchanged. Rascal is using ${using} for now, and it will not save over that file.`;
+    ? `${brand.displayName} could not read ${label(file)}. A copy of the original file is at ${backupPath}. ${brand.displayName} is using ${using} for now. The next save writes a new ${path.basename(file)} and leaves that copy in place.`
+    : `${brand.displayName} could not read ${label(file)}, and it could not make a copy. The file was left unchanged. ${brand.displayName} is using ${using} for now, and it will not save over that file.`;
   this.setHold(id, backupPath ? "recover" : "blocked", notice);
   return { kind: "corrupt", reason, backupPath, notice };
 }

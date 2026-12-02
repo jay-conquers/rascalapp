@@ -3,7 +3,7 @@ import { brand } from "../shared/brand";
 import type { RascalApi } from "../shared/api";
 import type { AppEvent } from "../shared/types";
 
-/** Paint before the page script so a saved light theme does not flash charcoal. */
+/** Paint before the page script so a saved light theme does not flash the navy desk. */
 function paintSavedTheme(): void {
   try {
     const theme = ipcRenderer.sendSync("app:resolved-theme");
@@ -103,4 +103,4 @@ const api: RascalApi = {
   kickSaveRelay: (patch) => ipcRenderer.invoke("app:kick-relay", patch),
 };
 
-contextBridge.exposeInMainWorld(brand.slug, api);
+contextBridge.exposeInMainWorld(brand.bridgeGlobal, api);

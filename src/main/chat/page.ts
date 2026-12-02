@@ -32,7 +32,7 @@ function pageTemplate(prefix: string): string {
     .name { font-weight: 700; margin-right: 6px; }
     .badges { display: inline-flex; gap: 3px; margin-right: 6px; vertical-align: middle; }
     .badge { height: 1.15em; width: auto; vertical-align: middle; }
-    .amount { font-size: 0.72em; font-weight: 800; background: #f0c14d; color: #2a1d04; border-radius: 999px; padding: 0 6px; margin-right: 6px; }
+    .amount { font-size: 0.72em; font-weight: 800; background: #E8A84A; color: #14224C; border-radius: 999px; padding: 0 6px; margin-right: 6px; }
     .notice { display: block; opacity: 0.8; font-size: 0.72em; margin-bottom: 2px; }
     .emote { height: 1.5em; vertical-align: middle; }
     .action { font-style: italic; }

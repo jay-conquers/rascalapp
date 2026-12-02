@@ -6,6 +6,7 @@ import {
   literalAllowed,
   normalizeHost,
 } from "./hook-host";
+import { brand } from "./brand";
 
 /**
  * https to a public name, or http for this machine.
@@ -38,7 +39,7 @@ export function webhookUrlProblem(value: string, allowPrivateHttp = false): stri
     if (literalAllowed(literal, url.protocol, allowPrivateHttp)) return "";
     if (literal === "loopback") return "Use http://localhost or http://127.0.0.1 for this machine.";
     if (literal === "private") {
-      return allowPrivateHttp ? "A private address has to use http." : "That address is on a private network, so Rascal will not call it.";
+      return allowPrivateHttp ? "A private address has to use http." : `That address is on a private network, so ${brand.displayName} will not call it.`;
     }
     return "That address is not allowed.";
   }

@@ -28,7 +28,7 @@ export function clientFrom(bridge: RascalApi, capabilities: WindowCapabilities):
 /** Desktop client. Wraps the preload bridge. Null until that bridge exists. */
 export function api(): WindowClient | null {
   if (typeof window === "undefined") return null;
-  const bridge = window.rascal;
+  const bridge = window.streamCleric;
   if (!bridge) return null;
   return clientFrom(bridge, desktopCapabilities);
 }

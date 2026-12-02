@@ -20,12 +20,12 @@ function roles(entries: AppMenuEntry[] | undefined): string[] {
 
 describe("desktop shell", () => {
   it("installs a macOS menu and leaves every other platform without one", () => {
-    expect(applicationMenu("linux", "Rascal")).toBeNull();
-    expect(applicationMenu("win32", "Rascal")).toBeNull();
-    expect(applicationMenu("freebsd", "Rascal")).toBeNull();
+    expect(applicationMenu("linux", brand.displayName)).toBeNull();
+    expect(applicationMenu("win32", brand.displayName)).toBeNull();
+    expect(applicationMenu("freebsd", brand.displayName)).toBeNull();
 
-    const menu = applicationMenu("darwin", "Rascal");
-    expect(menu?.map((entry) => entry.label)).toEqual(["Rascal", "Edit", "Window"]);
+    const menu = applicationMenu("darwin", brand.displayName);
+    expect(menu?.map((entry) => entry.label)).toEqual([brand.displayName, "Edit", "Window"]);
     expect(roles(menu?.[0]?.submenu)).toEqual(["about", "services", "hide", "hideOthers", "unhide", "quit"]);
     expect(menu?.[0]?.submenu?.find((entry) => entry.role === "quit")?.accelerator).toBe("Command+Q");
     expect(roles(menu?.[1]?.submenu)).toEqual(["undo", "redo", "cut", "copy", "paste", "selectAll"]);
@@ -55,7 +55,7 @@ describe("desktop shell", () => {
     expect(windowsAppUserModelId("darwin")).toBeNull();
     const darwin = seen.find((row) => row.platform === "darwin");
     expect(darwin?.ids).toEqual([]);
-    expect(darwin?.menu[0]?.[0]?.label).toBe("Rascal");
+    expect(darwin?.menu[0]?.[0]?.label).toBe(brand.displayName);
 
     const builder = readFileSync(path.join(root, "electron-builder.yml"), "utf8");
     expect(builder).toContain(`appId: ${brand.appId}`);
@@ -107,14 +107,14 @@ describe("packaging scripts", () => {
     expect(pkg.scripts["build:mac"]).toBe("npm run build && electron-builder --mac dmg --publish never");
     const workflow = readFileSync(path.join(root, ".github/workflows/appimage.yml"), "utf8");
     expect(workflow).toContain("os: [ubuntu-latest, windows-latest, macos-latest]");
-    expect(workflow).toContain("name: Rascal-AppImage");
+    expect(workflow).toContain("name: StreamCleric-AppImage");
     expect(workflow).toContain("./scripts/build-appimage.sh");
     expect(workflow).toContain("runs-on: windows-latest");
     expect(workflow).toContain("npm run build:win");
-    expect(workflow).toContain("name: Rascal-Windows-NSIS");
+    expect(workflow).toContain("name: StreamCleric-Windows-NSIS");
     expect(workflow).toContain("runs-on: macos-latest");
     expect(workflow).toContain("npm run build:mac");
-    expect(workflow).toContain("name: Rascal-macOS-DMG");
+    expect(workflow).toContain("name: StreamCleric-macOS-DMG");
     const builder = readFileSync(path.join(root, "electron-builder.yml"), "utf8");
     expect(builder).toMatch(/win:[\s\S]*arch:\s*\n\s*- x64/);
     expect(builder).toMatch(/mac:[\s\S]*arch:\s*\n\s*- arm64\n/);

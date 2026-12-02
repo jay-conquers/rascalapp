@@ -8,7 +8,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const pythonCandidates = process.platform === "win32" ? ["python", "py", "python3"] : ["python3", "python"];
 const python = pythonCandidates.find((cmd) => spawnSync(cmd, ["--version"], { stdio: "ignore" }).status === 0);
 if (!python) {
-  console.error("Python is required to rasterize build/icon.svg.");
+  console.error("Python is required to resize the icons in build/brand.");
   process.exit(1);
 }
 const icons = spawnSync(python, ["scripts/render-icon.py"], { stdio: "inherit" });

@@ -1,8 +1,8 @@
-# Run the Rascal bot on Fly.io
+# Run the Stream Cleric bot on Fly.io
 
-This is a headless Rascal bot for one channel. One small machine stays on in Ashburn, Virginia. Nothing in this folder has been deployed. You create the Fly account and run the commands.
+This is a headless Stream Cleric bot for one channel. One small machine stays on in Ashburn, Virginia. Nothing in this folder has been deployed. You create the Fly account and run the commands.
 
-The machine is Fly's `shared-cpu-1x` size with 256 MB of RAM. It does not get a dedicated IPv4 address. Mods open `https://<the-app-name>.fly.dev/portal`. Rascal on the desktop talks to that same address and does not start a second bot.
+The machine is Fly's `shared-cpu-1x` size with 256 MB of RAM. It does not get a dedicated IPv4 address. Mods open `https://<the-app-name>.fly.dev/portal`. Stream Cleric on the desktop talks to that same address and does not start a second bot.
 
 Expected cost, from [Fly's pricing page](https://fly.io/pricing/):
 
@@ -65,7 +65,7 @@ openssl rand -hex 24
 openssl rand -hex 24
 ```
 
-The first value is the admin token. The same string is pasted into Rascal later. The second signs portal cookies. A cookie also has to match a login the process still remembers, so the secret alone cannot mint a session. Logins last 12 hours, logout drops them, and a restart drops them too.
+The first value is the admin token. The same string is pasted into Stream Cleric later. The second signs portal cookies. A cookie also has to match a login the process still remembers, so the secret alone cannot mint a session. Logins last 12 hours, logout drops them, and a restart drops them too.
 
 ```bash
 fly secrets set --app rascal --config deploy/fly/fly.toml \
@@ -104,7 +104,7 @@ The body is `{"ok":true,"service":"rascal-bot"}`.
 
 ## 7. Tell Twitch about the new redirect
 
-On the existing Rascal Twitch application, add a second OAuth redirect URL. Leave `http://localhost` and `http://localhost:4788/portal/callback` in place.
+On the existing Stream Cleric Twitch application, add a second OAuth redirect URL. Leave `http://localhost` and `http://localhost:4788/portal/callback` in place.
 
 ```text
 https://rascal.fly.dev/portal/callback
@@ -120,13 +120,13 @@ Mods log in there with Twitch. Only the broadcaster and channel mods are allowed
 
 ## 8. Move the local bot onto the server
 
-On Linux the local files are under `~/.config/rascal/` (`XDG_CONFIG_HOME` is honored). On Windows and macOS the upload script's default is the Rascal config folder (`%APPDATA%\Rascal` or `~/Library/Application Support/Rascal`). `--dir` still overrides that.
+On Linux the local files are under `~/.config/rascal/` (`XDG_CONFIG_HOME` is honored). On Windows and macOS the upload script's default is the Stream Cleric config folder (`%APPDATA%\Rascal` or `~/Library/Application Support/Rascal`). `--dir` still overrides that.
 
 | File | What it is | How it moves |
 |---|---|---|
 | `bot.json` | Commands, timers, filters, channel | The script below |
 | `bot-secrets.json` | Admin key and the StreamElements JWT | JWT only, with `--with-se`. Do not copy the local admin key. The server uses `RASCAL_BOT_API_KEY`. |
-| `bot-tokens.json` | The bot account's Twitch session | Optional. Prefer a fresh login from Rascal. |
+| `bot-tokens.json` | The bot account's Twitch session | Optional. Prefer a fresh login from Stream Cleric. |
 | `bot-link.json` | This computer's embedded/server choice | Stays on the desktop. Do not upload it. |
 
 Upload the public config. This does not print the admin token or the JWT. The example `--dir` is the Linux config folder. On Windows or macOS, omit `--dir` and the script uses `%APPDATA%\Rascal` or `~/Library/Application Support/Rascal`.
@@ -141,7 +141,7 @@ RASCAL_BOT_API_KEY="the first random value" \
 
 Drop `--with-se` if there is no StreamElements JWT.
 
-Then connect the bot account from Rascal (next step). That runs Twitch's device-code login and stores the new session on the volume. That is the bootstrap path.
+Then connect the bot account from Stream Cleric (next step). That runs Twitch's device-code login and stores the new session on the volume. That is the bootstrap path.
 
 To reuse the session already on this computer instead, copy the token file once and fix its permissions. This sends the refresh token over SSH. Do not paste it into chat. `node deploy/fly/push-config.mjs --with-tokens` can upload that file over the bot API instead. It refuses a plain `http://` URL, prints a warning that the refresh token will live on the server, and warns if the local file is readable by other accounts. Prefer the device login above. Do not put the token in the command line.
 
@@ -162,27 +162,27 @@ Paste the contents of `~/.config/rascal/bot-tokens.json`, press Ctrl-D, then exi
 fly machines restart --app rascal
 ```
 
-## 9. Point Rascal at the server
+## 9. Point Stream Cleric at the server
 
-Open Rascal, then Settings, then Chat & Bot, then **Bot connection**.
+Open Stream Cleric, then Settings, then Chat & Bot, then **Bot connection**.
 
 - Mode: **Server you run**
 - Server URL: `https://rascal.fly.dev`
 - Admin token: the same value as `RASCAL_BOT_API_KEY`
 
-Save. Rascal stops the bot on this computer and uses the Fly bot for the Bot tab. Connect the bot account from that tab if step 8 did not copy `bot-tokens.json`. In Twitch chat, `/mod` that bot account if it is not already a mod.
+Save. Stream Cleric stops the bot on this computer and uses the Fly bot for the Bot tab. Connect the bot account from that tab if step 8 did not copy `bot-tokens.json`. In Twitch chat, `/mod` that bot account if it is not already a mod.
 
 Download a backup from the Bot tab (**Download config**) or from the portal (**Download config**). The file has commands, timers, and filters. It does not contain Twitch tokens or the admin token.
 
 ```bash
 curl -fsS -H "Authorization: Bearer $RASCAL_BOT_API_KEY" \
   https://rascal.fly.dev/api/export \
-  -o rascal-bot-config.json
+  -o stream-cleric-bot-config.json
 ```
 
 ## 10. Roll back to the bot on this computer
 
-In Settings, set **Bot connection** back to **Embedded on this computer** and save. Rascal starts the local bot again and stops calling Fly.
+In Settings, set **Bot connection** back to **Embedded on this computer** and save. Stream Cleric starts the local bot again and stops calling Fly.
 
 The Fly machine keeps running until it is stopped. Stopping it does not delete the volume:
 

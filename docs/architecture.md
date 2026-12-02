@@ -1,6 +1,6 @@
 # Architecture
 
-Rascal is two programs that share one chat model.
+Stream Cleric is two programs that share one chat model.
 
 The **desk** is the Electron app. It reads chat, shows the window, and serves the OBS overlay. The **bot** is a plain Node service. It can run inside the desk or on its own (Docker, `packages/bot`). Commands, timers, filters, quotes, and hooks live in the bot. The desk talks to a bot that is in-process or to one you host, over the same HTTP API.
 

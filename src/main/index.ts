@@ -2,7 +2,7 @@ import { app, BrowserWindow, Menu, dialog, globalShortcut, ipcMain, nativeTheme,
 import fs from "node:fs";
 import path from "node:path";
 import { brand, readBrandEnv } from "../shared/brand";
-import { configDir, currentPathHost, fileUrl, usePathHost, type PathHost } from "../shared/paths";
+import { configDir, currentPathHost, electronUserDataDir, fileUrl, usePathHost, type PathHost } from "../shared/paths";
 import { assertAllowedExternal } from "./browser";
 import { Runtime } from "./runtime";
 import { redactError } from "../shared/redact";
@@ -33,6 +33,9 @@ if (process.platform === "linux") {
 }
 app.commandLine.appendSwitch("disable-renderer-backgrounding");
 app.setName(brand.displayName);
+// The display name is Stream Cleric. Electron would otherwise move userData
+// with that name. Voices and the Chromium profile stay in the Rascal folder.
+app.setPath("userData", electronUserDataDir());
 
 let win: BrowserWindow | null = null;
 

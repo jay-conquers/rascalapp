@@ -1,3 +1,4 @@
+import { brand } from "../../../src/shared/brand.ts";
 import { normalizeCommand, normalizeTimer, type BotCommand, type BotTimer, type UserLevel } from "./model.ts";
 import { importStreamElements } from "./se.ts";
 import { explainFirebotImport, type ImportedMapping } from "../../../src/shared/redeems.ts";
@@ -238,7 +239,7 @@ function previewValue(payload: unknown): ImportPreview {
   if (nightbotCommands > 0) note("Nightbot commands start on Twitch. Change a command if it should also run elsewhere.");
   if (nightbotTimers > 0) {
     note("Nightbot timers are copied as live timers.");
-    note("Nightbot line counts are per 5 minutes. Rascal waits for that many chat lines since the timer last posted.");
+    note(`Nightbot line counts are per 5 minutes. ${brand.displayName} waits for that many chat lines since the timer last posted.`);
   }
   if (effects.length > 0) note("Firebot paths are copied onto empty redeems. A redeem that already has a file is left alone.");
   if (twitchRewards.length > 0) notes.push(...twitchNotes().filter((line) => !notes.includes(line)));
@@ -364,7 +365,7 @@ function mapNightbotCommand(row: Record<string, unknown>, note: (text: string) =
   const name = text(row.name);
   const message = text(row.message);
   if (!name || !message) return null;
-  if (/\$[({]\s*channel\s*[)}]/.test(message)) note("Nightbot $(channel) is left as written. Rascal does not fill that variable.");
+  if (/\$[({]\s*channel\s*[)}]/.test(message)) note(`Nightbot $(channel) is left as written. ${brand.displayName} does not fill that variable.`);
   return normalizeCommand({
     id: text(row._id) || name,
     name,

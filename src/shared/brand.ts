@@ -1,25 +1,43 @@
 /**
- * Product branding. A rename is this file plus package.json, electron-builder.yml,
- * and the desktop entry. Overlay paths and ports stay fixed so OBS sources keep working.
+ * Product branding.
+ *
+ * The name in the window is Stream Cleric. Identifiers that existing installs
+ * already persist stay on the historical rascal names: config and Electron
+ * userData directories, the bundle id, the custom protocol, env vars, the
+ * webhook signature header, portal cookies, health service names, the log
+ * file, the default sound folder, Fly app and volume names, the desktop file
+ * id, the executable name, and the window class. Overlay paths and ports stay
+ * fixed so OBS sources keep working.
  */
 export const brand = {
-  displayName: "Rascal",
-  slug: "rascal",
-  productName: "Rascal",
+  displayName: "Stream Cleric",
+  slug: "stream-cleric",
+  /** Preload global. A valid identifier, separate from the hyphenated slug. */
+  bridgeGlobal: "streamCleric",
+  productName: "Stream Cleric",
+  /** Windows taskbar id. Renaming it would orphan pinned shortcuts. */
   appId: "app.rascal.desktop",
+  /** Linux XDG config directory: `~/.config/rascal`. */
   configDirName: "rascal",
+  /**
+   * Windows, macOS, and Linux Electron userData folder.
+   * Kept as Rascal so settings on those systems, and downloaded TTS voices, stay put.
+   */
+  dataDirName: "Rascal",
+  /** `RASCAL_<suffix>`. Existing shells and containers already set these. */
   envPrefix: "RASCAL",
   flyAppName: "rascal",
   flyAppFallback: "rascalapp",
   flyVolume: "rascal_bot_data",
   /** Identifies this app. YouTube page fetches keep a browser user agent separately. */
-  userAgent: "Rascal",
+  userAgent: "StreamCleric",
   desktopFile: "rascal.desktop",
   executableName: "rascal",
   wmClass: "rascal",
+  /** Loads the window. Also the scheme registered with the OS. */
   protocol: "rascal",
   logFile: "rascal.log",
-  exportFile: "rascal-bot-config.json",
+  exportFile: "stream-cleric-bot-config.json",
   soundFolderName: "Rascal-Assets",
   packageName: "rascal",
   botPackageName: "@rascal/bot",
