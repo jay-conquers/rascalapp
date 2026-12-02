@@ -168,26 +168,25 @@ describe("legacy home migration", () => {
   });
 
   it("does not include file contents when a copy fails", () => {
-    if (typeof process.getuid === "function" && process.getuid() === 0) return;
     const root = scratch();
     const host = linuxHost(root);
-    const file = path.join(legacyConfigDir(host), "settings.json");
-    writePrivate(file, secret);
-    fs.chmodSync(file, 0o000);
+    const clip = path.join(legacyDefaultAssetFolder(host), "clip.txt");
+    writePrivate(clip, secret);
+    // A file sitting where the new folder's parent must be a directory makes the copy fail
+    // on Windows and Linux. Mode bits do not block the owner on Windows.
+    const blocked = path.dirname(defaultAssetFolder(host));
+    fs.mkdirSync(path.dirname(blocked), { recursive: true });
+    fs.writeFileSync(blocked, "not-a-directory");
     let thrown = "";
     try {
-      try {
-        migrateLegacyHome(host);
-      } catch (err) {
-        thrown = err instanceof Error ? err.message : String(err);
-      }
-      expect(thrown).toMatch(/previous folder was left as it was/);
-      expect(thrown).not.toContain(secret);
-      expect(thrown).not.toContain(file);
-      expect(fs.existsSync(configDir(host))).toBe(false);
-    } finally {
-      fs.chmodSync(file, 0o600);
+      migrateLegacyHome(host);
+    } catch (err) {
+      thrown = err instanceof Error ? err.message : String(err);
     }
-    expect(fs.readFileSync(file, "utf8")).toBe(secret);
+    expect(thrown).toMatch(/previous folder was left as it was/);
+    expect(thrown).not.toContain(secret);
+    expect(thrown).not.toContain(clip);
+    expect(fs.existsSync(defaultAssetFolder(host))).toBe(false);
+    expect(fs.readFileSync(clip, "utf8")).toBe(secret);
   });
 });
