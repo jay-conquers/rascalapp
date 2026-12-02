@@ -60,6 +60,6 @@ describe("served pages", () => {
   });
 
   it("serves the same mod portal page", () => {
-    expect(sha256(portalPage())).toBe("2c4d212a94f78cf535dfbe63ddaa2920c38c8a30143af613acf7af4799fb896e");
+    expect(sha256(portalPage())).toBe("b5810b072a30b4ac186738df12c9e362f768bd7f9338d8a2d045d3500679efdd");
   });
 });

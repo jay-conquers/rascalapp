@@ -7,10 +7,10 @@
   --text: #F7F4EC;
   --muted: #C5D2EA;
   --faint: #A9B8D6;
-  --accent: #2D76D5;
-  --accent-deep: #1448A0;
+  --accent: #3470C0;
+  --accent-deep: #245A9A;
   --accent-light: #2E78D6;
-  --tab: #3D8EEE;
+  --tab: #5B9ADF;
   --navy: #14224C;
   --paper: #F7F4EC;
   --on-accent: #FFFFFF;
@@ -18,9 +18,9 @@
   --danger: #ff6b78;
   --gold: #D4923E;
   --on-gold: #14224C;
-  --gold-ink: #E8A84A;
-  --gold-line: #E8A84A;
-  --focus: #2E78D6;
+  --gold-ink: #D4923E;
+  --gold-line: #D4923E;
+  --focus: #5B9ADF;
   --selection: #1E5FBF;
   --on-selection: #FCFBF7;
   --on-ok: #04210f;
@@ -53,14 +53,14 @@
   --danger-ink: #ff8d97;
   --ok-dot: #3dd68c;
   --danger-dot: #ff6b78;
-  --gold-dot: #E8A84A;
-  --private: #E8A84A;
-  --stripe-sub: #E8A84A;
+  --gold-dot: #D4923E;
+  --private: #D4923E;
+  --stripe-sub: #D4923E;
   --stripe-raid: #c4a3ff;
   --stripe-follow: #7dd3fc;
   --stripe-milestone: #5eead4;
-  --stripe-redeem: #E8A84A;
-  --stripe-mod: #E8A84A;
+  --stripe-redeem: #D4923E;
+  --stripe-mod: #D4923E;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", "Liberation Sans", "DejaVu Sans", sans-serif;
   font-size: 15px;
   line-height: 1.45;
@@ -76,10 +76,10 @@
   --text: #14224C;
   --muted: #3A4E78;
   --faint: #4A5E88;
-  --accent: #1E5FBF;
-  --accent-deep: #1448A0;
+  --accent: #2A64B8;
+  --accent-deep: #1E4F94;
   --on-accent: #FFFFFF;
-  --tab: #1E5FBF;
+  --tab: #2A64B8;
   --link: #1448A0;
   --ink: #14224C;
   --paper: #FCFBF7;
@@ -88,14 +88,14 @@
   --fill: #14224C;
   --gold: #D4923E;
   --on-gold: #14224C;
-  --gold-ink: #B84810;
-  --gold-line: #B8782C;
-  --focus: #1E5FBF;
+  --gold-ink: #9A6A12;
+  --gold-line: #9A6A12;
+  --focus: #2A64B8;
   --panel: #FFFFFF;
   --pill: #FFFFFF;
   --input: #FFFFFF;
-  --topbar-start: #E4F0FC;
-  --topbar-end: #E4F0FC;
+  --topbar-start: #FCFBF7;
+  --topbar-end: #FCFBF7;
   --mod-bg: #FFFFFF;
   --mod-line: #7E92B4;
   --scrollbar: #7E92B4;
@@ -114,14 +114,14 @@
   --danger-ink: #a31d2b;
   --ok-dot: #146b3a;
   --danger-dot: #a31d2b;
-  --gold-dot: #B84810;
-  --private: #B84810;
-  --stripe-sub: #B8782C;
+  --gold-dot: #9A6A12;
+  --private: #9A6A12;
+  --stripe-sub: #9A6A12;
   --stripe-raid: #6941b5;
   --stripe-follow: #0b6f93;
   --stripe-milestone: #0f766e;
-  --stripe-redeem: #B8782C;
-  --stripe-mod: #B8782C;
+  --stripe-redeem: #9A6A12;
+  --stripe-mod: #9A6A12;
   --shadow: 0 18px 50px rgba(20, 34, 76, 0.16);
 }
 
@@ -179,7 +179,7 @@ img { max-width: 100%; }
   align-items: center;
   gap: 16px;
   padding: 10px 14px;
-  border-bottom: 3px solid var(--gold-line);
+  border-bottom: 1px solid var(--gold-line);
   background: var(--topbar-start);
 }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 0 0 auto; }
@@ -264,9 +264,10 @@ img { max-width: 100%; }
 .icon-button svg { width: 16px; height: 16px; }
 .icon-button:hover:not(.on) { background: color-mix(in srgb, var(--tab) 16%, transparent); }
 .icon-button.on {
-  background: var(--gold);
-  border-color: var(--gold-line);
-  color: var(--on-gold);
+  background: color-mix(in srgb, var(--tab) 14%, transparent);
+  border-color: var(--tab);
+  color: var(--tab);
+  box-shadow: inset 0 -2px 0 var(--gold-line);
 }
 
 .banner {
@@ -278,7 +279,6 @@ img { max-width: 100%; }
   background: var(--navy);
   color: var(--paper);
   border-bottom: 0;
-  border-left: 4px solid var(--gold);
 }
 .banner p { margin: 0; }
 .banner button, .ghost, .primary, .chip, .jump {
@@ -319,7 +319,7 @@ img { max-width: 100%; }
 .mod-log {
   min-height: 0;
   overflow: auto;
-  border-top: 3px solid var(--gold);
+  border-top: 1px solid var(--gold-line);
   background: var(--mod-bg);
   padding: 8px 14px 10px;
 }
@@ -514,9 +514,9 @@ img { max-width: 100%; }
   bottom: 12px;
   transform: translateX(-50%);
   padding: 7px 12px;
-  background: var(--gold);
-  border: 1px solid var(--gold-line);
-  color: var(--on-gold);
+  background: var(--bg-raise);
+  border: 1px solid var(--tab);
+  color: var(--tab);
   font-weight: 700;
   box-shadow: var(--shadow);
 }
@@ -608,7 +608,6 @@ img { max-width: 100%; }
 .platform-section h3 { margin: 0; }
 .panel-head, .form-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .panel-head h2, .settings h2, .settings h3 { margin: 0; }
-.settings h2, .settings h3, .settings h4, .settings legend { color: var(--gold-ink); }
 .live-pill {
   font-size: 12px;
   color: var(--muted);
@@ -640,9 +639,9 @@ img { max-width: 100%; }
   align-items: center;
   padding: 3px 8px;
   border-radius: 999px;
-  border: 1px solid var(--gold-line);
-  background: var(--gold);
-  color: var(--on-gold);
+  border: 1px solid var(--line);
+  background: var(--fill);
+  color: var(--on-fill);
 }
 .form-actions { margin-top: 4px; }
 
@@ -663,9 +662,10 @@ img { max-width: 100%; }
 .settings-nav a:hover { color: var(--tab); border-color: var(--tab); background: transparent; }
 .settings-nav a[aria-current="true"],
 .settings-nav a[aria-current="true"]:hover {
-  color: var(--on-gold);
-  border-color: var(--gold-line);
-  background: var(--gold);
+  color: var(--tab);
+  border-color: transparent;
+  border-left: 2px solid var(--gold-line);
+  background: color-mix(in srgb, var(--tab) 12%, transparent);
   font-weight: 700;
 }
 .settings-nav a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
@@ -710,7 +710,7 @@ img { max-width: 100%; }
   border-top: 0;
   scroll-margin-top: 8px;
 }
-.settings .settings-section + .settings-section { margin-top: 8px; padding-top: 16px; border-top: 2px solid var(--gold-line); }
+.settings .settings-section + .settings-section { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
 .settings-section h4 { margin: 6px 0 0; font-size: 15px; }
 .settings-block {
   display: grid;
@@ -755,9 +755,10 @@ code {
 }
 .text-button:hover:not(.on) { background: color-mix(in srgb, var(--tab) 16%, transparent); }
 .text-button.on {
-  background: var(--gold);
-  border-color: var(--gold-line);
-  color: var(--on-gold);
+  background: color-mix(in srgb, var(--tab) 12%, transparent);
+  border-color: var(--tab);
+  color: var(--tab);
+  box-shadow: inset 0 -2px 0 var(--gold-line);
 }
 .tab-picker { display: grid; gap: 8px; }
 .tab-menu-host { position: fixed; width: 0; height: 0; }
@@ -1171,7 +1172,7 @@ label.check-row {
 .appearance-picker legend {
   font-size: 15px;
   font-weight: 700;
-  color: var(--gold-ink);
+  color: var(--text);
   padding: 0;
   margin: 0 0 4px;
 }
