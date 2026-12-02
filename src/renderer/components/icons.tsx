@@ -1,14 +1,17 @@
-import type { SVGProps } from "react";
-import iconSource from "../../../build/icon.svg?raw";
+import type { ImgHTMLAttributes, SVGProps } from "react";
+import markUrl from "../../../build/icons/128x128.png";
+import logoUrl from "../logo.png";
 
 type IconProps = SVGProps<SVGSVGElement>;
 
-const iconMarkup = iconSource.replace(/^[\s\S]*?<svg\b[^>]*>/i, "").replace(/<\/svg>\s*$/i, "");
-const iconViewBox = iconSource.match(/viewBox="([^"]+)"/i)?.[1] ?? "0 0 1024 1024";
+/** Shield mark. Resized from the Stream Cleric icon PNG. */
+export function BrandMark(props: ImgHTMLAttributes<HTMLImageElement>) {
+  return <img src={markUrl} alt="" {...props} />;
+}
 
-/** Renders build/icon.svg. The PNG icons are rasterized from that same file. */
-export function RascalMark(props: IconProps) {
-  return <svg viewBox={iconViewBox} aria-hidden="true" {...props} dangerouslySetInnerHTML={{ __html: iconMarkup }} />;
+/** Full logo with the wordmark. Resized from the transparent source PNG. */
+export function Wordmark(props: ImgHTMLAttributes<HTMLImageElement>) {
+  return <img src={logoUrl} alt="" {...props} />;
 }
 
 export function TwitchMark(props: IconProps) {

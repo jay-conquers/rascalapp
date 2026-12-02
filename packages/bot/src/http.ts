@@ -126,7 +126,7 @@ export async function startHttp(service: BotService, options: HttpOptions): Prom
       const state = url.searchParams.get("state") ?? "";
       const error = url.searchParams.get("error") ?? "";
       const accepted = service.acceptYoutubeCallback({ code, state, error });
-      const page = accepted && !error ? "YouTube is connected. You can close this window." : "That YouTube login was not waiting. Start it again from Rascal.";
+      const page = accepted && !error ? "YouTube is connected. You can close this window." : `That YouTube login was not waiting. Start it again from ${brand.displayName}.`;
       res.writeHead(accepted ? 200 : 400, { ...baseHeaders(), "Content-Type": "text/html; charset=utf-8" });
       res.end(`<!doctype html><title>YouTube</title><p>${page}</p>`);
       return;

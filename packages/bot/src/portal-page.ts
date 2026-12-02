@@ -1,4 +1,5 @@
 import { brand } from "../../../src/shared/brand.ts";
+import { theme } from "../../../src/shared/theme.ts";
 
 export function portalPage(): string {
   return `<!doctype html>
@@ -8,20 +9,21 @@ export function portalPage(): string {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${brand.displayName} mod portal</title>
   <style>
-    :root { color-scheme: dark; --bg:#121110; --card:#1c1b18; --line:#3e3a34; --text:#f4efe8; --muted:#c4b5a4; --accent:#c98e59; }
+    :root { color-scheme: dark; --bg:${theme.bg}; --card:${theme.bgRaise}; --line:${theme.line}; --text:${theme.text}; --muted:${theme.muted}; --accent:${theme.accent}; --on-accent:${theme.onAccent}; --link:${theme.link}; --focus:${theme.focus}; }
     * { box-sizing: border-box; }
     body { margin: 0; font: 15px/1.45 "Noto Sans", "Liberation Sans", sans-serif; background: var(--bg); color: var(--text); }
     main { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; display: grid; gap: 16px; }
     h1 { margin: 0; }
     h2 { margin: 0 0 8px; font-size: 16px; }
     p { color: var(--muted); }
-    a { color: var(--accent); }
+    a { color: var(--link); }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
     section, .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
     label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
-    input, select, textarea { width: 100%; border: 1px solid var(--line); background: #121110; color: var(--text); border-radius: 10px; padding: 8px 10px; }
+    input, select, textarea { width: 100%; border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 10px; padding: 8px 10px; }
     input[type="checkbox"] { width: 16px; height: 16px; padding: 0; flex: none; accent-color: var(--accent); }
     textarea { min-height: 90px; }
-    button { border-radius: 10px; border: 1px solid #7a502e; background: var(--accent); color: #1c120a; font-weight: 700; padding: 8px 12px; cursor: pointer; }
+    button { border-radius: 10px; border: 1px solid ${theme.accentDeep}; background: var(--accent); color: var(--on-accent); font-weight: 700; padding: 8px 12px; cursor: pointer; }
     button.ghost { background: transparent; color: var(--text); border-color: var(--line); font-weight: 500; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
     label.row { align-items: center; justify-content: flex-start; }

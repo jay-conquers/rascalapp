@@ -1,6 +1,6 @@
 {
   "name": "rascal",
-  "productName": "Rascal",
+  "productName": "Stream Cleric",
   "version": "0.16.0",
   "private": true,
   "description": "Twitch, YouTube, and Kick stream desk",

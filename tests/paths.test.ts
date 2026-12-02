@@ -110,13 +110,13 @@ describe("config paths", () => {
 });
 
 describe("icon source", () => {
-  it("keeps the tabby svg as the mark the icon build reads", () => {
+  it("resizes the shield PNGs in build/brand instead of drawing a new mark", () => {
     const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-    const svg = readFileSync(path.join(root, "build", "icon.svg"), "utf8");
-    expect(svg).toContain("#2F2F2E");
-    expect(svg).toContain("#7A502E");
-    expect(svg).toContain("#EFE6DA");
-    expect(svg.toLowerCase()).not.toMatch(/flame|ember/);
+    const script = readFileSync(path.join(root, "scripts", "render-icon.py"), "utf8");
+    expect(script).toContain('BRAND / f"icon-{size}.png"');
+    expect(script).toContain("logo-4096.png");
+    expect(readFileSync(path.join(root, "build", "brand", "icon-1024.png")).byteLength).toBeGreaterThan(1000);
+    expect(script).not.toContain("icon.svg");
   });
 });
 

@@ -1,4 +1,5 @@
 import path from "node:path";
+import { brand } from "../../shared/brand";
 import { defaultConfigGuard, type ConfigGuard } from "../../shared/config-guard";
 import { jsonObject } from "../../shared/record";
 import { writePrivateJson } from "../../shared/private-file";
@@ -71,7 +72,7 @@ function loadTipSeen(file: string, now: number, files: ConfigGuard): { ids: Map<
   if (read.kind === "corrupt") return { ids: new Map(), writable: read.backupPath !== null, problem: read.notice };
   const row = read.value;
   if ("version" in row && (typeof row.version !== "number" || !Number.isInteger(row.version) || row.version > 1)) {
-    const problem = "This tip memory was written by a newer Rascal.";
+    const problem = `This tip memory was written by a newer ${brand.displayName}.`;
     files.protectFile(file, problem);
     return { ids: new Map(), writable: false, problem };
   }

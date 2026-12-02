@@ -112,7 +112,7 @@ describe("twitch chat through the bot", () => {
 
     socket.receive(twitchChat({ ...coolmod, text: "!ban troll" }));
     await until(() => fixture.sent("api.twitch.tv/helix/moderation/bans", "POST").length === 2, "mod ban");
-    expect(bodyOf(fixture.sent("api.twitch.tv/helix/moderation/bans", "POST")[1])).toEqual({ data: { user_id: "666", reason: "Rascal bot" } });
+    expect(bodyOf(fixture.sent("api.twitch.tv/helix/moderation/bans", "POST")[1])).toEqual({ data: { user_id: "666", reason: "Stream Cleric bot" } });
 
     socket.receive(twitchChat({ ...coolmod, text: "!unban troll" }));
     await until(() => fixture.sent("api.twitch.tv/helix/moderation/bans", "DELETE").length === 1, "unban");

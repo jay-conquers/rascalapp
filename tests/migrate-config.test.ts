@@ -22,8 +22,8 @@ describe("overlay urls", () => {
     const chatPage = await fetch(`http://127.0.0.1:${port}/overlay/chat`);
     expect(alertsPage.status).toBe(200);
     expect(chatPage.status).toBe(200);
-    expect(await alertsPage.text()).toContain("Rascal alerts");
-    expect(await chatPage.text()).toContain("Rascal chat");
+    expect(await alertsPage.text()).toContain("Stream Cleric alerts");
+    expect(await chatPage.text()).toContain("Stream Cleric chat");
     expect(alertsPage.headers.get("cache-control")).toBe("no-store");
     await server.stop();
   });

@@ -62,9 +62,12 @@ describe("status pills", () => {
   it("keeps dark text on the light green connected chips", () => {
     const css = readFileSync(new URL("../src/renderer/styles.css", import.meta.url), "utf8");
     expect(css).toContain(".redeem-bar p:not(.tts-up):not(.tts-down)");
-    expect(css).toMatch(/\.tts-up,\s*\.redeem-bar p\.tts-up \{[^}]*color:\s*#04210f/s);
-    expect(css).toMatch(/\.tts-down,\s*\.redeem-bar p\.tts-down \{[^}]*color:\s*#2a0a0e/s);
-    expect(css).toMatch(/\.live-pill\.on \{[^}]*color:\s*#04210f;[^}]*background:\s*var\(--ok\)/s);
-    expect(css).toMatch(/\.badge\.mod \{[^}]*background:\s*#3dd68c;[^}]*color:\s*#04210f/s);
+    expect(css).toContain("--on-ok: #04210f");
+    expect(css).toContain("--ok: #3dd68c");
+    expect(css).toContain("--on-danger: #2a0a0e");
+    expect(css).toMatch(/\.tts-up,\s*\.redeem-bar p\.tts-up \{[^}]*color:\s*var\(--on-ok\)/s);
+    expect(css).toMatch(/\.tts-down,\s*\.redeem-bar p\.tts-down \{[^}]*color:\s*var\(--on-danger\)/s);
+    expect(css).toMatch(/\.live-pill\.on \{[^}]*color:\s*var\(--on-ok\);[^}]*background:\s*var\(--ok\)/s);
+    expect(css).toMatch(/\.badge\.mod \{[^}]*background:\s*var\(--ok\);[^}]*color:\s*var\(--on-ok\)/s);
   });
 });

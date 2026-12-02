@@ -144,7 +144,7 @@ describe("settings screen sections", () => {
     expect(platforms).toContain('data-testid="kick-settings"');
     expect(platforms).toContain('data-testid="kick-relay-status"');
     expect(platforms).toContain("No relay configured");
-    expect(platforms).toContain("Rascal hosting is not available yet");
+    expect(platforms).toContain("Stream Cleric hosting is not available yet");
     expect(platforms).toContain(KICK_RELAY_DOCS_URL);
     expect(platforms).toContain('data-setting="kickRelayUrl"');
     expect(platforms).toContain('data-setting="kickRelay.secret"');
@@ -194,7 +194,7 @@ describe("settings screen sections", () => {
     expect(alerts).toContain("Output device");
     expect(alerts).toContain("System default");
     expect(alerts).toContain("Refresh devices");
-    expect(alerts).toContain("exclude Rascal from OBS Desktop Audio");
+    expect(alerts).toContain("exclude Stream Cleric from OBS Desktop Audio");
     expect(alerts).toContain("does not move TTS or redeem alerts");
     expect(alerts).toContain("Test sound");
     expect(alerts).toContain("Choose sound");
@@ -250,7 +250,8 @@ describe("settings screen sections", () => {
     expect(app).toContain('data-setting="appearance"');
     expect(app).toContain('value="light"');
     expect(app).toContain('value="system"');
-    expect(app).toContain("warm charcoal desk");
+    expect(app).toContain("navy desk");
+    expect(app).toContain("off-white");
     const darkChoice = inputWithValue(app, "dark");
     const lightChoice = inputWithValue(app, "light");
     const systemChoice = inputWithValue(app, "system");

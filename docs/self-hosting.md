@@ -1,8 +1,8 @@
-# Run the Rascal bot on your own server
+# Run the Stream Cleric bot on your own server
 
 The desktop app can keep the bot on the same computer, or it can control one bot that stays up on a server you run. This page is that second choice. Nothing here is deployed for you, and nothing here is a paid host.
 
-The process is the same bot that can later sit behind a hosted address. You bring the domain, the Twitch application, the bot account, the Google OAuth client for YouTube, and any keys your own hook programs need. Rascal does not ship those.
+The process is the same bot that can later sit behind a hosted address. You bring the domain, the Twitch application, the bot account, the Google OAuth client for YouTube, and any keys your own hook programs need. Stream Cleric does not ship those.
 
 ## What you need
 

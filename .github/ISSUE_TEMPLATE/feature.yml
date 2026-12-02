@@ -1,11 +1,11 @@
 name: Feature
-description: Suggest a change to Rascal
+description: Suggest a change to Stream Cleric
 title: ""
 labels: []
 body:
   - type: textarea
     id: idea
     attributes:
-      label: What should Rascal do
+      label: What should Stream Cleric do
     validations:
       required: true

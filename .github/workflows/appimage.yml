@@ -55,8 +55,8 @@ jobs:
         run: ./scripts/build-appimage.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: Rascal-AppImage
-          path: release/Rascal-*.AppImage
+          name: StreamCleric-AppImage
+          path: release/StreamCleric-*.AppImage
           if-no-files-found: error
 
   windows:
@@ -79,8 +79,8 @@ jobs:
         run: npm run build:win
       - uses: actions/upload-artifact@v4
         with:
-          name: Rascal-Windows-NSIS
-          path: release/Rascal-*-win-*.exe
+          name: StreamCleric-Windows-NSIS
+          path: release/StreamCleric-*-win-*.exe
           if-no-files-found: error
 
   macos:
@@ -103,6 +103,6 @@ jobs:
         run: npm run build:mac
       - uses: actions/upload-artifact@v4
         with:
-          name: Rascal-macOS-DMG
-          path: release/Rascal-*-mac-*.dmg
+          name: StreamCleric-macOS-DMG
+          path: release/StreamCleric-*-mac-*.dmg
           if-no-files-found: error

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { brand } from "../../shared/brand";
 import { KICK_RELAY_DOCS_URL } from "../../shared/kick/docs";
 import { CheckRow } from "./CheckRow";
 
@@ -26,7 +27,7 @@ export function KickRelayNotice({
       <section className="modal" role="dialog" aria-modal="true" aria-labelledby="kick-relay-title" data-testid="kick-relay-notice">
         <h2 id="kick-relay-title">Kick needs a relay</h2>
         <p>
-          Kick sends chat and events only as webhooks, and a webhook needs a public address. Kick works with Rascal hosting, or with a relay you run yourself. Rascal hosting is not available yet. It is coming later.
+          Kick sends chat and events only as webhooks, and a webhook needs a public address. Kick works with {brand.displayName} hosting, or with a relay you run yourself. {brand.displayName} hosting is not available yet. It is coming later.
         </p>
         <p>Without hosting or a relay, Kick chat and events will not work.</p>
         <p>

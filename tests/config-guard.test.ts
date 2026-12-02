@@ -131,7 +131,7 @@ describe("saved file guard", () => {
     const body = JSON.stringify({ version: 9, enabled: true, rules: [{ id: "x", secret: "stay" }] });
     fs.writeFileSync(actions, body);
     expect(readActionsDisk(dir).refused).toBe(true);
-    expect(() => writeActionsEnabled(dir, false)).toThrow(/newer Rascal/);
+    expect(() => writeActionsEnabled(dir, false)).toThrow(/newer Stream Cleric/);
     expect(fs.readFileSync(actions, "utf8")).toBe(body);
     expect(backups(dir, "actions.json")).toEqual([]);
 
@@ -142,7 +142,7 @@ describe("saved file guard", () => {
     expect(memory.claim("tip-2")).toBe(true);
     expect(fs.readFileSync(seen, "utf8")).toBe(seenBody);
     expect(backups(dir, "action-seen.json")).toEqual([]);
-    expect(memory.problem).toMatch(/newer Rascal/);
+    expect(memory.problem).toMatch(/newer Stream Cleric/);
   });
 
   it("copies a broken token file before a new login replaces it, and does not delete it on a failed read", () => {

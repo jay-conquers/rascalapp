@@ -1,6 +1,6 @@
 # Keep these names aligned with src/shared/brand.ts.
 appId: app.rascal.desktop
-productName: Rascal
+productName: Stream Cleric
 copyright: Copyright © 2026 jay-conquers
 asar: true
 npmRebuild: false
@@ -22,13 +22,13 @@ linux:
   icon: build/icons
   executableName: rascal
   syncDesktopName: true
-  artifactName: Rascal-${version}.${ext}
+  artifactName: StreamCleric-${version}.${ext}
   synopsis: Twitch, YouTube, and Kick stream desk
   description: Combined chat, alerts, and a chat bot.
   maintainer: jay-conquers
   desktop:
     entry:
-      Name: Rascal
+      Name: Stream Cleric
       GenericName: Stream desk
       Comment: Twitch, YouTube, and Kick chat and stream info
       Categories: AudioVideo;Network;
@@ -47,7 +47,7 @@ win:
         - x64
   icon: build/icon.ico
   executableName: rascal
-  artifactName: Rascal-${version}-win-${arch}.${ext}
+  artifactName: StreamCleric-${version}-win-${arch}.${ext}
   signExecutable: false
   verifyUpdateCodeSignature: false
   forceCodeSigning: false
@@ -62,6 +62,6 @@ mac:
   notarize: false
   gatekeeperAssess: false
   forceCodeSigning: false
-  artifactName: Rascal-${version}-mac-${arch}.${ext}
+  artifactName: StreamCleric-${version}-mac-${arch}.${ext}
 beforePack: scripts/generate-icons.cjs
 publish: null

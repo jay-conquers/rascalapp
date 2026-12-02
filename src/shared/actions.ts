@@ -3,6 +3,7 @@
  * The desk runner is the only runtime caller. It posts chat through the bot.
  */
 
+import { brand } from "./brand";
 import { checkHookUrl } from "./hook-url";
 import { sanitizeOutputDeviceId } from "./audio-output";
 import { alertClipKind } from "./alert-media";
@@ -11,7 +12,7 @@ import { normalizePlacement, type VideoPlacement } from "./redeems";
 import { sanitizeEventText, STREAM_EVENT_KINDS, type StreamEvent, type StreamEventKind } from "./stream-event";
 
 export const ACTIONS_VERSION = 1;
-export const ACTIONS_NEWER_MESSAGE = "This actions file was written by a newer Rascal.";
+export const ACTIONS_NEWER_MESSAGE = `This actions file was written by a newer ${brand.displayName}.`;
 
 /** v1 has no runnable feature names. The normalizer keeps the step and the planner skips it. */
 export const FEATURE_ALLOWLIST: readonly string[] = [];

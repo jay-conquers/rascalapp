@@ -1,7 +1,7 @@
 import { api } from "../api";
 import { useState } from "react";
 import { visiblePlatforms, enableKick, requestPlatformToggle, type PlatformSelection } from "../../shared/platform/selection";
-import { RascalMark } from "./icons";
+import { Wordmark } from "./icons";
 import { CheckRow } from "./CheckRow";
 import { KickRelayDialog } from "./KickRelayNotice";
 
@@ -46,7 +46,7 @@ export function FirstRunPlatforms({
   return (
     <main className="first-run">
       <section className="first-run-card" data-testid="first-run">
-        <RascalMark className="boot-mark" />
+        <Wordmark className="boot-logo" alt="" />
         <h1>Which platforms do you stream on?</h1>
         <p>
           Choose at least one. You can change this later in Settings. Turning a platform off hides it and stops its connection. Your logins stay saved.

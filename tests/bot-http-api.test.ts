@@ -191,7 +191,7 @@ describe("bot http api", () => {
     expect(await call(port, { path: `/youtube/callback?code=c&state=${state}`, host: "evil.example" })).toMatchObject({ status: 400, text: "Open the YouTube login from its public address." });
     const wrong = await call(port, { path: "/youtube/callback?code=c&state=unknown", host: "bot.example.com" });
     expect(wrong.status).toBe(400);
-    expect(wrong.text).toContain("That YouTube login was not waiting. Start it again from Rascal.");
+    expect(wrong.text).toContain("That YouTube login was not waiting. Start it again from Stream Cleric.");
     const done = await call(port, { path: `/youtube/callback?code=c&state=${state}`, host: "bot.example.com" });
     expect(done.status).toBe(200);
     expect(done.text).toContain("YouTube is connected. You can close this window.");
@@ -214,7 +214,7 @@ describe("mod portal", () => {
     expect(page.status).toBe(200);
     expect(page.headers["content-type"]).toBe("text/html; charset=utf-8");
     expect(page.headers["cache-control"]).toBe("no-store");
-    expect(page.text).toContain("Rascal mods");
+    expect(page.text).toContain("Stream Cleric mods");
     const redirected = await call(port, { path: "/portal/login?x=1", host: `127.0.0.1:${port}` });
     expect(redirected.status).toBe(302);
     expect(redirected.headers.location).toBe(`http://localhost:${port}/portal/login?x=1`);

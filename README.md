@@ -1,12 +1,12 @@
-# Rascal
+# Stream Cleric
 
-Rascal is a free, open-source desktop app for Twitch, YouTube, and Kick. One window covers multi-platform chat and mod tools, a chat bot, channel-point alerts, and OBS browser-source overlays. The bot can also run headless on a server you control.
+Stream Cleric is a free, open-source desktop app for Twitch, YouTube, and Kick. One window covers multi-platform chat and mod tools, a chat bot, channel-point alerts, and OBS browser-source overlays. The bot can also run headless on a server you control.
 
 Kick chat arrives through a relay you run. Hosted Kick is not available yet.
 
 ## Downloads
 
-[v0.16.0](https://github.com/jay-conquers/rascalapp/releases/tag/v0.16.0) is the current public release (pre-release).
+[v0.16.0](https://github.com/jay-conquers/rascalapp/releases/tag/v0.16.0) is the current public release (pre-release). Those files were published under the previous filename. Builds after this rename are named `StreamCleric-<version>`.
 
 | Platform | File |
 |---|---|
@@ -20,7 +20,7 @@ macOS is Apple Silicon only. An Intel Mac build is not produced.
 Windows and macOS builds are unsigned. There is no certificate and no notarization.
 
 - Windows SmartScreen can say "Windows protected your PC". Choose **More info**, then **Run anyway**.
-- macOS Gatekeeper can say Apple cannot verify the developer. Control-click Rascal in Finder, choose **Open**, then **Open** again. The same approval is under System Settings → Privacy & Security → **Open Anyway**.
+- macOS Gatekeeper can say Apple cannot verify the developer. Control-click Stream Cleric in Finder, choose **Open**, then **Open** again. The same approval is under System Settings → Privacy & Security → **Open Anyway**.
 
 `SHA256SUMS.txt` is `sha256sum` form (digest, two spaces, file name). From the folder that contains the files:
 
@@ -35,12 +35,12 @@ On Linux, `chmod +x Rascal-0.16.0.AppImage` and run it. If FUSE 2 is missing, in
 
 ## Features
 
-- **Chat and mod tools** for Twitch, YouTube, and Kick. Click or right-click a message to delete, time out, ban, or unban. A private mod log stays in Rascal. It is never posted to chat or drawn on an overlay. Viewer counts sit on each platform's status. Subs, raids, cheers, follows, and YouTube Super Chats can show in the column. Each kind has a switch and defaults to on.
+- **Chat and mod tools** for Twitch, YouTube, and Kick. Click or right-click a message to delete, time out, ban, or unban. A private mod log stays in Stream Cleric. It is never posted to chat or drawn on an overlay. Viewer counts sit on each platform's status. Subs, raids, cheers, follows, and YouTube Super Chats can show in the column. Each kind has a switch and defaults to on.
 - **Emotes** from Twitch, YouTube, and Kick. BetterTTV, FrankerFaceZ, and 7TV are on by default for Twitch and YouTube, each with its own switch. They are not applied to Kick.
 - **Message chime** for new viewer messages, under Settings → Alerts. It stays off until you turn it on, plays while the window is in the background, and skips your own messages, the bot, duplicates, and chat history. **Output device** routes that chime only. Pick **System default** or another output, then **Refresh devices** and **Test sound**. An unplugged device falls back to the system default. Use an output OBS does not capture. TTS and redeem alerts stay on their own outputs.
 - **Bot** with commands, keyword triggers, timers, filters, quotes, and a moderator portal. Built-ins include `!followage`, `!accountage`, `!so`, `!quote`, and `!cmds`. Optional thank-you lines for follows, subs, gifts, cheers, raids, and redeems stay off until you turn them on. Each command, timer, and the filter set can target Twitch, YouTube, Kick, or a combination. A command with no platform target runs on Twitch. A timer can run live, offline, or both. The bot posts as the signed-in channel or as a separate Twitch or YouTube account. Kick posts as the account you signed in with. It runs inside the app or as its own process.
-- **Redeems and overlays.** Map a Twitch channel-point reward to a video, a sound, or nothing. Import is one preview under Settings → App. It can read Twitch channel point rewards with the Twitch login, and Nightbot or StreamElements commands and timers from a paste or a one-time token. A Firebot `channel-rewards.json` can be pasted to copy local sound and video paths. Nothing is written until you confirm, and a file you already set is left alone. Speech can use Piper inside the app, or keep using an external tts-queue service. The combined `/overlay` browser source plays speech and shows the text card along with chat and alerts. `/overlay/tts` is optional. Rascal only edits rewards it created. Delete removes a reward Rascal created from Twitch and from the app. Any other row is removed from the app only, and a reward that still exists on Twitch stays off the list after refresh until you choose Show again. OBS browser sources serve alerts and chat, including a vertical preset.
-- **Text-to-speech** panel for a local HTTP TTS service you run. Rascal does not ship that service.
+- **Redeems and overlays.** Map a Twitch channel-point reward to a video, a sound, or nothing. Import is one preview under Settings → App. It can read Twitch channel point rewards with the Twitch login, and Nightbot or StreamElements commands and timers from a paste or a one-time token. A Firebot `channel-rewards.json` can be pasted to copy local sound and video paths. Nothing is written until you confirm, and a file you already set is left alone. Speech can use Piper inside the app, or keep using an external tts-queue service. The combined `/overlay` browser source plays speech and shows the text card along with chat and alerts. `/overlay/tts` is optional. Stream Cleric only edits rewards it created. Delete removes a reward Stream Cleric created from Twitch and from the app. Any other row is removed from the app only, and a reward that still exists on Twitch stays off the list after refresh until you choose Show again. OBS browser sources serve alerts and chat, including a vertical preset.
+- **Text-to-speech** panel for a local HTTP TTS service you run. Stream Cleric does not ship that service.
 - **Stream info** edits the title on every platform that is on. Twitch and Kick also edit the category. YouTube has no game field, so the game title stays in YouTube Studio. A **YouTube Studio** button beside the title opens the current livestream, the channel's livestreaming page, or Studio home. One checkbox can apply a title to every enabled platform. A failure on one platform does not stop the others.
 - **Actions.** Off until you turn them on under Settings → Alerts. A follow, subscription, cheer, raid, channel-point redeem, YouTube paid chat, chat command, or tip can post through the bot, play on the alert overlay, or call an address you choose. Ko-fi and Fourthwall tips use the relay you already run. Their tokens stay on the relay.
 - **Chat hooks.** A command such as `!ask` can POST the viewer's message to an address you run. See [docs/chat-hooks.md](docs/chat-hooks.md).
@@ -54,17 +54,19 @@ The top bar is Redeems, Stream info, Chat overlay, TTS, and Bot. Actions appears
 
 ### Config paths
 
-| System | Rascal files |
+| System | Stream Cleric files |
 |---|---|
 | Linux | `~/.config/rascal` (`XDG_CONFIG_HOME` is honored). Electron window data is `~/.config/Rascal`. |
 | Windows | `%APPDATA%\Rascal` |
 | macOS | `~/Library/Application Support/Rascal` |
 
+The folder names stay `rascal` and `Rascal`. An existing install keeps its settings, tokens, and downloaded voices.
+
 On Linux and macOS, secret files are mode `0600` and their directory is mode `0700`. Windows uses the user profile ACL.
 
 Default alert media is `~/Streaming/Rascal-Assets/Sounds` on Linux, and `Rascal-Assets/Sounds` inside Music on Windows and macOS (Documents if Music is missing). A `soundFolder` saved in `redeems.json` is left as it is.
 
-Import is under Settings → App. Preview the list, then confirm. Rascal does not read a Firebot folder on startup and does not store a StreamElements JWT or a Nightbot token from that screen.
+Import is under Settings → App. Preview the list, then confirm. Stream Cleric does not read a Firebot folder on startup and does not store a StreamElements JWT or a Nightbot token from that screen.
 
 | Source | What can be imported | What cannot |
 |---|---|---|
@@ -76,7 +78,7 @@ Import is under Settings → App. Preview the list, then confirm. Rascal does no
 
 ### Twitch
 
-Rascal is a public client and never asks for a client secret. Tokens stay in the config folder.
+Stream Cleric is a public client and never asks for a client secret. Tokens stay in the config folder.
 
 1. Register an application at <https://dev.twitch.tv/console/apps>. Redirect URL: `http://localhost`. Category: Application Integration. Client type: Public.
 2. Paste the client ID into Settings → Advanced and choose **Save settings**.
@@ -86,13 +88,13 @@ For the moderator portal, also add `http://localhost:4788/portal/callback`. Twit
 
 ### YouTube
 
-Chat is read from the public live page and does not spend Data API quota. Sending, deletes, bans, and the live title use YouTube Data API v3. Rascal does not ship a Google client.
+Chat is read from the public live page and does not spend Data API quota. Sending, deletes, bans, and the live title use YouTube Data API v3. Stream Cleric does not ship a Google client.
 
 1. Enable [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com).
-2. Set the OAuth consent screen to External and Testing. Add each Google account that will post or moderate as a test user. Rascal requests `https://www.googleapis.com/auth/youtube.force-ssl`.
-3. Create an OAuth client. A Desktop app client accepts the loopback redirect. A Web application client needs `http://127.0.0.1:4799/youtube/callback`. Rascal listens on `127.0.0.1` and on `::1`.
+2. Set the OAuth consent screen to External and Testing. Add each Google account that will post or moderate as a test user. Stream Cleric requests `https://www.googleapis.com/auth/youtube.force-ssl`.
+3. Create an OAuth client. A Desktop app client accepts the loopback redirect. A Web application client needs `http://127.0.0.1:4799/youtube/callback`. Stream Cleric listens on `127.0.0.1` and on `::1`.
 4. Open **Bot → YouTube**, paste the client ID and secret, and choose **Save Google client**. They are stored in `google-client.json` (mode `0600` on Linux and macOS) and are not logged. Or set `RASCAL_GOOGLE_CLIENT_ID` and `RASCAL_GOOGLE_CLIENT_SECRET`. A set client ID overrides the file.
-5. **Connect channel account**. That account is who the chat box posts as. An optional second account is the bot. It can delete and time people out only when YouTube treats it as a moderator of that live chat. The channel owner can do those without a second account. A timeout is a temporary live-chat ban. Rascal can lift a ban only when this session created it.
+5. **Connect channel account**. That account is who the chat box posts as. An optional second account is the bot. It can delete and time people out only when YouTube treats it as a moderator of that live chat. The channel owner can do those without a second account. A timeout is a temporary live-chat ban. Stream Cleric can lift a ban only when this session created it.
 
 Check **YouTube** on the chat screen before sending there. A new install sends to Twitch only, and the checks are saved. YouTube live chat stops at 200 characters. Twitch and Kick stop at 500. When YouTube is checked, the box uses 200. Reading chat does not need the Google login.
 
@@ -123,7 +125,7 @@ Add a browser source. The pages are loopback only. Use 1920×1080, leave custom 
 
 ## Build from source
 
-Node.js 22 and Python 3. Python's standard library rasterizes `build/icon.svg` during the build. No image library is required. The first package step needs network access so Electron can download.
+Node.js 22 and Python 3. Python's standard library resizes the PNGs in `build/brand` during the build. No image library is required. The first package step needs network access so Electron can download.
 
 ```bash
 npm install
@@ -133,9 +135,9 @@ npm run build:win
 npm run build:mac
 ```
 
-`npm run build:appimage` writes `release/Rascal-0.16.0.AppImage` on Linux. `npm run build:win` packages the unsigned x64 NSIS installer on Windows. `npm run build:mac` packages the unsigned Apple Silicon DMG on macOS. `npm run dev` starts Vite and Electron from source. Tests do not contact Twitch, YouTube, or Kick.
+`npm run build:appimage` writes `release/StreamCleric-0.16.0.AppImage` on Linux. `npm run build:win` packages the unsigned x64 NSIS installer on Windows. `npm run build:mac` packages the unsigned Apple Silicon DMG on macOS. `npm run dev` starts Vite and Electron from source. Tests do not contact Twitch, YouTube, or Kick.
 
-After an AppImage build, `./scripts/install-local.sh` copies it to `~/Applications/Rascal.AppImage` and writes a desktop entry.
+After an AppImage build, `./scripts/install-local.sh` copies it to `~/Applications/StreamCleric.AppImage` and writes a desktop entry. The desktop file stays `rascal.desktop` so it replaces the previous launcher.
 
 How the desk and the bot share code is in [docs/architecture.md](docs/architecture.md).
 
@@ -147,6 +149,6 @@ The desktop app can keep the bot on the same computer, or control one bot on a s
 
 ## License
 
-Rascal is free software licensed under the GNU Affero General Public License v3.0 only. See [LICENSE](LICENSE).
+Stream Cleric is free software licensed under the GNU Affero General Public License v3.0 only. See [LICENSE](LICENSE).
 
 Contributions are welcome through pull requests. See [CONTRIBUTING.md](CONTRIBUTING.md).

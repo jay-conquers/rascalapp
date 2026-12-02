@@ -16,23 +16,23 @@ function pythonCommand() {
 }
 
 function iconsReady() {
-  const svg = path.join(root, "build", "icon.svg");
+  const source = path.join(root, "build", "brand", "icon-1024.png");
   const ico = path.join(root, "build", "icon.ico");
   const icns = path.join(root, "build", "icon.icns");
-  if (!fs.existsSync(svg) || !fs.existsSync(ico) || !fs.existsSync(icns)) return false;
-  const svgTime = fs.statSync(svg).mtimeMs;
-  return fs.statSync(ico).mtimeMs >= svgTime && fs.statSync(icns).mtimeMs >= svgTime;
+  if (!fs.existsSync(source) || !fs.existsSync(ico) || !fs.existsSync(icns)) return false;
+  const sourceTime = fs.statSync(source).mtimeMs;
+  return fs.statSync(ico).mtimeMs >= sourceTime && fs.statSync(icns).mtimeMs >= sourceTime;
 }
 
 function generateIcons(force) {
   if (!force && iconsReady()) return;
   const py = pythonCommand();
   if (!py) {
-    throw new Error("python3 is required to generate build/icon.ico and build/icon.icns from build/icon.svg");
+    throw new Error("python3 is required to generate build/icon.ico and build/icon.icns from build/brand");
   }
   const result = spawnSync(py, [path.join(root, "scripts", "render-icon.py")], { cwd: root, stdio: "inherit" });
   if (result.status !== 0) {
-    throw new Error("Could not generate icons from build/icon.svg");
+    throw new Error("Could not generate icons from build/brand");
   }
 }
 

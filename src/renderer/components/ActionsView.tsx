@@ -1,4 +1,5 @@
 import { allows, api } from "../api";
+import { brand } from "../../shared/brand";
 import { useEffect, useState } from "react";
 import {
   ACTION_KIND_LABELS,
@@ -469,7 +470,7 @@ function StepEditor({
           <label>
             Address
             <input value={step.url} placeholder="https://example.com/hook" onChange={(event) => onChange({ ...step, url: event.target.value })} />
-            <span className="count">https on a public address. http is only for this machine. Rascal waits 5 seconds, then moves on.</span>
+            <span className="count">https on a public address. http is only for this machine. {brand.displayName} waits 5 seconds, then moves on.</span>
           </label>
           <label>
             Method

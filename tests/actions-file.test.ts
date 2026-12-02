@@ -22,7 +22,7 @@ describe("actions file", () => {
     expect(saved.rules[0].steps[0].secret).toBe("keep-me");
 
     fs.writeFileSync(file, JSON.stringify({ version: 9, enabled: true, rules: [{ id: "x", secret: "stay" }] }));
-    expect(() => writeActionsEnabled(dir, false)).toThrow(/newer Rascal/);
+    expect(() => writeActionsEnabled(dir, false)).toThrow(/newer Stream Cleric/);
     expect(JSON.parse(fs.readFileSync(file, "utf8")).secret ?? JSON.parse(fs.readFileSync(file, "utf8")).rules[0].secret).toBe("stay");
     expect(readActionsDisk(dir).refused).toBe(true);
 

@@ -17,6 +17,9 @@ import { brand } from "./brand.ts";
  * Those file systems treat `rascal` and `Rascal` as one folder, so the
  * lowercase XDG name is not used there.
  *
+ * The folder names stay Rascal / rascal after the Stream Cleric rename so an
+ * existing install keeps its settings, tokens, and downloaded voices.
+ *
  * A saved asset folder (redeems.json `soundFolder`) is never passed through
  * these helpers. Callers only use `defaultAssetFolder` when the file has none.
  */
@@ -62,14 +65,14 @@ export function configHome(host: PathHost = currentPathHost()): string {
 
 /** Folder that holds settings, tokens, redeems, and the bot files. */
 export function configDir(host: PathHost = currentPathHost()): string {
-  const name = host.platform === "win32" || host.platform === "darwin" ? brand.displayName : brand.configDirName;
+  const name = host.platform === "win32" || host.platform === "darwin" ? brand.dataDirName : brand.configDirName;
   return path.join(configHome(host), name);
 }
 
 /** Electron `userData`. On Linux this stays `~/.config/Rascal`, separate from `~/.config/rascal`. */
 export function electronUserDataDir(host: PathHost = currentPathHost()): string {
   if (host.platform === "win32" || host.platform === "darwin") return configDir(host);
-  return path.join(configHome(host), brand.displayName);
+  return path.join(configHome(host), brand.dataDirName);
 }
 
 /**

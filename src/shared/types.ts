@@ -129,7 +129,7 @@ export interface Settings {
   chatAlert: ChatAlertSettings;
   /** Platforms the desk shows and connects. Logins stay saved when one is turned off. */
   platforms: PlatformSelection;
-  /** Desk appearance. Dark is the warm charcoal default. System follows the OS. */
+  /** Desk appearance. Dark is the navy default. System follows the OS. */
   appearance: Appearance;
   /**
    * Panels removed from the top bar. Missing on older files, which show every tab.

@@ -47,7 +47,7 @@ describe("action webhooks", () => {
       fetchImpl,
       { resolve: publicResolve },
     );
-    expect(sent).toEqual({ ok: true, code: "sent", message: "The address answered HTTP 200. Rascal did not post the answer." });
+    expect(sent).toEqual({ ok: true, code: "sent", message: "The address answered HTTP 200. Stream Cleric did not post the answer." });
     expect(JSON.stringify(sent)).not.toContain("hi");
     expect(JSON.stringify(sent)).not.toContain("secret");
     expect(seen[0]).toBe("manual");
