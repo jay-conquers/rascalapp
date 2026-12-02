@@ -1,16 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.17.0
 
-- The app is now called Stream Cleric. The window, installers, and icons use that name. Settings stay in the existing `rascal` / `Rascal` folders.
-- The top bar starts with Chat. It opens the live chat and stays highlighted while that view is open. Clicking the tab that is already open still returns to Chat.
+Dec 2, 2026. The desk is now Stream Cleric, and speech runs in the app.
+
+- The app is now called Stream Cleric. The window, logo, and icons use that name. Light and dark themes use blue and gold. Installers are named `StreamCleric-<version>`. Settings stay in the existing `rascal` / `Rascal` folders. The `rascal://` protocol, `RASCAL_` environment variables, and the other internal ids stay as they are.
+- The top bar starts with Chat. It opens the live chat and stays highlighted while that view is open. Clicking the tab that is already open still returns to Chat. The speech page heading is Text-to-speech. The tab stays TTS.
 - A long name stays inside the moderation menu, including the ban confirmation.
 - Approve and Reject on a held speech line use the id the queue sent, including a numeric id.
 - Redeems can be deleted. A reward this app created is removed on Twitch and from the app. Any other row is removed from the app only, and stays off the list after refresh until you choose Show again.
-- Built-in speech downloads Piper for this computer on first use, checks the official archive, and lists voices to download, preview, and delete. Saved slider values stay until they are reset to the voice file. Thank-you wording can be edited, and each trigger can be limited to Twitch, YouTube, or Kick. A channel-point reward can read the viewer's text. System voice can write a wav on Windows. The queue stays available when the desktop voice setup is not.
-- Speech can run inside the app with Piper, a system voice, or espeak-ng. New installs use built-in speech. The combined /overlay page plays the audio and shows the text card at the top. /overlay/tts is an optional extra page. An external TTS service over HTTP remains available, and a one-time banner offers the switch. The speech page heading is Text-to-speech. Thank-you lines stay off until each one is selected. Cheers and Super Chats need a minimum amount. Mods can skip or clear from chat, and held lines can be removed, approved, or rejected.
+- Built-in speech is the default. It downloads Piper for this computer on first use, checks the official archive, and lists voices to download, preview, and delete. Saved slider values stay until they are reset to the voice file. Thank-you wording can be edited, and each trigger can be limited to Twitch, YouTube, or Kick. A channel-point reward can read the viewer's text. System voice can write a wav on Windows. The queue stays available when the desktop voice setup is not.
+- Speech can run inside the app with Piper, a system voice, or espeak-ng. The combined /overlay page plays the audio and shows the text card at the top. /overlay/tts is an optional extra page. An external TTS service over HTTP remains available, and a one-time banner offers the switch. Thank-you lines stay off until each one is selected. Cheers and Super Chats need a minimum amount. Mods can skip or clear from chat, and held lines can be removed, approved, or rejected.
 - Built-in speech can read a thank-you for a follow, subscription, raid, cheer, channel-point redeem, or Super Chat. Gifted subs from the same person are read as one line. A YouTube membership is not read as a new subscriber. The subscriber's message can be read with the line.
 - A Twitch shoutout clip is not played from the clip list. That list has a page address and a preview image, not a video file.
+- Linux x64 AppImage, unsigned Windows x64 NSIS installer, and unsigned macOS Apple Silicon (arm64) DMG, named `StreamCleric-0.17.0`. An Intel Mac build is not produced.
 
 ## 0.16.0
 
