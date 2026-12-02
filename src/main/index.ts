@@ -542,7 +542,7 @@ function wireChatShortcuts(runtime: Runtime): void {
       if (wayland) {
         return {
           supported: false,
-          detail: "Wayland does not deliver Electron global shortcuts, so this stays off on Hyprland. Bind a Hyprland key to the tts-queue skip and pause URLs. The same shortcuts work on X11, Windows, and macOS.",
+          detail: "Wayland does not deliver these global shortcuts, so they stay off. The same shortcuts work on X11, Windows, and macOS.",
         };
       }
       return {

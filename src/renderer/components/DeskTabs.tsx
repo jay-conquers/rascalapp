@@ -37,7 +37,7 @@ export function HideTabMenu({ x, y, onHide }: { x: number; y: number; onHide: ()
   );
 }
 
-/** Top-bar panels. Chat is the desk itself, so it is not one of these buttons. */
+/** Top-bar panels. Chat is first and opens the live chat. Clicking the open tab returns to Chat. */
 export function DeskTabs({
   view,
   tabs,
@@ -76,7 +76,7 @@ export function DeskTabs({
     };
   }, [menu]);
 
-  const buttons = DESK_TABS.filter((tab) => !tab.locked && tabInBar(tabs, platforms, tab.id, { actions: actionsEnabled }));
+  const buttons = DESK_TABS.filter((tab) => tabInBar(tabs, platforms, tab.id, { actions: actionsEnabled }));
   return (
     <>
       {buttons.map((tab) => (
@@ -85,9 +85,10 @@ export function DeskTabs({
           type="button"
           data-testid={`desk-tab-${tab.id}`}
           className={view === tab.view ? "text-button on" : "text-button"}
-          title="Right-click to hide"
+          aria-current={view === tab.view ? "page" : undefined}
+          title={tab.locked ? "Live chat" : "Right-click to hide"}
           onClick={() => onOpen(view === tab.view ? "desk" : tab.view)}
-          onContextMenu={(event) => {
+          onContextMenu={tab.locked ? undefined : (event) => {
             event.preventDefault();
             const next = place(event.clientX, event.clientY);
             setMenu({ id: tab.id, x: next.x, y: next.y });

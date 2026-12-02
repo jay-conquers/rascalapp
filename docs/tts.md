@@ -2,7 +2,7 @@
 
 The TTS tab has two modes.
 
-**Built-in** speaks with a Piper program and a `.onnx` voice on this computer. If that program is missing, espeak is used. **External service** keeps talking to a tts-queue address and does not change that service.
+**Built-in** speaks with a Piper program and a `.onnx` voice on this computer. If that program is missing, espeak is used. **External service** uses an external TTS service over HTTP.
 
 ## One overlay
 

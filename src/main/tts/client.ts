@@ -1,9 +1,8 @@
-import { brand } from "../../shared/brand";
 import { parseTtsState, safeTtsId, type TtsState } from "../../shared/tts";
 
 /**
- * HTTP client for a local tts-queue service.
- * The desk never writes that service's config or unit file.
+ * HTTP client for an optional external TTS service.
+ * The desk never writes that service's config.
  */
 export class TtsClient {
   constructor(
@@ -14,9 +13,9 @@ export class TtsClient {
   async state(): Promise<{ ok: true; state: TtsState } | { ok: false; error: string }> {
     try {
       const response = await this.fetchImpl(this.url("/api/state"), { signal: AbortSignal.timeout(2500), cache: "no-store" });
-      if (!response.ok) return { ok: false, error: `tts-queue answered ${response.status} for /api/state.` };
+      if (!response.ok) return { ok: false, error: `The external TTS service answered ${response.status} for /api/state.` };
       const parsed = parseTtsState(await response.json());
-      if (!parsed) return { ok: false, error: `tts-queue returned a state ${brand.displayName} could not read.` };
+      if (!parsed) return { ok: false, error: "The external TTS service returned a state that could not be read." };
       return { ok: true, state: parsed };
     } catch {
       return { ok: false, error: this.down() };
@@ -77,7 +76,7 @@ export class TtsClient {
         body: JSON.stringify({ platform, user, text }),
         signal: AbortSignal.timeout(2500),
       });
-      if (!response.ok) return { ok: false, error: `tts-queue answered ${response.status} for /api/test/inject.` };
+      if (!response.ok) return { ok: false, error: `The external TTS service answered ${response.status} for /api/test/inject.` };
       return { ok: true };
     } catch {
       return { ok: false, error: this.down() };
@@ -92,9 +91,9 @@ export class TtsClient {
       if (posted.status === 405) {
         const got = await this.fetchImpl(this.url(path), { method: "GET", signal: AbortSignal.timeout(2500) });
         if (got.ok) return { ok: true };
-        return { ok: false, error: `tts-queue answered ${got.status} for ${path}.` };
+        return { ok: false, error: `The external TTS service answered ${got.status} for ${path}.` };
       }
-      return { ok: false, error: `tts-queue answered ${posted.status} for ${path}.` };
+      return { ok: false, error: `The external TTS service answered ${posted.status} for ${path}.` };
     } catch {
       return { ok: false, error: this.down() };
     }
@@ -105,6 +104,6 @@ export class TtsClient {
   }
 
   private down(): string {
-    return `Can't reach tts-queue at ${this.baseUrl()}. Is the tts-queue service running?`;
+    return `Can't reach the external TTS service at ${this.baseUrl()}.`;
   }
 }

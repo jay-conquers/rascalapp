@@ -1,4 +1,4 @@
-/** Built-in speech. External tts-queue stays available as the other mode. */
+/** Built-in speech. An external TTS service over HTTP stays available as the other mode. */
 
 export interface Pronunciation {
   from: string;

@@ -13,7 +13,7 @@ export interface SpokenLine {
 }
 
 /**
- * One queue for built-in speech. External mode keeps using tts-queue instead.
+ * One queue for built-in speech. External mode uses an HTTP service instead.
  * The caller speaks `current` and then calls `finished`.
  */
 export class BuiltinQueue {

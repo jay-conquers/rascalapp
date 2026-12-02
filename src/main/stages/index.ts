@@ -5,7 +5,7 @@ import type { AppContext, StageModule } from "./types";
 
 /**
  * Stage 2 serves channel-point alerts on /overlay/alerts.
- * Stage 3 serves the on-stream chat page and the tts-queue desk.
+ * Stage 3 serves the on-stream chat page and the speech page.
  * Stage 4 runs the chat bot and the mod portal.
  */
 export const stages: StageModule[] = [redemptionsStage, chatStage, botStage];
