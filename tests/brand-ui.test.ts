@@ -15,6 +15,9 @@ describe("desk theme", () => {
     expect(contrastRatio(theme.link, theme.bg)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(theme.goldInk, theme.bg)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(theme.onGold, theme.gold)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(theme.tab, theme.bgRaise)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(theme.focus, theme.bg)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(theme.goldLine, theme.bg)).toBeGreaterThanOrEqual(3);
     expect(contrastRatio(theme.line, theme.bg)).toBeGreaterThanOrEqual(3);
   });
 
@@ -69,6 +72,9 @@ describe("desk theme", () => {
     expect(contrastRatio(lightTheme.paper, lightTheme.navy)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(lightTheme.onGold, lightTheme.gold)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(lightTheme.goldInk, lightTheme.bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lightTheme.goldInk, lightTheme.header)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lightTheme.tab, lightTheme.header)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lightTheme.goldLine, lightTheme.header)).toBeGreaterThanOrEqual(3);
     expect(contrastRatio(lightTheme.line, lightTheme.bg)).toBeGreaterThanOrEqual(3);
     expect(contrastRatio(lightTheme.okInk, lightTheme.bg)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(lightTheme.dangerInk, lightTheme.bg)).toBeGreaterThanOrEqual(4.5);

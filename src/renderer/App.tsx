@@ -33,6 +33,17 @@ import { StatusPill } from "./components/StatusPill";
 import { DeskTabs } from "./components/DeskTabs";
 import { FirstRunPlatforms } from "./components/PlatformPicker";
 
+function brandTitle(name: string) {
+  const space = name.lastIndexOf(" ");
+  if (space <= 0) return name;
+  return (
+    <>
+      <span className="brand-stream">{name.slice(0, space)}</span>{" "}
+      <span className="brand-cleric">{name.slice(space + 1)}</span>
+    </>
+  );
+}
+
 export function FileNotice({ notices, onHide }: { notices: string[]; onHide: () => void }) {
   if (notices.length === 0) return null;
   return (
@@ -338,7 +349,7 @@ export function App() {
         <div className="brand">
           <BrandMark />
           <div className="brand-copy">
-            <strong>{brand.displayName}</strong>
+            <strong className="brand-name">{brandTitle(brand.displayName)}</strong>
             <span title={channelLabel}>{channelLabel}</span>
           </div>
         </div>
