@@ -62,7 +62,7 @@ export type ModActionKind =
   | "mod"
   | "unmod";
 
-/** A moderation action. This stays in Rascal's window. It is not a chat message. */
+/** A moderation action. This stays in Stream Cleric's window. It is not a chat message. */
 export interface ModAction {
   id: string;
   platform: Platform;
@@ -101,7 +101,7 @@ export interface ChatMessage {
    */
   cheerVia?: "irc" | "eventsub";
   /**
-   * Shown in Rascal's chat column only.
+   * Shown in Stream Cleric's chat column only.
    * The chat overlay, alert overlay, and /api/chat/recent skip these.
    */
   deskOnly?: boolean;

@@ -54,7 +54,7 @@ export interface ActionsScreen {
   allowPrivateHttp?: boolean;
 }
 
-export interface RascalApi {
+export interface StreamClericApi {
   getSnapshot(): Promise<AppSnapshot>;
   onEvent(listener: (event: AppEvent) => void): () => void;
   sendChat(text: string, destinations?: { twitch?: boolean; youtube?: boolean; kick?: boolean }): Promise<void>;

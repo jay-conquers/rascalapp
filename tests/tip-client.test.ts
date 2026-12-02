@@ -75,7 +75,7 @@ function tip(id = "msg-1", extra: Record<string, unknown> = {}): RelayEvent {
 
 describe("desktop tip client", () => {
   it("stays closed until actions and the relay are both set", () => {
-    const dir = tempDir("rascal-tip-client-");
+    const dir = tempDir("cleric-tip-client-");
     const off = harness(dir, { enabled: false });
     off.client.sync();
     expect(off.opened()).toBe(0);
@@ -88,7 +88,7 @@ describe("desktop tip client", () => {
   });
 
   it("hands one tip to the runner and drops a repeat, a Kick event, and an email", () => {
-    const dir = tempDir("rascal-tip-client-");
+    const dir = tempDir("cleric-tip-client-");
     const desk = harness(dir);
     desk.client.sync();
     const socket = desk.current();
@@ -115,7 +115,7 @@ describe("desktop tip client", () => {
   });
 
   it("reconnects with backoff and leaves a newer memory file alone", () => {
-    const dir = tempDir("rascal-tip-client-");
+    const dir = tempDir("cleric-tip-client-");
     const desk = harness(dir);
     desk.client.sync();
     desk.current()?.onClose?.("closed");

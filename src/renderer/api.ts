@@ -1,4 +1,4 @@
-import type { RascalApi } from "../shared/api";
+import type { StreamClericApi } from "../shared/api";
 
 /** What this window can do that a future browser client may not. */
 export interface WindowCapabilities {
@@ -19,9 +19,9 @@ export const desktopCapabilities: WindowCapabilities = {
   botLink: true,
 };
 
-export type WindowClient = RascalApi & { capabilities: WindowCapabilities };
+export type WindowClient = StreamClericApi & { capabilities: WindowCapabilities };
 
-export function clientFrom(bridge: RascalApi, capabilities: WindowCapabilities): WindowClient {
+export function clientFrom(bridge: StreamClericApi, capabilities: WindowCapabilities): WindowClient {
   return { ...bridge, capabilities };
 }
 

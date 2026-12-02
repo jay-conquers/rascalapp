@@ -20,10 +20,10 @@ export { BotService, BotStore, startHttp };
 export const CLIENT_ID = "client1234567890";
 export const CHANNEL = "examplechannel";
 export const BROADCASTER_ID = "42";
-export const BOT_LOGIN = "rascalbot";
+export const BOT_LOGIN = "clericbot";
 export const BOT_USER_ID = "900";
 export const YT_CHANNEL = "UCexamplechannel00000001";
-export const YT_BOT_CHANNEL = "UCrascalbotchannel000001";
+export const YT_BOT_CHANNEL = "UCclericbotchannel000001";
 export const YT_VIDEO = "liveVideo01";
 export const YT_CHAT = "live-chat-1";
 
@@ -43,7 +43,7 @@ export interface FakeApis {
   hookReply: string;
 }
 
-export function tempDir(prefix = "rascal-char-"): string {
+export function tempDir(prefix = "cleric-char-"): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
@@ -76,7 +76,7 @@ export function youtubeBotTokens(patch: Record<string, unknown> = {}): Record<st
     expiresAt: Date.now() + 24 * 3600_000,
     scopes: ["https://www.googleapis.com/auth/youtube.force-ssl"],
     channelId: YT_BOT_CHANNEL,
-    title: "Rascal Bot",
+    title: "Cleric Bot",
     ...patch,
   };
 }
@@ -134,7 +134,7 @@ export function fakeApiHandler(state: FakeApis, extra?: FetchHandler): FetchHand
     if (where === "www.googleapis.com/youtube/v3/liveChat/messages" && method === "DELETE") return noContent();
     if (where === "www.googleapis.com/youtube/v3/liveChat/bans" && method === "POST") return json({ id: "yt-ban-1" });
     if (where === "www.googleapis.com/youtube/v3/liveChat/bans" && method === "DELETE") return noContent();
-    if (where === "www.googleapis.com/youtube/v3/channels") return json({ items: [{ id: YT_BOT_CHANNEL, snippet: { title: "Rascal Bot" } }] });
+    if (where === "www.googleapis.com/youtube/v3/channels") return json({ items: [{ id: YT_BOT_CHANNEL, snippet: { title: "Cleric Bot" } }] });
     if (where === "oauth2.googleapis.com/token") {
       return json({ access_token: "ya29.NEWTOKEN", refresh_token: "yt-refresh-NEW", expires_in: 3600, scope: "https://www.googleapis.com/auth/youtube.force-ssl" });
     }

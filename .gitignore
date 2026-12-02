@@ -19,7 +19,7 @@ artifacts/
 build/icon.ico
 build/icon.icns
 
-# Local config and secrets. These belong in ~/.config/rascal, never in git.
+# Local config and secrets. These belong in ~/.config/stream-cleric, never in git.
 .env
 .env.*
 !.env.example

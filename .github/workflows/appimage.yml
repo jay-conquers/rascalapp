@@ -37,8 +37,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the bot and relay images
         run: |
-          docker build --file packages/bot/Dockerfile --tag rascal-bot:ci .
-          docker build --file packages/relay/Dockerfile --tag rascal-relay:ci .
+          docker build --file packages/bot/Dockerfile --tag stream-cleric-bot:ci .
+          docker build --file packages/relay/Dockerfile --tag stream-cleric-relay:ci .
 
   appimage:
     runs-on: ubuntu-latest

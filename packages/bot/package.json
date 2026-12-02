@@ -1,5 +1,5 @@
 {
-  "name": "@rascal/bot",
+  "name": "@stream-cleric/bot",
   "version": "0.17.0",
   "private": true,
   "type": "module",

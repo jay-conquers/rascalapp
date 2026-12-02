@@ -33,7 +33,7 @@ import { BotService, BotStore, createBot } from "./helpers/bot";
 const YOUTUBE_CHANNEL = "UCexamplechannel00000001";
 
 function tempDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "rascal-platforms-"));
+  return fs.mkdtempSync(path.join(os.tmpdir(), "cleric-platforms-"));
 }
 
 function writeJson(dir: string, name: string, value: unknown): void {

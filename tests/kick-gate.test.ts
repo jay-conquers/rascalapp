@@ -57,7 +57,7 @@ describe("Kick relay notice", () => {
     const enabled = enableKick(fresh);
     expect(enabled).toMatchObject({ enabled: ["twitch", "kick"], kickAcknowledged: true });
     expect(requestPlatformToggle(setPlatformEnabled(enabled, "kick", false), "kick", true).confirmKick).toBe(false);
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-kick-ack-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-kick-ack-"));
     const store = new SettingsStore(dir);
     store.update({ platforms: confirmPlatformSelection(enabled) });
     expect(new SettingsStore(dir).load().platforms).toMatchObject({
@@ -90,7 +90,7 @@ describe("Kick relay notice", () => {
         setup: { twitch: true, youtube: false },
       }).enabled,
     ).toEqual(["twitch"]);
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-kick-migrate-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-kick-migrate-"));
     fs.writeFileSync(
       path.join(dir, "settings.json"),
       JSON.stringify({ twitchChannel: "examplechannel", platforms: { confirmed: true, enabled: ["twitch", "youtube"] } }),

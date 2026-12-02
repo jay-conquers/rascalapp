@@ -31,7 +31,7 @@ const STATUS: ConnectionStatus = {
 };
 
 function tempDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "rascal-settings-screen-"));
+  return fs.mkdtempSync(path.join(os.tmpdir(), "cleric-settings-screen-"));
 }
 
 function loadSettings(patch: Record<string, unknown> = {}): Settings {
@@ -44,7 +44,7 @@ function loadSettings(patch: Record<string, unknown> = {}): Settings {
     kickRelayUrl: "wss://relay.example.com/v1/events",
     overlayPort: 4777,
     autoImportFirebot: true,
-    chatAlert: { ...defaultChatAlert(), enabled: true, soundPath: "/tmp/rascal-chime.wav" },
+    chatAlert: { ...defaultChatAlert(), enabled: true, soundPath: "/tmp/cleric-chime.wav" },
     ...patch,
   });
 }
@@ -174,7 +174,7 @@ describe("settings screen sections", () => {
     expect(chat).toContain('data-setting="botLink.adminToken"');
     expect(chat).toContain("Save bot connection");
     expect(chat).toContain("Admin token from the server you run");
-    expect(chat).not.toContain("RASCAL_BOT_API_KEY");
+    expect(chat).not.toContain("STREAMCLERIC_BOT_API_KEY");
     expect(chat).not.toContain("youtube.force-ssl");
 
     expect(tabs).toContain('data-setting="tabs"');
@@ -200,7 +200,7 @@ describe("settings screen sections", () => {
     expect(alerts).toContain("Choose sound");
     expect(alerts).toContain("Use built-in chime");
     expect(alerts).toContain("Custom sound selected.");
-    expect(alerts).not.toContain("/tmp/rascal-chime.wav");
+    expect(alerts).not.toContain("/tmp/cleric-chime.wav");
 
     const tips = section(html, "tips");
     expect(tips).toContain("KOFI_VERIFICATION_TOKEN");
@@ -235,7 +235,7 @@ describe("settings screen sections", () => {
     expect(app).not.toContain("The JWT is stored");
 
     expect(advanced).toContain("Tokens stay in the config folder");
-    expect(advanced).toContain("RASCAL_BOT_API_KEY");
+    expect(advanced).toContain("STREAMCLERIC_BOT_API_KEY");
     expect(advanced).toContain('data-testid="settings-client-id"');
     expect(advanced).toContain('data-setting="twitchClientId"');
     expect(advanced).toContain("Twitch client ID");
@@ -271,7 +271,7 @@ describe("settings screen sections", () => {
     expect(advanced).toContain("Overlay port");
     expect(advanced).toContain("Listening on 127.0.0.1:4777");
     expect(advanced).toContain('data-setting="chatAlert.soundPath"');
-    expect(advanced).toContain("/tmp/rascal-chime.wav");
+    expect(advanced).toContain("/tmp/cleric-chime.wav");
     expect(advanced).not.toContain('data-setting="twitchChannel"');
 
     const nav = html.indexOf('data-testid="settings-nav"');
@@ -365,7 +365,7 @@ describe("settings form keys", () => {
     feed.emotes.bttv = false;
     feed.notices.sub = false;
     feed.modLog = false;
-    const alert = { ...defaultChatAlert(), enabled: true, volume: 0.4, cooldownMs: 3000, notices: true, soundPath: "/tmp/rascal-chime.wav" };
+    const alert = { ...defaultChatAlert(), enabled: true, volume: 0.4, cooldownMs: 3000, notices: true, soundPath: "/tmp/cleric-chime.wav" };
     const patch = settingsFormPatch({
       twitchClientId: "  client1234567890 ",
       twitchChannel: " ExampleChannel ",
@@ -397,7 +397,7 @@ describe("settings form keys", () => {
     expect(file.overlayPort).toBe(4777);
     expect(file.autoImportFirebot).toBe(false);
     expect(file.feed).toMatchObject({ emotes: { bttv: false }, notices: { sub: false }, modLog: false });
-    expect(file.chatAlert).toMatchObject({ enabled: true, volume: 0.4, cooldownMs: 3000, notices: true, soundPath: "/tmp/rascal-chime.wav" });
+    expect(file.chatAlert).toMatchObject({ enabled: true, volume: 0.4, cooldownMs: 3000, notices: true, soundPath: "/tmp/cleric-chime.wav" });
     expect(file).not.toHaveProperty("twitch_client_id");
     expect(file).not.toHaveProperty("botLink");
   });

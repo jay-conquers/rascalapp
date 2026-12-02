@@ -13,7 +13,7 @@ const PNG = Buffer.from(
 
 describe("emote image cache", () => {
   it("stores an allowlisted image without sending a token and rejects other hosts", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-emotes-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-emotes-"));
     const seen: { url: string; authorization: string | null; cookie: string | null }[] = [];
     const fetchImpl: typeof fetch = async (input, init) => {
       const headers = new Headers(init?.headers);

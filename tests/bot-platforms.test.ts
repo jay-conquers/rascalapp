@@ -10,7 +10,7 @@ const tokens: BotTokens = {
   expiresAt: Date.now() + 3_600_000,
   scopes: [],
   userId: "7",
-  login: "rascalbot",
+  login: "clericbot",
 };
 
 describe("chat platform adapters", () => {
@@ -34,7 +34,7 @@ describe("chat platform adapters", () => {
     expect(platform.postingIdentity()).toBeNull();
     session = tokens;
     expect(platform.acceptsTimers()).toBe(true);
-    expect(platform.hookSubject()).toMatchObject({ channel: "examplechannel", botLogin: "rascalbot", broadcasterId: "42" });
+    expect(platform.hookSubject()).toMatchObject({ channel: "examplechannel", botLogin: "clericbot", broadcasterId: "42" });
     expect(platform.echoIds().botUserId).toBe("7");
   });
 

@@ -204,7 +204,7 @@ describe("notice toggles", () => {
     expect(next.emotes.ffz).toBe(true);
     expect(next.modLog).toBe(false);
     expect("notARealOne" in next.notices).toBe(false);
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-feed-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-feed-"));
     const store = new SettingsStore(dir);
     store.update({ feed: next });
     expect(store.load().feed.notices.cheer).toBe(false);

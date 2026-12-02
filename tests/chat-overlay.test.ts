@@ -184,7 +184,7 @@ describe("chat overlay socket", () => {
   });
 
   it("serves the page with no-store and pushes a filtered frame", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-chat-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-chat-"));
     dirs.push(dir);
     const bus = new ChatBus();
     const server = new OverlayServer(() => bus.messages, new Logger(null));

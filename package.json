@@ -1,5 +1,5 @@
 {
-  "name": "rascal",
+  "name": "stream-cleric",
   "productName": "Stream Cleric",
   "version": "0.17.0",
   "private": true,
@@ -7,7 +7,7 @@
   "author": "jay-conquers",
   "license": "AGPL-3.0-only",
   "main": "dist/main/index.cjs",
-  "desktopName": "rascal.desktop",
+  "desktopName": "stream-cleric.desktop",
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.mjs",

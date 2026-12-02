@@ -30,7 +30,7 @@ describe("overlay action sound", () => {
     clips.register(server);
     const port = await server.start(0);
     const wav = buildChimeWav();
-    const secretPath = "/tmp/rascal-private-action.wav";
+    const secretPath = "/tmp/cleric-private-action.wav";
     const id = clips.hold(wav, "audio/wav");
     const frame = actionSoundFrame(id, 1.4);
     expect(frame).toEqual({ type: "action-sound", id, volume: 1 });

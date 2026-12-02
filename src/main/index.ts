@@ -1,7 +1,9 @@
 import { app, BrowserWindow, Menu, dialog, globalShortcut, ipcMain, nativeTheme, net, protocol, session, shell } from "electron";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { brand, readBrandEnv } from "../shared/brand";
+import { migrateLegacyHome } from "../shared/migrate-home";
 import { configDir, currentPathHost, electronUserDataDir, fileUrl, usePathHost, type PathHost } from "../shared/paths";
 import { assertAllowedExternal } from "./browser";
 import { Runtime } from "./runtime";
@@ -32,17 +34,27 @@ if (process.platform === "linux") {
   app.setDesktopName(brand.desktopFile);
 }
 app.commandLine.appendSwitch("disable-renderer-backgrounding");
-app.setName(brand.displayName);
-// The display name is Stream Cleric. Electron would otherwise move userData
-// with that name. Voices and the Chromium profile stay in the Rascal folder.
-app.setPath("userData", electronUserDataDir());
+
+const earlyHost = desktopPathHost();
+let legacyHomeReady = true;
+try {
+  // Copy the previous folders before Electron creates the new userData directory.
+  migrateLegacyHome(earlyHost);
+} catch (err) {
+  legacyHomeReady = false;
+  console.error(err instanceof Error ? err.message : "Could not copy an existing folder into the new location. The previous folder was left as it was.");
+}
 
 let win: BrowserWindow | null = null;
 
-if (!app.requestSingleInstanceLock()) {
-  app.quit();
+if (!legacyHomeReady) {
+  // Leave the new folder uncreated so the next launch can copy again.
+  app.exit(1);
 } else {
-  void boot();
+  app.setName(brand.displayName);
+  app.setPath("userData", electronUserDataDir(earlyHost));
+  if (!app.requestSingleInstanceLock()) app.quit();
+  else void boot();
 }
 
 async function boot(): Promise<void> {
@@ -71,6 +83,13 @@ async function boot(): Promise<void> {
   }
   const host = electronPathHost();
   usePathHost(host);
+  try {
+    migrateLegacyHome(host);
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : "Could not copy an existing folder into the new location. The previous folder was left as it was.");
+    app.exit(1);
+    return;
+  }
   const runtime = new Runtime({
     dir: configDir(host),
     version: readVersion(),
@@ -567,6 +586,14 @@ function wireChatShortcuts(runtime: Runtime): void {
       globalShortcut.unregister(pauseAccel);
     },
   });
+}
+
+function desktopPathHost(): PathHost {
+  return {
+    platform: process.platform,
+    homedir: os.homedir(),
+    env: process.env,
+  };
 }
 
 function electronPathHost(): PathHost {

@@ -17,7 +17,7 @@ import {
 describe("send targets", () => {
   it("defaults to Twitch only and keeps a YouTube check across reloads and unrelated saves", () => {
     expect(defaultSendTargets()).toEqual({ twitch: true, youtube: false, kick: false });
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-send-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-send-"));
     const store = new SettingsStore(dir);
     expect(store.load().sendTargets).toEqual({ twitch: true, youtube: false, kick: false });
     store.update({ sendTargets: { twitch: true, youtube: true, kick: false } });

@@ -7,7 +7,7 @@ import { tempDir } from "./helpers/bot";
 
 describe("actions file", () => {
   it("turns actions on without rewriting rules or a newer file", () => {
-    const dir = tempDir("rascal-actions-file-");
+    const dir = tempDir("cleric-actions-file-");
     const file = path.join(dir, "actions.json");
     fs.writeFileSync(file, JSON.stringify({
       version: 1,
@@ -41,7 +41,7 @@ describe("actions file", () => {
   });
 
   it("saves an edited rule and keeps a step it does not understand", () => {
-    const dir = tempDir("rascal-actions-file-");
+    const dir = tempDir("cleric-actions-file-");
     fs.writeFileSync(path.join(dir, "actions.json"), JSON.stringify({
       version: 1,
       enabled: true,

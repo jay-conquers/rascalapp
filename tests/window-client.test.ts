@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { RascalApi } from "../src/shared/api";
+import type { StreamClericApi } from "../src/shared/api";
 import { overlayLinks, overlayPages } from "../src/shared/overlay-address";
 import { allows, clientFrom, desktopCapabilities, type WindowCapabilities } from "../src/renderer/api";
 
 describe("window client", () => {
   it("wraps the bridge and marks every desktop capability on", () => {
-    const bridge = { getSnapshot: () => Promise.resolve(null) } as unknown as RascalApi;
+    const bridge = { getSnapshot: () => Promise.resolve(null) } as unknown as StreamClericApi;
     const client = clientFrom(bridge, desktopCapabilities);
     expect(client.getSnapshot).toBe(bridge.getSnapshot);
     expect(client.capabilities).toEqual({

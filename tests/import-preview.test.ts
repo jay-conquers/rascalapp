@@ -52,9 +52,9 @@ describe("import preview", () => {
     expect(JSON.stringify(preview)).not.toContain("hidden");
   });
 
-  it("keeps a Rascal command's level and cooldown", () => {
+  it("keeps a Stream Cleric command's level and cooldown", () => {
     const preview = previewImport({ commands: [{ name: "so", response: "Go see {user}", cooldownSec: 12, level: "mod" }] });
-    expect(preview.source).toBe("rascal");
+    expect(preview.source).toBe("stream-cleric");
     expect(preview.commands[0]).toMatchObject({ name: "so", response: "Go see {user}", cooldownSec: 12, level: "mod" });
   });
 
@@ -85,7 +85,7 @@ describe("import preview", () => {
   });
 
   it("does not replace a command that is already saved", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-import-add-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-import-add-"));
     const service = new BotService(new BotStore(dir), {
       clientId: () => "client",
       log: () => undefined,
@@ -173,7 +173,7 @@ describe("import preview", () => {
   });
 
   it("adds imported commands through the bot API without returning the token", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-import-http-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-import-http-"));
     const service = new BotService(new BotStore(dir), { clientId: () => "client", log: () => undefined });
     service.importJson({ commands: [{ name: "so", response: "keep me" }], timers: [] });
     const httpServer = await startHttp(service, { host: "127.0.0.1", port: 0, clientId: () => "client" });

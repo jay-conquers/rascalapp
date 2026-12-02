@@ -1,5 +1,5 @@
 # Keep these names aligned with src/shared/brand.ts.
-appId: app.rascal.desktop
+appId: app.streamcleric.desktop
 productName: Stream Cleric
 copyright: Copyright © 2026 jay-conquers
 asar: true
@@ -20,7 +20,7 @@ linux:
         - x64
   category: AudioVideo
   icon: build/icons
-  executableName: rascal
+  executableName: stream-cleric
   syncDesktopName: true
   artifactName: StreamCleric-${version}.${ext}
   synopsis: Twitch, YouTube, and Kick stream desk
@@ -33,7 +33,7 @@ linux:
       Comment: Twitch, YouTube, and Kick chat and stream info
       Categories: AudioVideo;Network;
       Keywords: twitch;youtube;kick;chat;stream;
-      StartupWMClass: rascal
+      StartupWMClass: stream-cleric
       Terminal: "false"
       StartupNotify: "true"
 # Unsigned desktop targets. No certificate, no notarization, no publisher.
@@ -46,7 +46,7 @@ win:
       arch:
         - x64
   icon: build/icon.ico
-  executableName: rascal
+  executableName: stream-cleric
   artifactName: StreamCleric-${version}-win-${arch}.${ext}
   signExecutable: false
   verifyUpdateCodeSignature: false

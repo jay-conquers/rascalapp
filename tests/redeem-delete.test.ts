@@ -11,7 +11,7 @@ const OWNED: TwitchReward = { id: "reward-owned", title: "Hydrate", cost: 50, en
 const OTHER: TwitchReward = { id: "reward-other", title: "Clip", cost: 10, enabled: true, prompt: "" };
 
 function harness(options: { missing?: string[]; failDelete?: boolean; owned?: TwitchReward[]; all?: TwitchReward[] } = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-redeem-delete-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-redeem-delete-"));
   const deleted: string[] = [];
   const all = options.all ?? [OWNED, OTHER];
   const owned = options.owned ?? [OWNED];

@@ -9,7 +9,7 @@ import { tempDir, writeJson } from "./helpers/bot";
 
 /** The desk runtime without starting its servers or sockets. */
 function desk(options: { settings?: Record<string, unknown>; loggedIn?: boolean; handler?: FetchHandler } = {}) {
-  const dir = tempDir("rascal-desk-");
+  const dir = tempDir("cleric-desk-");
   if (options.settings) writeJson(dir, "settings.json", options.settings);
   if (options.loggedIn) {
     writeJson(dir, "tokens.json", {
@@ -417,12 +417,12 @@ describe("desk settings and bot link", () => {
     expect(saved).toEqual({ mode: "server", serverUrl: "https://bot.example.com", tokenSet: true });
     const remote = fetchRouter((request) => {
       if (request.headers.authorization !== `Bearer ${"t".repeat(20)}`) return json({ error: "Missing bot API key." }, 401);
-      if (request.where === "bot.example.com/api/state") return json({ connected: true, botLogin: "rascalbot" });
+      if (request.where === "bot.example.com/api/state") return json({ connected: true, botLogin: "clericbot" });
       if (request.where === "bot.example.com/api/commands") return json({ error: "That command needs a name and a response." }, 500);
       return undefined;
     });
     vi.stubGlobal("fetch", remote.fetchImpl);
-    await expect(runtime.botState()).resolves.toMatchObject({ connected: true, botLogin: "rascalbot" });
+    await expect(runtime.botState()).resolves.toMatchObject({ connected: true, botLogin: "clericbot" });
     await expect(runtime.botSaveCommand({})).rejects.toThrow("That command needs a name and a response.");
     expect(bodyOf(remote.calls.find((call) => call.where === "bot.example.com/api/commands"))).toEqual({});
     vi.stubGlobal("fetch", (async () => {

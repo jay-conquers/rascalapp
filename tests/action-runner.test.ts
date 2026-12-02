@@ -69,7 +69,7 @@ function harness(dir: string, postingIds: () => string[] = () => []) {
 
 describe("action runner", () => {
   it("does nothing when the file is missing, disabled, or newer", async () => {
-    const dir = tempDir("rascal-actions-");
+    const dir = tempDir("cleric-actions-");
     const { posted, runner } = harness(dir);
     runner.offerChat(line({ id: "f1", noticeKind: "follow" }));
     await runner.settled();
@@ -90,7 +90,7 @@ describe("action runner", () => {
   });
 
   it("posts a follow through the bot and pauses without rewriting the rules", async () => {
-    const dir = tempDir("rascal-actions-");
+    const dir = tempDir("cleric-actions-");
     fs.writeFileSync(path.join(dir, "actions.json"), JSON.stringify(followFile()));
     const { posted, notes, runner } = harness(dir);
     runner.offerChat(line({ id: "f1", noticeKind: "follow", displayName: "Ada" }));
@@ -108,7 +108,7 @@ describe("action runner", () => {
   });
 
   it("matches a redeem by title and skips the bot's own command", async () => {
-    const dir = tempDir("rascal-actions-");
+    const dir = tempDir("cleric-actions-");
     fs.writeFileSync(path.join(dir, "actions.json"), JSON.stringify({
       version: 1,
       enabled: true,
@@ -141,14 +141,14 @@ describe("action runner", () => {
       userInput: "with ice",
       channel: "example",
     });
-    runner.offerChat(line({ id: "cmd", kind: "chat", plainText: "!ask water", authorId: "77", username: "rascalbot" }));
+    runner.offerChat(line({ id: "cmd", kind: "chat", plainText: "!ask water", authorId: "77", username: "clericbot" }));
     runner.offerChat(line({ id: "viewer", kind: "chat", plainText: "!ask water", authorId: "3", username: "viewer", displayName: "Viewer" }));
     await runner.settled();
     expect(posted).toEqual(["ace asked with ice", "Asking"]);
   });
 
   it("plays a sound step without a chosen device and still chats if that play fails", async () => {
-    const dir = tempDir("rascal-actions-");
+    const dir = tempDir("cleric-actions-");
     const played: { path: string; volume: number }[] = [];
     fs.writeFileSync(path.join(dir, "actions.json"), JSON.stringify({
       version: 1,
@@ -163,7 +163,7 @@ describe("action runner", () => {
         userCooldownMs: 0,
         steps: [
           { id: "bad", type: "sound", path: "https://example.com/beep.wav" },
-          { id: "beep", type: "sound", path: "/tmp/rascal-action.wav", volume: 0.25 },
+          { id: "beep", type: "sound", path: "/tmp/cleric-action.wav", volume: 0.25 },
           { id: "say", type: "chat", text: "Hi {user}", platforms: ["twitch"] },
         ],
       }],
@@ -189,15 +189,15 @@ describe("action runner", () => {
     });
     runner.offerChat(line({ id: "f1", noticeKind: "follow" }));
     await runner.settled();
-    expect(played).toEqual([{ path: "/tmp/rascal-action.wav", volume: 0.25 }]);
+    expect(played).toEqual([{ path: "/tmp/cleric-action.wav", volume: 0.25 }]);
     expect(posted).toEqual(["Hi Ada"]);
     expect(notes.join("\n")).toContain("unsafe-path");
     expect(notes.join("\n")).toContain("action failed");
-    expect(notes.join("\n")).not.toContain("/tmp/rascal-action.wav");
+    expect(notes.join("\n")).not.toContain("/tmp/cleric-action.wav");
   });
 
   it("counts a sound toward the minute budget and does not post chat", async () => {
-    const dir = tempDir("rascal-actions-");
+    const dir = tempDir("cleric-actions-");
     fs.writeFileSync(path.join(dir, "actions.json"), JSON.stringify({
       version: 1,
       enabled: true,
@@ -209,7 +209,7 @@ describe("action runner", () => {
         kinds: ["follow"],
         cooldownMs: 0,
         userCooldownMs: 0,
-        steps: [{ id: "beep", type: "sound", path: "/tmp/rascal-action.wav" }],
+        steps: [{ id: "beep", type: "sound", path: "/tmp/cleric-action.wav" }],
       }],
     }));
     const played: string[] = [];
@@ -231,13 +231,13 @@ describe("action runner", () => {
     await runner.settled();
     runner.offerChat(line({ id: "f2", noticeKind: "follow", username: "bob", displayName: "Bob", authorId: "8" }));
     await runner.settled();
-    expect(played).toEqual(["/tmp/rascal-action.wav"]);
+    expect(played).toEqual(["/tmp/cleric-action.wav"]);
     expect(posted).toEqual([]);
     expect(JSON.parse(fs.readFileSync(path.join(dir, "actions.json"), "utf8")).enabled).toBe(false);
   });
 
   it("publishes a sanitized event and a text alert, and stays quiet while disabled", async () => {
-    const dir = tempDir("rascal-actions-");
+    const dir = tempDir("cleric-actions-");
     const frames: { type: string }[] = [];
     fs.writeFileSync(path.join(dir, "actions.json"), JSON.stringify({
       version: 1,
@@ -269,7 +269,7 @@ describe("action runner", () => {
         steps: [
           { id: "show", type: "alert", title: "Hello {user}", durationMs: 4000 },
           { id: "hook", type: "webhook", url: "https://hooks.example/secret" },
-          { id: "beep", type: "sound", path: "/tmp/rascal-action.wav" },
+          { id: "beep", type: "sound", path: "/tmp/cleric-action.wav" },
         ],
       }],
     }));
@@ -280,7 +280,7 @@ describe("action runner", () => {
     expect(body).not.toContain("secret.example");
     expect(body).not.toContain("ada@example.com");
     expect(body).not.toContain("hooks.example");
-    expect(body).not.toContain("/tmp/rascal-action.wav");
+    expect(body).not.toContain("/tmp/cleric-action.wav");
     expect(body).toContain("Hello Ada");
   });
 });

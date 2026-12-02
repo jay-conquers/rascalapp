@@ -26,7 +26,7 @@ export const WINDOWS_SPEECH_SCRIPT = [
   "$ErrorActionPreference = 'Stop'",
   "Add-Type -AssemblyName System.Speech",
   "$synth = New-Object System.Speech.Synthesis.SpeechSynthesizer",
-  "$synth.SetOutputToWaveFile($env:RASCAL_TTS_WAV)",
+  "$synth.SetOutputToWaveFile($env:STREAMCLERIC_TTS_WAV)",
   "$reader = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), [Text.Encoding]::UTF8)",
   "$synth.Speak($reader.ReadToEnd())",
   "$synth.Dispose()",
@@ -39,7 +39,7 @@ export function systemSpeechCommand(platform: NodeJS.Platform, wavPath: string, 
       args: ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_SPEECH_SCRIPT],
       stdin: text,
       output: wavPath,
-      env: { RASCAL_TTS_WAV: wavPath },
+      env: { STREAMCLERIC_TTS_WAV: wavPath },
     };
   }
   if (platform === "darwin") {
@@ -51,7 +51,7 @@ export function systemSpeechCommand(platform: NodeJS.Platform, wavPath: string, 
 }
 
 async function speakSystem(text: string): Promise<{ wav: Buffer } | { error: string }> {
-  const output = path.join(os.tmpdir(), `rascal-tts-system-${process.pid}-${Date.now()}.wav`);
+  const output = path.join(os.tmpdir(), `stream-cleric-tts-system-${process.pid}-${Date.now()}.wav`);
   const command = systemSpeechCommand(process.platform, output, text);
   if (!command) return { error: "This system voice cannot write a file for the overlay." };
   const run = await runProcess(command.bin, command.args, command.stdin, command.env);
@@ -75,7 +75,7 @@ async function speakPiper(text: string, settings: BuiltinTtsSettings): Promise<{
     speakerId = speakerIdForName(map, settings.speakerName);
     if (speakerId == null) return { error: `That voice has no speaker named ${settings.speakerName}.` };
   }
-  const output = path.join(os.tmpdir(), `rascal-tts-${process.pid}-${Date.now()}.wav`);
+  const output = path.join(os.tmpdir(), `stream-cleric-tts-${process.pid}-${Date.now()}.wav`);
   const args = piperArgs(settings, speakerId, output);
   const run = await runProcess(settings.piperBin, args, text);
   if ("error" in run) return run;
@@ -91,7 +91,7 @@ async function speakPiper(text: string, settings: BuiltinTtsSettings): Promise<{
 }
 
 async function speakEspeak(text: string): Promise<{ wav: Buffer } | { error: string }> {
-  const output = path.join(os.tmpdir(), `rascal-tts-${process.pid}-${Date.now()}.wav`);
+  const output = path.join(os.tmpdir(), `stream-cleric-tts-${process.pid}-${Date.now()}.wav`);
   const bin = (await runProcess("espeak-ng", espeakArgs(output), text)).error
     ? await runProcess("espeak", espeakArgs(output), text)
     : { error: "" };

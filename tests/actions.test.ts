@@ -187,7 +187,7 @@ describe("action matching and limits", () => {
     const own = event({
       kind: "chat.command",
       text: "!ask please",
-      actor: { id: "bot-1", login: "rascalbot", displayName: "Bot" },
+      actor: { id: "bot-1", login: "clericbot", displayName: "Bot" },
       id: "chat.command:twitch::2",
     });
     expect(considerEvent(config, own, memory, emptyQueue(), now + 1).type).toBe("none");

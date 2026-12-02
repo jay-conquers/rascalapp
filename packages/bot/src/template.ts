@@ -13,7 +13,7 @@ export interface TemplateContext {
   rng?: () => number;
 }
 
-/** Rewrite StreamElements placeholders into Rascal ones. Unknown text is left as it is. */
+/** Rewrite StreamElements placeholders into Stream Cleric ones. Unknown text is left as it is. */
 export function migrateSeTemplate(input: string): string {
   let text = input;
   text = text.replace(/\$\{random\.pick\s+([^}]+)\}|\$\(random\.pick\s+([^)]+)\)/gi, (_full, braced: string | undefined, parens: string | undefined) => {

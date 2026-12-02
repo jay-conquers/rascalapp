@@ -56,15 +56,31 @@ The top bar starts with Chat, then Redeems, Stream info, Chat overlay, TTS, and 
 
 | System | Stream Cleric files |
 |---|---|
-| Linux | `~/.config/rascal` (`XDG_CONFIG_HOME` is honored). Electron window data is `~/.config/Rascal`. |
-| Windows | `%APPDATA%\Rascal` |
-| macOS | `~/Library/Application Support/Rascal` |
-
-The folder names stay `rascal` and `Rascal`. An existing install keeps its settings, tokens, and downloaded voices.
+| Linux | `~/.config/stream-cleric` (`XDG_CONFIG_HOME` is honored). Electron window data is `~/.config/Stream Cleric`. |
+| Windows | `%APPDATA%\Stream Cleric` |
+| macOS | `~/Library/Application Support/Stream Cleric` |
 
 On Linux and macOS, secret files are mode `0600` and their directory is mode `0700`. Windows uses the user profile ACL.
 
-Default alert media is `~/Streaming/Rascal-Assets/Sounds` on Linux, and `Rascal-Assets/Sounds` inside Music on Windows and macOS (Documents if Music is missing). A `soundFolder` saved in `redeems.json` is left as it is.
+Default alert media is `~/Streaming/StreamCleric-Assets/Sounds` on Linux, and `StreamCleric-Assets/Sounds` inside Music on Windows and macOS (Documents if Music is missing). A `soundFolder` saved in `redeems.json` is left as it is.
+
+### Moving an existing install
+
+The first launch copies data from the previous folders and leaves those folders in place. It does not delete them, it does not print file contents, and it does nothing when the new folder is already there. Quit the previous app before that first launch. A copy that is interrupted can be started again. If an empty new folder was created first, remove that empty folder and start again so the copy can run. A large alert library or Electron profile takes a second copy of that disk space until you delete the old folder, and the first launch waits while the copy runs.
+
+| System | Previous config | Previous Electron data |
+|---|---|---|
+| Linux | `~/.config/rascal` (`XDG_CONFIG_HOME` is honored) | `~/.config/Rascal` |
+| Windows | `%APPDATA%\Rascal` | same folder |
+| macOS | `~/Library/Application Support/Rascal` | same folder |
+
+The previous default alert folder is copied the same way: `~/Streaming/Rascal-Assets` on Linux, and `Rascal-Assets` inside Music on Windows and macOS. A path already saved in `redeems.json` is not rewritten.
+
+`STREAMCLERIC_` is the environment prefix. `RASCAL_` is still read when the new name is unset or empty. The new name wins when both are set. The overlay port stays 4777 and the bot portal port stays 4788.
+
+A chat hook with a secret is signed as `X-Stream-Cleric-Signature`. The same value is also sent as `X-Rascal-Signature`.
+
+`./scripts/install-local.sh` writes `stream-cleric.desktop` and removes a previous `rascal.desktop` launcher installed by that script.
 
 Import is under Settings → App. Preview the list, then confirm. Stream Cleric does not read a Firebot folder on startup and does not store a StreamElements JWT or a Nightbot token from that screen.
 
@@ -93,7 +109,7 @@ Chat is read from the public live page and does not spend Data API quota. Sendin
 1. Enable [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com).
 2. Set the OAuth consent screen to External and Testing. Add each Google account that will post or moderate as a test user. Stream Cleric requests `https://www.googleapis.com/auth/youtube.force-ssl`.
 3. Create an OAuth client. A Desktop app client accepts the loopback redirect. A Web application client needs `http://127.0.0.1:4799/youtube/callback`. Stream Cleric listens on `127.0.0.1` and on `::1`.
-4. Open **Bot → YouTube**, paste the client ID and secret, and choose **Save Google client**. They are stored in `google-client.json` (mode `0600` on Linux and macOS) and are not logged. Or set `RASCAL_GOOGLE_CLIENT_ID` and `RASCAL_GOOGLE_CLIENT_SECRET`. A set client ID overrides the file.
+4. Open **Bot → YouTube**, paste the client ID and secret, and choose **Save Google client**. They are stored in `google-client.json` (mode `0600` on Linux and macOS) and are not logged. Or set `STREAMCLERIC_GOOGLE_CLIENT_ID` and `STREAMCLERIC_GOOGLE_CLIENT_SECRET`. A set client ID overrides the file.
 5. **Connect channel account**. That account is who the chat box posts as. An optional second account is the bot. It can delete and time people out only when YouTube treats it as a moderator of that live chat. The channel owner can do those without a second account. A timeout is a temporary live-chat ban. Stream Cleric can lift a ban only when this session created it.
 
 Check **YouTube** on the chat screen before sending there. A new install sends to Twitch only, and the checks are saved. YouTube live chat stops at 200 characters. Twitch and Kick stop at 500. When YouTube is checked, the box uses 200. Reading chat does not need the Google login.
@@ -137,7 +153,7 @@ npm run build:mac
 
 `npm run build:appimage` writes `release/StreamCleric-0.17.0.AppImage` on Linux. `npm run build:win` packages the unsigned x64 NSIS installer on Windows. `npm run build:mac` packages the unsigned Apple Silicon DMG on macOS. `npm run dev` starts Vite and Electron from source. Tests do not contact Twitch, YouTube, or Kick.
 
-After an AppImage build, `./scripts/install-local.sh` copies it to `~/Applications/StreamCleric.AppImage` and writes a desktop entry. The desktop file stays `rascal.desktop` so it replaces the previous launcher.
+After an AppImage build, `./scripts/install-local.sh` copies it to `~/Applications/StreamCleric.AppImage` and writes `stream-cleric.desktop`. It also removes a previous `rascal.desktop` launcher installed by that script.
 
 How the desk and the bot share code is in [docs/architecture.md](docs/architecture.md).
 
@@ -145,7 +161,7 @@ How the desk and the bot share code is in [docs/architecture.md](docs/architectu
 
 The desktop app can keep the bot on the same computer, or control one bot on a server you run. Bring your own domain and OAuth apps. See [docs/self-hosting.md](docs/self-hosting.md).
 
-`deploy/fly` is an optional Fly.io example: one small machine in Ashburn, app name `rascal`, volume `rascal_bot_data`. Nothing in that folder is deployed by this repository. See [deploy/fly/README.md](deploy/fly/README.md).
+`deploy/fly` is an optional Fly.io example: one small machine in Ashburn, app name `stream-cleric`, volume `stream_cleric_bot_data`. Nothing in that folder is deployed by this repository. See [deploy/fly/README.md](deploy/fly/README.md).
 
 ## License
 

@@ -22,7 +22,7 @@ import {
 
 describe("Piper download", () => {
   it("refuses an archive whose checksum does not match and writes nothing", () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), "rascal-piper-"));
+    const root = mkdtempSync(path.join(os.tmpdir(), "cleric-piper-"));
     const dest = path.join(root, "piper");
     const result = installVerifiedArchive(Buffer.from("not the archive"), "piper_linux_x86_64.tar.gz", dest);
     expect(result.ok).toBe(false);
@@ -31,7 +31,7 @@ describe("Piper download", () => {
   });
 
   it("retries a failed download and then rejects a bad checksum", async () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), "rascal-piper-"));
+    const root = mkdtempSync(path.join(os.tmpdir(), "cleric-piper-"));
     let calls = 0;
     const fetchImpl = (async () => {
       calls += 1;
@@ -49,7 +49,7 @@ describe("Piper download", () => {
 
 describe("archive extraction", () => {
   it("extracts a piper program and refuses a path that leaves the folder", () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), "rascal-archive-"));
+    const root = mkdtempSync(path.join(os.tmpdir(), "cleric-archive-"));
     const safe = path.join(root, "safe");
     const extracted = extractArchive(gzipSync(tar([{ name: "piper/piper", data: Buffer.from("bin") }])), safe, "tar.gz");
     expect(extracted.ok).toBe(true);
@@ -147,7 +147,7 @@ describe("system voice", () => {
     expect(command?.args.join("\n")).toContain("System.Speech");
     expect(command?.args.join("\n")).not.toContain("hello there");
     expect(command?.stdin).toBe("hello there");
-    expect(command?.env?.RASCAL_TTS_WAV).toBe("C:\\temp\\line.wav");
+    expect(command?.env?.STREAMCLERIC_TTS_WAV).toBe("C:\\temp\\line.wav");
   });
 });
 

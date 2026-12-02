@@ -8,6 +8,8 @@ import { describe, expect, it } from "vitest";
 import { BotView } from "../src/renderer/components/BotView";
 import { callChatHook, signHookBody } from "../packages/bot/src/chat-hook-send";
 import {
+  HOOK_LEGACY_SIGNATURE_HEADER,
+  HOOK_SIGNATURE_HEADER,
   buildHookPayload,
   checkHookUrl,
   consumeOutgoing,
@@ -27,7 +29,7 @@ const gate = {
   platform: "twitch",
   channel: "mychannel",
   botUserId: "bot-id",
-  botLogin: "rascalbot",
+  botLogin: "clericbot",
   channelLogin: "mychannel",
   broadcasterId: "42",
   publishedAt: 1_000,
@@ -86,8 +88,8 @@ describe("chat hook matching", () => {
     }
     const sameAccount = { ...gate, botUserId: "42", botLogin: "mychannel" };
     expect(decideChatHook([on], mine, 5_000, memory, sameAccount).action).toBe("fire");
-    expect(decideChatHook([on], mine, 5_000, memory, { ...sameAccount, sentByRascal: true })).toMatchObject({ reason: "bot" });
-    const botLine = line("!ask from the bot", ["everyone"], "rascalbot");
+    expect(decideChatHook([on], mine, 5_000, memory, { ...sameAccount, sentByStreamCleric: true })).toMatchObject({ reason: "bot" });
+    const botLine = line("!ask from the bot", ["everyone"], "clericbot");
     expect(decideChatHook([on], botLine, 5_000, memory, gate)).toMatchObject({ reason: "bot" });
     expect(decideChatHook([on], line("!ask old"), 30_000, memory, { ...gate, publishedAt: 1_000 })).toMatchObject({ reason: "backfill" });
     expect(decideChatHook([on], line("!ask again"), 5_000, memory, { ...gate, duplicate: true })).toMatchObject({ reason: "duplicate" });
@@ -101,7 +103,7 @@ describe("chat hook matching", () => {
     const data = [hook({ cooldownSec: 0 })];
     const memory = emptyMemory();
     expect(decideChatHook(data, line("!ask hi", ["everyone", "broadcaster"], "mychannel"), 5_000, memory, gate).action).toBe("skip");
-    expect(decideChatHook(data, line("!ask hi", ["everyone"], "rascalbot"), 5_000, memory, { ...gate, botLogin: "rascalbot" })).toMatchObject({
+    expect(decideChatHook(data, line("!ask hi", ["everyone"], "clericbot"), 5_000, memory, { ...gate, botLogin: "clericbot" })).toMatchObject({
       reason: "bot",
     });
     expect(decideChatHook(data, line("!ask hi"), 30_000, memory, { ...gate, publishedAt: 1_000 })).toMatchObject({ reason: "backfill" });
@@ -116,13 +118,17 @@ describe("chat hook delivery", () => {
     const body = JSON.stringify(payload);
     expect(signHookBody("topsecret", body)).toBe(`sha256=${createHmac("sha256", "topsecret").update(body).digest("hex")}`);
     let seen = "";
+    let previous = "";
     const fetchImpl: typeof fetch = async (_url, init) => {
-      seen = String(new Headers(init?.headers).get("x-rascal-signature"));
+      const headers = new Headers(init?.headers);
+      seen = String(headers.get(HOOK_SIGNATURE_HEADER));
+      previous = String(headers.get(HOOK_LEGACY_SIGNATURE_HEADER));
       expect(init?.redirect).toBe("manual");
       return new Response(JSON.stringify({ reply: "heard hello" }), { status: 200, headers: { "content-type": "application/json" } });
     };
     const result = await callChatHook(data, payload, fetchImpl, { resolve: resolvePublic });
     expect(seen).toBe(signHookBody("topsecret", body));
+    expect(previous).toBe(seen);
     expect(result.reply).toBe("heard hello");
     expect(parseHookReply("plain answer", "text/plain")).toBe("plain answer");
     expect(parseHookReply('{"ok":true}', "application/json")).toBe("");
@@ -149,7 +155,7 @@ describe("chat hook delivery", () => {
   });
 
   it("keeps the secret in bot.json and out of the settings snapshot", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-hook-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-hook-"));
     const logs: string[] = [];
     const service = new BotService(new BotStore(dir), {
       clientId: () => "client",

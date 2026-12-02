@@ -71,7 +71,7 @@ function mapTimer(value: unknown): BotTimer | null {
     }
   }
   // Nested online.interval / offline.interval are minutes (StreamElements API).
-  // Flat onlineInterval / interval are seconds, which is what earlier Rascal imports stored.
+  // Flat onlineInterval / interval are seconds, which is what earlier Stream Cleric imports stored.
   const liveSeconds = online ? minutesToSeconds(online.interval, 5) : secondsField(row.onlineInterval, row.interval, 600);
   const offlineSeconds = offline ? minutesToSeconds(offline.interval, 30) : secondsField(row.offlineInterval, liveSeconds, liveSeconds);
   const lines = numberOr(row.chatLines, numberOr(row.minChatLines, 0));

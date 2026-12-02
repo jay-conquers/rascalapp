@@ -25,7 +25,7 @@ describe("alert clips", () => {
     expect(alertClipKind("../secret.png")).toBeNull();
     expect(alertClipKind("/tmp/clip.svg")).toBeNull();
 
-    const dir = tempDir("rascal-clip-");
+    const dir = tempDir("cleric-clip-");
     const image = path.join(dir, "hello.png");
     const fake = path.join(dir, "notes.png");
     fs.writeFileSync(image, png);

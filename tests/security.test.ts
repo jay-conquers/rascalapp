@@ -35,7 +35,7 @@ const gate = {
   platform: "twitch",
   channel: "mychannel",
   botUserId: "bot-id",
-  botLogin: "rascalbot",
+  botLogin: "clericbot",
   channelLogin: "mychannel",
   broadcasterId: "42",
   publishedAt: 1_000,
@@ -164,16 +164,16 @@ describe("hook addresses", () => {
       expect(seen.host).toBe(`127.0.0.1:${port}`);
       expect(seen.body).toContain("\"text\":\"hi\"");
 
-      const previous = process.env.RASCAL_HOOK_PRIVATE_HTTP;
-      process.env.RASCAL_HOOK_PRIVATE_HTTP = "1";
+      const previous = process.env.STREAMCLERIC_HOOK_PRIVATE_HTTP;
+      process.env.STREAMCLERIC_HOOK_PRIVATE_HTTP = "1";
       try {
         const named = hook(`http://reader:${port}/in`);
         const again = await callChatHook(named, payload, fetch, { resolve: async () => [{ address: "127.0.0.1", family: 4 }] });
         expect(again.reply).toBe("pinned");
         expect(seen.host).toBe(`reader:${port}`);
       } finally {
-        if (previous === undefined) delete process.env.RASCAL_HOOK_PRIVATE_HTTP;
-        else process.env.RASCAL_HOOK_PRIVATE_HTTP = previous;
+        if (previous === undefined) delete process.env.STREAMCLERIC_HOOK_PRIVATE_HTTP;
+        else process.env.STREAMCLERIC_HOOK_PRIVATE_HTTP = previous;
       }
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -250,7 +250,7 @@ describe("bot portal", () => {
   });
 
   it("caps request bodies and request rate", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-http-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-http-"));
     const service = new BotService(new BotStore(dir), { clientId: () => "client", log: () => {} });
     const started = await startHttp(service, { host: "127.0.0.1", port: 0, clientId: () => "client", bodyLimit: 32, rateLimit: 100 });
     try {
@@ -292,9 +292,9 @@ describe("bot portal", () => {
   });
 
   it("keeps the Twitch client secret on the server and revokes portal sessions", async () => {
-    const previous = process.env.RASCAL_TWITCH_CLIENT_SECRET;
+    const previous = process.env.STREAMCLERIC_TWITCH_CLIENT_SECRET;
     const previousPlain = process.env.TWITCH_CLIENT_SECRET;
-    process.env.RASCAL_TWITCH_CLIENT_SECRET = "portal-test-secret-value";
+    process.env.STREAMCLERIC_TWITCH_CLIENT_SECRET = "portal-test-secret-value";
     delete process.env.TWITCH_CLIENT_SECRET;
     const calls: { url: string; body: string }[] = [];
     const fetchImpl: typeof fetch = async (input, init) => {
@@ -305,7 +305,7 @@ describe("bot portal", () => {
       if (url.includes("helix/users")) return Response.json({ data: [{ id: "42", login: "examplechannel" }] });
       return new Response("no", { status: 404 });
     };
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-portal-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-portal-"));
     const service = new BotService(new BotStore(dir), { clientId: () => "client-id-test", fetchImpl, log: () => {} });
     service.setIdentity({ channelLogin: "examplechannel", broadcasterId: "42" });
     let clock = Date.now();
@@ -316,7 +316,7 @@ describe("bot portal", () => {
       expect(login.status).toBe(302);
       const state = new URL(String(login.headers.location)).searchParams.get("state") ?? "";
       expect(state).toMatch(/^[a-f0-9]{32}$/);
-      const oauth = headerList(login.headers["set-cookie"]).find((cookie) => cookie.startsWith("rascal_portal_oauth="));
+      const oauth = headerList(login.headers["set-cookie"]).find((cookie) => cookie.startsWith("stream_cleric_portal_oauth="));
       expect(oauth).toContain(state);
       expect(oauth).toContain("HttpOnly");
 
@@ -326,7 +326,7 @@ describe("bot portal", () => {
 
       const callback = await rawRequest(started.port, {
         path: `/portal/callback?code=abc&state=${state}`,
-        headers: { Host: host, Cookie: `rascal_portal_oauth=${state}` },
+        headers: { Host: host, Cookie: `stream_cleric_portal_oauth=${state}` },
       });
       expect(callback.status).toBe(302);
       expect(callback.body).not.toContain("portal-test-secret-value");
@@ -334,7 +334,7 @@ describe("bot portal", () => {
       const tokenCall = calls.find((call) => call.url === "https://id.twitch.tv/oauth2/token");
       expect(tokenCall?.body).toContain("client_secret=portal-test-secret-value");
       expect(tokenCall?.body).toContain("code_verifier=");
-      const session = headerList(callback.headers["set-cookie"]).find((cookie) => cookie.startsWith("rascal_portal="));
+      const session = headerList(callback.headers["set-cookie"]).find((cookie) => cookie.startsWith("stream_cleric_portal="));
       expect(session).toContain("HttpOnly");
       expect(session).not.toContain("examplechannel");
       expect(session).not.toContain("portal-test-secret-value");
@@ -350,8 +350,8 @@ describe("bot portal", () => {
       expect(expired.status).toBe(401);
     } finally {
       await started.close();
-      if (previous === undefined) delete process.env.RASCAL_TWITCH_CLIENT_SECRET;
-      else process.env.RASCAL_TWITCH_CLIENT_SECRET = previous;
+      if (previous === undefined) delete process.env.STREAMCLERIC_TWITCH_CLIENT_SECRET;
+      else process.env.STREAMCLERIC_TWITCH_CLIENT_SECRET = previous;
       if (previousPlain === undefined) delete process.env.TWITCH_CLIENT_SECRET;
       else process.env.TWITCH_CLIENT_SECRET = previousPlain;
     }
@@ -364,7 +364,7 @@ describe("bot portal", () => {
       if (url.includes("helix/users")) return Response.json({ data: [{ id: "42", login: "examplechannel" }] });
       return new Response("no", { status: 404 });
     };
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-logout-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-logout-"));
     const service = new BotService(new BotStore(dir), { clientId: () => "client-id-test", fetchImpl, log: () => {} });
     service.setIdentity({ channelLogin: "examplechannel", broadcasterId: "42" });
     const started = await startHttp(service, { host: "127.0.0.1", port: 0, clientId: () => "client-id-test", fetchImpl });
@@ -374,13 +374,13 @@ describe("bot portal", () => {
       const state = new URL(String(login.headers.location)).searchParams.get("state") ?? "";
       const callback = await rawRequest(started.port, {
         path: `/portal/callback?code=abc&state=${state}`,
-        headers: { Host: host, Cookie: `rascal_portal_oauth=${state}` },
+        headers: { Host: host, Cookie: `stream_cleric_portal_oauth=${state}` },
       });
-      const cookie = headerList(callback.headers["set-cookie"]).find((item) => item.startsWith("rascal_portal="))?.split(";")[0] ?? "";
+      const cookie = headerList(callback.headers["set-cookie"]).find((item) => item.startsWith("stream_cleric_portal="))?.split(";")[0] ?? "";
       expect((await rawRequest(started.port, { path: "/portal/api/state", headers: { Host: host, Cookie: cookie } })).status).toBe(200);
       expect((await rawRequest(started.port, { method: "POST", path: "/portal/logout", headers: { Host: host, Cookie: cookie } })).status).toBe(302);
       expect((await rawRequest(started.port, { path: "/portal/api/state", headers: { Host: host, Cookie: cookie } })).status).toBe(401);
-      const forged = await rawRequest(started.port, { path: "/portal/api/state", headers: { Host: host, Cookie: "rascal_portal=aaaaaaaa.bbbbbbbb" } });
+      const forged = await rawRequest(started.port, { path: "/portal/api/state", headers: { Host: host, Cookie: "stream_cleric_portal=aaaaaaaa.bbbbbbbb" } });
       expect(forged.status).toBe(401);
     } finally {
       await started.close();
@@ -477,7 +477,7 @@ describe("token files and the container", () => {
   });
 
   it("tightens data files without following a symlink, and drops root before the bot", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-data-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-data-"));
     const file = path.join(dir, "bot-tokens.json");
     fs.writeFileSync(file, "{}\n");
     if (process.platform !== "win32") fs.chmodSync(file, 0o644);

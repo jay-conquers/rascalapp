@@ -121,7 +121,7 @@ describe("timer schedules", () => {
 
 describe("timer editing", () => {
   it("updates interval and messages on an existing timer and restarts that countdown", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-timer-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-timer-"));
     const service = new BotService(new BotStore(dir), { clientId: () => "", log: () => {} });
     service.saveTimer({ name: "plug", message: "one", intervalSec: 600, minChatLines: 5, enabled: true });
     const created = service.snapshot(0).timers[0];
@@ -201,7 +201,7 @@ describe("streamelements import", () => {
   });
 
   it("reads a pasted jwt once, does not store it, and does not log it", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-se-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-se-"));
     const store = new BotStore(dir);
     const secret = "jwt-TESTSECRET-not-real";
     const payload = Buffer.from(JSON.stringify({ channel: "a".repeat(24) })).toString("base64url");
@@ -233,7 +233,7 @@ describe("streamelements import", () => {
   });
 
   it("does not reuse or store a jwt on a later import", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-se-again-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-se-again-"));
     const store = new BotStore(dir);
     const secret = "jwt-TESTSECRET-not-real";
     const replacement = "jwt-REPLACEMENT-not-real";

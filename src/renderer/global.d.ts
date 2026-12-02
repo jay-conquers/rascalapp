@@ -1,8 +1,8 @@
-import type { RascalApi } from "../shared/api";
+import type { StreamClericApi } from "../shared/api";
 
 declare global {
   interface Window {
-    streamCleric?: RascalApi;
+    streamCleric?: StreamClericApi;
   }
 }
 

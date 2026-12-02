@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { configDir } from "../../src/shared/paths.ts";
+import { readBrandEnv } from "../../src/shared/brand.ts";
+import { migrateLegacyHome } from "../../src/shared/migrate-home.ts";
+import { configDir, currentPathHost } from "../../src/shared/paths.ts";
 import { TOKEN_UPLOAD_WARNING, assertRemoteOrigin, tokenModeWarning } from "./token-upload.ts";
 
 const args = process.argv.slice(2);
@@ -8,12 +10,20 @@ const dirFlag = args.indexOf("--dir");
 const urlFlag = args.indexOf("--url");
 const withTokens = args.includes("--with-tokens");
 const withSe = args.includes("--with-se");
+if (dirFlag < 0) {
+  try {
+    migrateLegacyHome(currentPathHost());
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : "Could not copy an existing folder into the new location. The previous folder was left as it was.");
+    process.exit(1);
+  }
+}
 const dir = dirFlag >= 0 ? args[dirFlag + 1] : configDir();
 const rawOrigin = urlFlag >= 0 ? args[urlFlag + 1] : "";
-const token = process.env.RASCAL_BOT_API_KEY || "";
+const token = readBrandEnv("BOT_API_KEY") || "";
 
 if (!rawOrigin || !token) {
-  console.error("Usage: RASCAL_BOT_API_KEY=... node deploy/fly/push-config.mjs --url https://rascal.fly.dev [--dir <config dir>] [--with-tokens] [--with-se]");
+  console.error("Usage: STREAMCLERIC_BOT_API_KEY=... node deploy/fly/push-config.mjs --url https://stream-cleric.fly.dev [--dir <config dir>] [--with-tokens] [--with-se]");
   process.exit(1);
 }
 

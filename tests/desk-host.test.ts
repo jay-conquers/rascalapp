@@ -11,7 +11,7 @@ import { buildChimeWav } from "../src/shared/chat-alert";
 
 describe("one desk does not share another desk's memory", () => {
   it("keeps file notices on the guard that read the file", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-guard-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-guard-"));
     const file = path.join(dir, "settings.json");
     fs.writeFileSync(file, "{");
     const first = new ConfigGuard();

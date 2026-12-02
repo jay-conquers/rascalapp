@@ -3,7 +3,7 @@
  * The desk runner is the only runtime caller. It posts chat through the bot.
  */
 
-import { brand } from "./brand";
+import { brand, readBrandEnvFlag } from "./brand";
 import { checkHookUrl } from "./hook-url";
 import { sanitizeOutputDeviceId } from "./audio-output";
 import { alertClipKind } from "./alert-media";
@@ -362,7 +362,7 @@ function placeholderValues(event: StreamEvent): Record<(typeof PLACEHOLDERS)[num
 }
 
 function privateHookHttp(): boolean {
-  return typeof process !== "undefined" && process.env.RASCAL_HOOK_PRIVATE_HTTP === "1";
+  return typeof process !== "undefined" && readBrandEnvFlag("HOOK_PRIVATE_HTTP");
 }
 
 export function actorKey(event: StreamEvent): string {

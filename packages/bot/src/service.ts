@@ -113,7 +113,7 @@ export class BotService extends BotChat {
     };
   }
 
-  /** Names and ids Rascal posts as, so a message chime can ignore them. */
+  /** Names and ids Stream Cleric posts as, so a message chime can ignore them. */
 
   alertPosters(): { selfNames: string[]; selfIds: string[]; botNames: string[]; botIds: string[] } {
     const selfNames: string[] = [];

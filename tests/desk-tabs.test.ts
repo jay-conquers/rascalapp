@@ -31,7 +31,7 @@ const YOUTUBE_ONLY: PlatformSelection = { confirmed: true, enabled: ["youtube"] 
 const TWITCH_ONLY: PlatformSelection = { confirmed: true, enabled: ["twitch"] };
 
 function tempDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "rascal-tabs-"));
+  return fs.mkdtempSync(path.join(os.tmpdir(), "cleric-tabs-"));
 }
 
 function writeJson(dir: string, name: string, value: unknown): void {

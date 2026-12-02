@@ -9,7 +9,7 @@ export const TWITCH_MESSAGE_MAX = 500;
 
 /**
  * YouTube's public Innertube key from the youtube.com web client.
- * It is not a Rascal credential and it is not a user's Google key. The live
+ * It is not a Stream Cleric credential and it is not a user's Google key. The live
  * chat page normally includes its own copy; this is only the fallback when
  * that copy is missing. The same value ships in YouTube's public JavaScript.
  * It cannot read a Google account. Quota for it belongs to Google, not the streamer.

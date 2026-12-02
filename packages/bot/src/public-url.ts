@@ -4,7 +4,8 @@ import { YOUTUBE_OAUTH_PATH, youtubeRedirectUri } from "../../../src/shared/plat
 /**
  * The origin browsers and the desktop app use.
  * PUBLIC_BASE_URL is the name in the self-host example.
- * RASCAL_PUBLIC_BASE_URL and RASCAL_BOT_PUBLIC_URL are the same setting.
+ * STREAMCLERIC_PUBLIC_BASE_URL and STREAMCLERIC_BOT_PUBLIC_URL are the same setting.
+ * The previous prefix is still accepted when the new name is unset.
  */
 export function readConfiguredPublicBase(env: NodeJS.ProcessEnv = process.env): string {
   const raw = env.PUBLIC_BASE_URL || readBrandEnv("PUBLIC_BASE_URL") || readBrandEnv("BOT_PUBLIC_URL") || "";

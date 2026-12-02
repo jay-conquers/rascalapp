@@ -38,7 +38,7 @@ describe("youtube send checkbox", () => {
   });
 
   it("keeps the YouTube check available until the desk has a force-ssl account", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-yt-send-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-yt-send-"));
     const desk = youtubeDesk(dir);
     const blocked = desk.sendReadiness();
     expect(blocked.canSend).toBe(false);
@@ -55,7 +55,7 @@ describe("youtube send checkbox", () => {
 
 describe("desk youtube send", () => {
   it("uses the current video's active chat instead of a stale upcoming broadcast", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-yt-insert-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-yt-insert-"));
     const posts: { url: string; body: string }[] = [];
     const fetchImpl: typeof fetch = async (input, init) => {
       const url = String(input);
@@ -109,7 +109,7 @@ describe("desk youtube send", () => {
   });
 
   it("drops a cached chat id after YouTube returns 400 and posts to the fresh active chat", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-yt-retry-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-yt-retry-"));
     let videos = 0;
     const posted: string[] = [];
     const fetchImpl: typeof fetch = async (input, init) => {

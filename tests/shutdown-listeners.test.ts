@@ -10,7 +10,7 @@ import type { AppEvent, WithoutSeq } from "../src/shared/types";
 
 describe("listeners released on stop", () => {
   it("drops overlay text after the redeem engine stops", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-redeem-stop-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-redeem-stop-"));
     const textListeners = new Set<(text: string) => void>();
     const events: WithoutSeq<AppEvent>[] = [];
     const ctx = {
@@ -60,7 +60,7 @@ describe("listeners released on stop", () => {
   });
 
   it("drops the bot auth listener when the bot stage stops", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-bot-stop-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "stream-cleric-bot-stop-"));
     fs.writeFileSync(
       path.join(dir, "bot-link.json"),
       JSON.stringify({ mode: "server", serverUrl: "https://bot.example", adminToken: "0123456789abcdef" }),

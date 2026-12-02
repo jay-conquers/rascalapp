@@ -184,7 +184,7 @@ function parseContentDetails(row: Record<string, unknown> | null): YoutubeBroadc
 /**
  * liveBroadcasts.update accepts `youtube` or `youtube.force-ssl`.
  * An empty scope list is an older saved login that did not record scopes.
- * The login Rascal requests is already `youtube.force-ssl`, so an empty list
+ * The login Stream Cleric requests is already `youtube.force-ssl`, so an empty list
  * is not treated as missing and the existing token is left in place.
  */
 export function youtubeBroadcastScopeMissing(scopes: readonly string[]): boolean {

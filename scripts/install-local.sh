@@ -12,9 +12,9 @@ mkdir -p "$HOME/Applications" \
   "$HOME/.local/share/applications" \
   "$HOME/.local/share/icons/hicolor/256x256/apps"
 install -m 0755 "$APPIMAGE" "$HOME/Applications/StreamCleric.AppImage"
-install -m 0644 "$ROOT/build/icons/256x256.png" "$HOME/.local/share/icons/hicolor/256x256/apps/rascal.png"
+install -m 0644 "$ROOT/build/icons/256x256.png" "$HOME/.local/share/icons/hicolor/256x256/apps/stream-cleric.png"
 
-cat > "$HOME/.local/share/applications/rascal.desktop" <<EOF
+cat > "$HOME/.local/share/applications/stream-cleric.desktop" <<EOF
 [Desktop Entry]
 Version=1.0
 Type=Application
@@ -22,22 +22,25 @@ Name=Stream Cleric
 GenericName=Stream desk
 Comment=Twitch, YouTube, and Kick chat and stream info
 Exec=$HOME/Applications/StreamCleric.AppImage --ozone-platform-hint=auto %U
-Icon=$HOME/.local/share/icons/hicolor/256x256/apps/rascal.png
+Icon=$HOME/.local/share/icons/hicolor/256x256/apps/stream-cleric.png
 Terminal=false
 Categories=AudioVideo;Network;
-StartupWMClass=rascal
+StartupWMClass=stream-cleric
 Keywords=twitch;youtube;kick;chat;stream;
 StartupNotify=true
 EOF
 
-chmod 0644 "$HOME/.local/share/applications/rascal.desktop"
+chmod 0644 "$HOME/.local/share/applications/stream-cleric.desktop"
+# Drop the launcher this script used to install under the previous name.
+rm -f "$HOME/.local/share/applications/rascal.desktop" \
+  "$HOME/.local/share/icons/hicolor/256x256/apps/rascal.png"
 update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
 
 echo "Installed:"
 echo "  $HOME/Applications/StreamCleric.AppImage"
-echo "  $HOME/.local/share/applications/rascal.desktop"
+echo "  $HOME/.local/share/applications/stream-cleric.desktop"
 echo "Stream Cleric should show up in the Hyprland launcher. If it does not, restart the launcher."
-echo "The desktop file stays rascal.desktop so this replaces the previous launcher entry."
+echo "A previous rascal.desktop launcher from this script is removed."
 echo "The old Ember launcher entry is left in place. Remove ~/.local/share/applications/ember.desktop if it still appears."
 echo "If the AppImage refuses to start, install fuse2 or run:"
 echo "  APPIMAGE_EXTRACT_AND_RUN=1 $HOME/Applications/StreamCleric.AppImage"

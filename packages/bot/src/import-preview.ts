@@ -4,7 +4,7 @@ import { importStreamElements } from "./se.ts";
 import { explainFirebotImport, type ImportedMapping } from "../../../src/shared/redeems.ts";
 import { jsonObject } from "../../../src/shared/record.ts";
 
-export type ImportSource = "nightbot" | "streamelements" | "firebot" | "rascal" | "twitch" | "mixed" | "none";
+export type ImportSource = "nightbot" | "streamelements" | "firebot" | "stream-cleric" | "twitch" | "mixed" | "none";
 
 export interface TwitchRewardDraft {
   id: string;
@@ -129,8 +129,8 @@ function previewValue(payload: unknown): ImportPreview {
   const timers: BotTimer[] = [];
   let nightbotCommands = 0;
   let nightbotTimers = 0;
-  let rascalCommands = 0;
-  let rascalTimers = 0;
+  let streamClericCommands = 0;
+  let streamClericTimers = 0;
 
   for (const value of commandRows) {
     const row = jsonObject(value);
@@ -160,7 +160,7 @@ function previewValue(payload: unknown): ImportPreview {
       seCommands.push(row);
       continue;
     }
-    if (isRascalCommand(row)) {
+    if (isStreamClericCommand(row)) {
       const mapped = normalizeCommand(row);
       if (!mapped?.response.trim()) {
         pushSkip(skipped, `Command ${labelName(row)} has no response.`);
@@ -171,7 +171,7 @@ function previewValue(payload: unknown): ImportPreview {
         continue;
       }
       commands.push(mapped);
-      rascalCommands += 1;
+      streamClericCommands += 1;
       continue;
     }
     pushSkip(skipped, `Skipped ${labelName(row)} because it had no message to copy.`);
@@ -198,7 +198,7 @@ function previewValue(payload: unknown): ImportPreview {
       seTimers.push(row);
       continue;
     }
-    if (isRascalTimer(row)) {
+    if (isStreamClericTimer(row)) {
       const mapped = normalizeTimer(row);
       if (!mapped) {
         pushSkip(skipped, `Timer ${labelName(row)} has no message.`);
@@ -209,7 +209,7 @@ function previewValue(payload: unknown): ImportPreview {
         continue;
       }
       timers.push(mapped);
-      rascalTimers += 1;
+      streamClericTimers += 1;
       continue;
     }
   }
@@ -249,7 +249,7 @@ function previewValue(payload: unknown): ImportPreview {
   if (twitchRewards.length > 0) kinds.add("twitch");
   if (nightbotCommands > 0 || nightbotTimers > 0) kinds.add("nightbot");
   if (seCommands.length > 0 || seTimers.length > 0) kinds.add("streamelements");
-  if (rascalCommands > 0 || rascalTimers > 0) kinds.add("rascal");
+  if (streamClericCommands > 0 || streamClericTimers > 0) kinds.add("stream-cleric");
   const source: ImportSource = kinds.size === 0 ? "none" : kinds.size === 1 ? [...kinds][0]! : "mixed";
   if (source === "none") note("That JSON did not contain commands, timers, or rewards.");
   return { source, commands, timers, effects, twitchRewards, skipped, notes, needsReconnect: false };
@@ -345,7 +345,7 @@ function isSeCommand(row: Record<string, unknown>): boolean {
   );
 }
 
-function isRascalCommand(row: Record<string, unknown>): boolean {
+function isStreamClericCommand(row: Record<string, unknown>): boolean {
   return typeof row.name === "string" && typeof row.response === "string";
 }
 
@@ -357,7 +357,7 @@ function isSeTimer(row: Record<string, unknown>): boolean {
   return jsonObject(row.online) !== null || jsonObject(row.offline) !== null || typeof row.onlineInterval === "number" || typeof row.chatLines === "number";
 }
 
-function isRascalTimer(row: Record<string, unknown>): boolean {
+function isStreamClericTimer(row: Record<string, unknown>): boolean {
   return typeof row.intervalSec === "number" && (typeof row.message === "string" || Array.isArray(row.messages));
 }
 

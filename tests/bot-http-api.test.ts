@@ -104,7 +104,7 @@ describe("bot http api", () => {
     for (const pathname of ["/healthz", "/health"]) {
       const reply = await call(port, { path: pathname });
       expect(reply.status).toBe(200);
-      expect(reply.json).toEqual({ ok: true, service: "rascal-bot" });
+      expect(reply.json).toEqual({ ok: true, service: "stream-cleric-bot" });
       expect(reply.headers["cache-control"]).toBe("no-store");
     }
   });
@@ -196,10 +196,10 @@ describe("bot http api", () => {
     expect(done.status).toBe(200);
     expect(done.text).toContain("YouTube is connected. You can close this window.");
     await until(() => fs.existsSync(path.join(dir, "bot-youtube-tokens.json")), "youtube tokens");
-    expect(readJson(dir, "bot-youtube-tokens.json")).toMatchObject({ channelId: YT_BOT_CHANNEL, title: "Rascal Bot", refreshToken: "yt-refresh-NEW", clientId: "web.apps.googleusercontent.com" });
+    expect(readJson(dir, "bot-youtube-tokens.json")).toMatchObject({ channelId: YT_BOT_CHANNEL, title: "Cleric Bot", refreshToken: "yt-refresh-NEW", clientId: "web.apps.googleusercontent.com" });
     const after = await call(port, { path: "/api/state", headers: auth });
     expect(after.json).toMatchObject({ youtubeLogin: null });
-    expect(after.json.platforms[1]).toMatchObject({ separateAccount: "Rascal Bot" });
+    expect(after.json.platforms[1]).toMatchObject({ separateAccount: "Cleric Bot" });
     expect((await call(port, { method: "POST", path: "/api/youtube/logout", headers: auth })).json.platforms[1].separateAccount).toBeNull();
     const again = await call(port, { method: "POST", path: "/api/youtube/login", headers: auth });
     expect(again.json.youtubeLogin).not.toBeNull();
@@ -235,7 +235,7 @@ describe("mod portal", () => {
     });
     const state = authorize.searchParams.get("state") ?? "";
     const oauth = String(login.headers["set-cookie"]?.[0] ?? "");
-    expect(oauth.startsWith(`rascal_portal_oauth=${state}`)).toBe(true);
+    expect(oauth.startsWith(`stream_cleric_portal_oauth=${state}`)).toBe(true);
     expect(oauth).toContain("HttpOnly");
     expect(await call(port, { path: `/portal/callback?code=c&state=${state}`, host: "evil.example" })).toMatchObject({
       status: 400,
@@ -250,7 +250,7 @@ describe("mod portal", () => {
     expect(await call(port, { path: `/portal/callback?code=c&state=${state}` })).toMatchObject({ status: 400, json: { error: "That login expired. Start again." } });
     expect(ok.headers.location).toBe("/portal");
     const cookie = String(ok.headers["set-cookie"]?.[0] ?? "");
-    expect(cookie).toMatch(/^rascal_portal=[^;]+; HttpOnly; SameSite=Lax; Path=\/; Max-Age=43200$/);
+    expect(cookie).toMatch(/^stream_cleric_portal=[^;]+; HttpOnly; SameSite=Lax; Path=\/; Max-Age=43200$/);
     const exchange = sent("id.twitch.tv/oauth2/token").at(-1);
     expect(new URLSearchParams(exchange?.body).get("code_verifier")).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(new URLSearchParams(exchange?.body).has("client_secret")).toBe(false);
@@ -275,7 +275,7 @@ describe("mod portal", () => {
     expect((await call(port, { path: "/portal/api/state", headers: { Cookie: `${session.Cookie}x` } })).status).toBe(401);
     const out = await call(port, { method: "POST", path: "/portal/logout", headers: session });
     expect(out.status).toBe(302);
-    expect(String(out.headers["set-cookie"]?.[0])).toBe("rascal_portal=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0");
+    expect(String(out.headers["set-cookie"]?.[0])).toBe("stream_cleric_portal=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0");
   });
 
   it("lets the channel owner and the admin token use owner routes", async () => {
@@ -300,7 +300,7 @@ describe("mod portal", () => {
     servers.push(first);
     const cookie = await portalCookie(first.port);
     const saved = fs.readFileSync(sessionFile, "utf8");
-    const id = cookie.slice("rascal_portal=".length).split(".")[0] ?? "";
+    const id = cookie.slice("stream_cleric_portal=".length).split(".")[0] ?? "";
     expect(id.length).toBeGreaterThan(20);
     expect(saved).not.toContain(id);
     expect(saved).toContain('"role": "moderator"');

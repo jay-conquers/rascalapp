@@ -24,7 +24,7 @@ describe("appearance", () => {
   });
 
   it("keeps a saved choice and ignores a value that is not one of the three", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rascal-appearance-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-appearance-"));
     const store = new SettingsStore(dir);
     expect(store.load().appearance).toBe("dark");
     expect(store.update({ appearance: "system" }).appearance).toBe("system");

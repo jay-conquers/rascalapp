@@ -301,7 +301,7 @@ def main() -> None:
         destination = ICON_DIR / f"{size}x{size}.png"
         write_png(destination, size, rgba)
         print(destination)
-    packaging = ROOT / "packaging" / "rascal.png"
+    packaging = ROOT / "packaging" / "stream-cleric.png"
     write_png(packaging, 256, rendered[256])
     print(packaging)
     write_png(ROOT / "build" / "icon.png", 256, rendered[256])
