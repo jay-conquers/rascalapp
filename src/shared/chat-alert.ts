@@ -88,9 +88,24 @@ export function sniffAudio(bytes: Uint8Array): string | null {
   if (head === "RIFF" && ascii(bytes, 8, 12) === "WAVE") return "audio/wav";
   if (head === "OggS") return "audio/ogg";
   if (head === "fLaC") return "audio/flac";
-  if (head === "ID3" || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)) return "audio/mpeg";
+  if (isId3v2(bytes) || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)) return "audio/mpeg";
   if (ascii(bytes, 4, 8) === "ftyp") return "audio/mp4";
   return null;
+}
+
+/**
+ * ID3v2 at the start of an MP3. The fourth byte is the version, so the header is
+ * "ID3" plus that byte, not the four characters "ID3".
+ */
+function isId3v2(bytes: Uint8Array): boolean {
+  if (ascii(bytes, 0, 3) !== "ID3") return false;
+  const major = bytes[3] ?? 0;
+  const revision = bytes[4] ?? 0xff;
+  if (major < 2 || major > 4 || revision === 0xff) return false;
+  for (let i = 6; i < 10; i++) {
+    if (((bytes[i] ?? 0x80) & 0x80) !== 0) return false;
+  }
+  return true;
 }
 
 /**
