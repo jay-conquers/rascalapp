@@ -5,6 +5,7 @@ import { CheckRow } from "./CheckRow";
 import { overlayLinks } from "../../shared/overlay-address";
 import {
   DEFAULT_VIDEO_PLACEMENT,
+  MAX_SOUND_FILES,
   PLACEMENT_PRESETS,
   placementBox,
   type PlacementPreset,
@@ -101,7 +102,11 @@ export function RedeemsView({
                   <span>
                     {item.cost > 0 ? `${item.cost} pts` : "Not on Twitch yet"}
                     {item.manageable ? ` · ${brand.displayName}` : ""}
-                    {item.mapping.action !== "none" ? ` · ${item.mapping.action}` : ""}
+                    {item.mapping.action === "sound" && (item.mapping.filePaths?.length ?? 0) > 1
+                      ? ` · ${item.mapping.filePaths?.length} sounds`
+                      : item.mapping.action !== "none"
+                        ? ` · ${item.mapping.action}`
+                        : ""}
                   </span>
                 </button>
               </li>
@@ -182,7 +187,14 @@ function RewardEditor({
         Action
         <select
           value={mapping.action}
-          onChange={(event) => setMapping({ ...mapping, action: event.target.value as RedeemMapping["action"] })}
+          onChange={(event) => {
+            const action = event.target.value as RedeemMapping["action"];
+            setMapping({
+              ...mapping,
+              action,
+              ...(action === "sound" ? {} : { filePaths: [] }),
+            });
+          }}
         >
           <option value="none">None</option>
           <option value="video">Play video</option>
@@ -192,13 +204,20 @@ function RewardEditor({
       </label>
       {mapping.action === "tts" ? (
         <p className="form-note">The viewer's text input is read aloud. The reward needs a text field on Twitch.</p>
+      ) : mapping.action === "sound" ? (
+        <SoundFileFields
+          mapping={mapping}
+          soundFolder={soundFolder}
+          onChange={setMapping}
+          onError={setError}
+        />
       ) : (
       <label>
         File
         <span className="file-row">
           <input
             value={mapping.filePath}
-            placeholder={mapping.action === "sound" ? soundFolder : "Choose a file"}
+            placeholder="Choose a file"
             onChange={(event) => setMapping({ ...mapping, filePath: event.target.value })}
           />
           {allows(api()?.capabilities, "filePicker") ? (
@@ -207,9 +226,9 @@ function RewardEditor({
               className="ghost"
               onClick={() => {
                 void api()
-                  ?.pickMediaFile(mapping.action === "sound" ? "sound" : "video")
+                  ?.pickMediaFile("video")
                   .then((file) => {
-                    if (file) setMapping((current) => ({ ...current, filePath: file }));
+                    if (file) setMapping((current) => ({ ...current, filePath: file, filePaths: [] }));
                   })
                   .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not open a file."));
               }}
@@ -324,6 +343,101 @@ function RewardEditor({
       </button>
     </form>
   );
+}
+
+function SoundFileFields({
+  mapping,
+  soundFolder,
+  onChange,
+  onError,
+}: {
+  mapping: RedeemMapping;
+  soundFolder: string;
+  onChange: (mapping: RedeemMapping) => void;
+  onError: (message: string) => void;
+}) {
+  const rows = soundRows(mapping);
+  const update = (next: string[]) => onChange(withSoundRows(mapping, next));
+  return (
+    <div className="sound-files" data-testid="sound-files">
+      <span>Sounds</span>
+      <p className="form-note">Each redeem plays one of these at random.</p>
+      {rows.map((file, index) => (
+        <span className="file-row" key={index}>
+          <input
+            value={file}
+            aria-label={`Sound ${index + 1}`}
+            placeholder={soundFolder}
+            onChange={(event) => {
+              const next = rows.slice();
+              next[index] = event.target.value;
+              update(next);
+            }}
+          />
+          {allows(api()?.capabilities, "filePicker") ? (
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                void api()
+                  ?.pickMediaFile("sound")
+                  .then((picked) => {
+                    if (!picked) return;
+                    const next = rows.slice();
+                    next[index] = picked;
+                    update(next);
+                  })
+                  .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not open a file."));
+              }}
+            >
+              Browse
+            </button>
+          ) : null}
+          {rows.length > 1 ? (
+            <button
+              type="button"
+              className="ghost"
+              aria-label={`Remove sound ${index + 1}`}
+              onClick={() => update(rows.filter((_, item) => item !== index))}
+            >
+              Remove
+            </button>
+          ) : null}
+        </span>
+      ))}
+      <div className="sound-file-actions">
+        <button
+          type="button"
+          className="ghost"
+          data-testid="add-sound"
+          disabled={rows.length >= MAX_SOUND_FILES}
+          onClick={() => update([...rows, ""])}
+        >
+          Add sound
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Rows shown in the editor. A saved single file has no `filePaths`. */
+function soundRows(mapping: RedeemMapping): string[] {
+  if (mapping.filePaths && mapping.filePaths.length > 0) return [...mapping.filePaths];
+  return [mapping.filePath];
+}
+
+/**
+ * Keep every row, including a blank one the user just added.
+ * `filePaths: []` clears a saved pool so Test does not keep playing removed files.
+ */
+function withSoundRows(mapping: RedeemMapping, rows: string[]): RedeemMapping {
+  const next = rows.length > 0 ? rows : [""];
+  const first = next.map((row) => row.trim()).find((row) => row.length > 0) ?? "";
+  return {
+    ...mapping,
+    filePath: next.length === 1 ? (next[0] ?? "") : first,
+    filePaths: next.length > 1 ? next : [],
+  };
 }
 
 const DELETE_APP_ONLY = "This deletes the redeem from the app only, not from Twitch or the platform it came from.";

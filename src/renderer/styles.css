@@ -830,6 +830,12 @@ code {
 .reward-editor select, .reward-editor input[type="range"] { width: 100%; }
 .file-row { display: flex; gap: 8px; align-items: center; }
 .file-row input { flex: 1; }
+.file-row button { flex: none; }
+.sound-files { display: grid; gap: 8px; }
+.sound-files .form-note { margin: 0; }
+.sound-files .file-row { flex-wrap: wrap; }
+.sound-files .file-row input { min-width: 12rem; }
+.sound-file-actions { display: flex; }
 .check-row {
   display: flex;
   flex-direction: row;

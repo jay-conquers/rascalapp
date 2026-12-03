@@ -49,11 +49,88 @@ export interface RedeemMapping {
   rewardId: string;
   title: string;
   action: RedeemAction;
+  /** First sound, or the only video. Older builds read this and ignore `filePaths`. */
   filePath: string;
+  /**
+   * Sound files, in order, including `filePath`.
+   * Omitted when the redeem has one file or none, so an older redeems.json stays the same.
+   * Each redeem and each Test picks one file that is on disk.
+   */
+  filePaths?: string[];
   volume: number;
   maxDurationMs: number | null;
   enabled: boolean;
   placement?: VideoPlacement;
+}
+
+/** A sound redeem keeps at most this many files. */
+export const MAX_SOUND_FILES = 32;
+
+/**
+ * Files a redeem can play. A sound redeem uses the pool. Anything else uses `filePath` alone,
+ * even if a pool was left on the mapping.
+ */
+export function redeemSoundFiles(mapping: Pick<RedeemMapping, "action" | "filePath" | "filePaths">): string[] {
+  if (mapping.action !== "sound") return mapping.filePath ? [mapping.filePath] : [];
+  return collectSoundFiles(mapping.filePath, mapping.filePaths);
+}
+
+/**
+ * Sound paths in play order. Blank and repeated paths are dropped.
+ * A `filePath` that is not already in the list is inserted first, so an older file still plays.
+ */
+export function collectSoundFiles(filePath: string, filePaths: readonly unknown[] | undefined): string[] {
+  const files: string[] = [];
+  const add = (value: unknown, atStart = false) => {
+    if (typeof value !== "string") return;
+    const trimmed = value.trim();
+    if (!trimmed || files.includes(trimmed)) return;
+    if (atStart) files.unshift(trimmed);
+    else files.push(trimmed);
+    if (files.length > MAX_SOUND_FILES) files.pop();
+  };
+  if (filePaths) for (const item of filePaths) add(item);
+  add(filePath, true);
+  return files;
+}
+
+/**
+ * One existing file, chosen on this call. Missing files are skipped.
+ * `random` is in the same range as `Math.random`. Returns null when none exist.
+ */
+export function chooseSoundFile(
+  files: readonly string[],
+  exists: (filePath: string) => boolean,
+  random: () => number = Math.random,
+): string | null {
+  const playable: string[] = [];
+  for (const file of files) {
+    if (!file || playable.includes(file)) continue;
+    if (!pathExists(file, exists)) continue;
+    playable.push(file);
+  }
+  if (playable.length === 0) return null;
+  const roll = Number(random());
+  const scaled = Number.isFinite(roll) ? roll : 0;
+  const index = Math.min(playable.length - 1, Math.max(0, Math.floor(scaled * playable.length)));
+  return playable[index] ?? null;
+}
+
+/** First file that exists, in list order. A missing chosen file falls back to this. */
+export function firstExistingSound(files: readonly string[], exists: (filePath: string) => boolean): string | null {
+  for (const file of files) {
+    if (!file) continue;
+    if (pathExists(file, exists)) return file;
+  }
+  return null;
+}
+
+function pathExists(filePath: string, exists: (filePath: string) => boolean): boolean {
+  try {
+    return exists(filePath);
+  } catch {
+    return false;
+  }
 }
 
 export interface AlertView {

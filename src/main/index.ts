@@ -535,6 +535,7 @@ function asMapping(value: unknown): RedeemMapping {
     title: row.title,
     action,
     filePath: typeof row.filePath === "string" ? row.filePath : "",
+    ...(Array.isArray(row.filePaths) ? { filePaths: row.filePaths.filter((item): item is string => typeof item === "string") } : {}),
     volume: typeof row.volume === "number" ? row.volume : 100,
     maxDurationMs: typeof row.maxDurationMs === "number" ? row.maxDurationMs : null,
     enabled: row.enabled !== false,
