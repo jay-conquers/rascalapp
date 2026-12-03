@@ -3,6 +3,7 @@ import type { ServerResponse } from "node:http";
 import { isSafeSoundPath } from "../../shared/chat-alert";
 import { defaultConfigGuard, type ConfigGuard } from "../../shared/config-guard";
 import {
+  ALERTS_SOCKET,
   clampSoundVolume,
   defaultSoundTimersConfig,
   idleSoundTimersSnapshot,
@@ -12,8 +13,6 @@ import {
   soundTimerFromInput,
   SoundTimerClock,
   SOUND_TIMER_MEDIA,
-  SOUND_TIMER_PAGE,
-  SOUND_TIMER_SOCKET,
   timerCanSchedule,
   timerIssue,
   type SoundTimer,
@@ -22,14 +21,11 @@ import {
   type SoundTimersSnapshot,
   type SoundTimerView,
 } from "../../shared/sound-timers";
-import { sanitizeOutputDeviceId } from "../../shared/audio-output";
 import type { WithoutSeq, AppEvent } from "../../shared/types";
 import { localAlertMedia, type AlertMedia } from "../alert-media";
 import { readChatSoundFile } from "../chat-sound-file";
 import type { Logger } from "../logger";
-import { overlayHelloMessage } from "../redeems/overlay-page";
 import type { OverlayServer } from "../server";
-import { buildSoundTimerPage } from "./page";
 import { readSoundTimers, writeSoundTimers } from "./store";
 
 const MEDIA_ID = /^[a-f0-9]{32}$/;
@@ -52,7 +48,6 @@ export interface SoundTimerEngineDeps {
   server: OverlayServer;
   log: Logger;
   emit: (event: WithoutSeq<AppEvent>) => void;
-  version: string;
   media?: AlertMedia;
   guard?: ConfigGuard;
   random?: () => number;
@@ -60,24 +55,20 @@ export interface SoundTimerEngineDeps {
 }
 
 /**
- * Schedules sound timers and plays them on /ws/sound-timers.
- * Redeem alerts, speech, and the chat chime are not on that socket.
+ * Schedules sound timers. A live play goes to the alerts overlay at this section's volume.
+ * Test plays in the app at that same volume and does not also play on the overlay.
  */
 export class SoundTimerEngine {
   private readonly clock = new SoundTimerClock();
   private readonly held = new Map<string, HeldAudio>();
-  private readonly page: { html: string; hash: string };
   private config: SoundTimersConfig = defaultSoundTimersConfig();
   private refused = false;
   private message = "";
   private epoch = 0;
   private pending: ReturnType<typeof setTimeout> | null = null;
   private started = false;
-  private removeOpen: (() => void) | null = null;
-  private removeClose: (() => void) | null = null;
 
   constructor(private readonly deps: SoundTimerEngineDeps) {
-    this.page = buildSoundTimerPage(deps.version);
     const disk = readSoundTimers(deps.dir, deps.guard ?? defaultConfigGuard);
     this.config = disk.config;
     this.refused = disk.refused;
@@ -87,26 +78,8 @@ export class SoundTimerEngine {
   start(): void {
     if (this.started) return;
     this.started = true;
-    const server = this.deps.server;
-    server.registerRoute("GET", SOUND_TIMER_PAGE, (_req, res) => {
-      const html = this.page.html;
-      res.writeHead(200, {
-        "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "no-store",
-        "Content-Length": Buffer.byteLength(html),
-      });
-      res.end(html);
-    });
-    server.registerPrefix("GET", SOUND_TIMER_MEDIA, (_req, res, url) => {
+    this.deps.server.registerPrefix("GET", SOUND_TIMER_MEDIA, (_req, res, url) => {
       this.writeMedia(res, url.pathname);
-    });
-    this.removeOpen = server.onSocketOpen((pathname, info) => {
-      if (pathname !== SOUND_TIMER_SOCKET) return;
-      server.sendTo(info.id, overlayHelloMessage(this.deps.version, this.page.hash));
-      this.publish();
-    });
-    this.removeClose = server.onSocketClose((pathname) => {
-      if (pathname === SOUND_TIMER_SOCKET) this.publish();
     });
   }
 
@@ -115,10 +88,7 @@ export class SoundTimerEngine {
     this.epoch += 1;
     this.clearPending();
     this.clock.goOffline();
-    this.removeOpen?.();
-    this.removeClose?.();
-    this.removeOpen = null;
-    this.removeClose = null;
+    this.stopOverlay();
   }
 
   /** Confirmed live. A repeat of the same value leaves the current waits alone. */
@@ -128,7 +98,7 @@ export class SoundTimerEngine {
     this.clearPending();
     if (!live) {
       this.clock.goOffline();
-      this.stopOutput();
+      this.stopOverlay();
       this.publish();
       return;
     }
@@ -143,9 +113,8 @@ export class SoundTimerEngine {
     return {
       ...base,
       volume: this.config.volume,
-      outputDeviceId: this.config.outputDeviceId,
-      overlayUrl: port > 0 ? `http://${this.deps.server.host}:${port}${SOUND_TIMER_PAGE}` : "",
-      overlayCount: this.deps.server.clientCount(SOUND_TIMER_SOCKET),
+      overlayUrl: port > 0 ? `http://${this.deps.server.host}:${port}/overlay/alerts` : "",
+      overlayCount: this.deps.server.clientCount(ALERTS_SOCKET),
       live: this.clock.isLive(),
       timers: this.config.timers.map((timer) => this.view(timer)),
       refused: this.refused,
@@ -186,24 +155,21 @@ export class SoundTimerEngine {
     return this.snapshot();
   }
 
-  saveAudio(patch: { volume?: unknown; outputDeviceId?: unknown }): SoundTimersSnapshot {
+  saveAudio(patch: { volume?: unknown }): SoundTimersSnapshot {
     this.assertWritable();
     const volume = patch.volume === undefined ? this.config.volume : clampSoundVolume(patch.volume, this.config.volume);
-    const outputDeviceId = patch.outputDeviceId === undefined
-      ? this.config.outputDeviceId
-      : sanitizeOutputDeviceId(typeof patch.outputDeviceId === "string" ? patch.outputDeviceId : "");
-    this.persist({ ...this.config, volume, outputDeviceId });
+    this.persist({ ...this.config, volume });
     this.publish();
     return this.snapshot();
   }
 
-  /** Plays one file now, on the same path a live timer uses. Does not change the schedule. */
+  /** Plays one file in the app at the timer volume. Does not send it to the overlay. */
   async test(id: string): Promise<void> {
     const timer = this.config.timers.find((item) => item.id === id);
     if (!timer) throw new Error("That timer is gone.");
     const loaded = await this.loadChosen(timer.filePaths);
     if (!loaded) throw new Error("None of these files are on disk.");
-    this.deliver(loaded);
+    this.playInApp(loaded);
   }
 
   private assertWritable(): void {
@@ -269,7 +235,7 @@ export class SoundTimerEngine {
       }
       return;
     }
-    this.deliver(loaded);
+    this.playOnOverlay(loaded);
     this.deps.log.info("sound timer played", { name: timer.name });
   }
 
@@ -307,28 +273,23 @@ export class SoundTimerEngine {
     }
   }
 
-  private deliver(sound: LoadedSound): void {
+  private playOnOverlay(sound: LoadedSound): void {
     const id = this.hold(sound.bytes, sound.mime);
     const volume = clampSoundVolume(this.config.volume);
-    this.deps.server.broadcast({ type: "sound-timer-play", id, volume }, SOUND_TIMER_SOCKET);
-    if (!this.wantsLocal()) return;
+    this.deps.server.broadcast({ type: "sound-timer-play", id, volume }, ALERTS_SOCKET);
+  }
+
+  private playInApp(sound: LoadedSound): void {
     this.deps.emit({
       type: "sound-timer-play",
-      volume,
-      deviceId: this.config.outputDeviceId,
+      volume: clampSoundVolume(this.config.volume),
       mime: sound.mime,
       audioBase64: sound.bytes.toString("base64"),
     });
   }
 
-  private wantsLocal(): boolean {
-    if (sanitizeOutputDeviceId(this.config.outputDeviceId)) return true;
-    return this.deps.server.clientCount(SOUND_TIMER_SOCKET) === 0;
-  }
-
-  private stopOutput(): void {
-    this.deps.server.broadcast({ type: "sound-timer-stop" }, SOUND_TIMER_SOCKET);
-    this.deps.emit({ type: "sound-timer-stop" });
+  private stopOverlay(): void {
+    this.deps.server.broadcast({ type: "sound-timer-stop" }, ALERTS_SOCKET);
   }
 
   private hold(bytes: Buffer, mime: string): string {

@@ -556,13 +556,10 @@ function asSoundTimerInput(value: unknown): SoundTimerInput {
   };
 }
 
-function asSoundTimerAudio(value: unknown): { volume?: number; outputDeviceId?: string } {
+function asSoundTimerAudio(value: unknown): { volume?: number } {
   const row = asRecord(value);
   if (!row) throw new Error("Sound timer audio is incomplete.");
-  return {
-    volume: typeof row.volume === "number" ? row.volume : undefined,
-    outputDeviceId: typeof row.outputDeviceId === "string" ? row.outputDeviceId : undefined,
-  };
+  return { volume: typeof row.volume === "number" ? row.volume : undefined };
 }
 
 function asMapping(value: unknown): RedeemMapping {

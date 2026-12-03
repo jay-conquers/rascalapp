@@ -3,10 +3,7 @@ import { brand } from "../../shared/brand";
 import { MAX_SOUND_FILES } from "../../shared/redeems";
 import { formatMinutes, gapText, parseMinutes, type SoundTimerInput, type SoundTimersSnapshot, type SoundTimerView } from "../../shared/sound-timers";
 import { allows, api } from "../api";
-import { AlertOutputPicker } from "./AlertOutputPicker";
 import { CheckRow } from "./CheckRow";
-
-const AUDIO_HELP = "This device and the volume above are only for Sound Timers. They do not change redeem alerts, speech, or the chat chime.";
 
 export function SoundTimersView({
   state,
@@ -123,11 +120,9 @@ function AudioControls({
   onError: (message: string) => void;
 }) {
   const [volume, setVolume] = useState(Math.round(state.volume * 100));
-  const [deviceId, setDeviceId] = useState(state.outputDeviceId);
   useEffect(() => {
     setVolume(Math.round(state.volume * 100));
-    setDeviceId(state.outputDeviceId);
-  }, [state.volume, state.outputDeviceId]);
+  }, [state.volume]);
   const saveVolume = (next: number): void => {
     if (!Number.isFinite(next) || Math.round(state.volume * 100) === next) return;
     void run(onError, async () => {
@@ -151,19 +146,7 @@ function AudioControls({
           onBlur={(event) => saveVolume(Number(event.currentTarget.value))}
         />
       </label>
-      <AlertOutputPicker
-        deviceId={deviceId}
-        fieldId="sound-timer-output"
-        help={AUDIO_HELP}
-        showTest={false}
-        onDeviceId={(id) => {
-          setDeviceId(id);
-          void run(onError, async () => {
-            onChange(await api()!.saveSoundTimerAudio({ outputDeviceId: id }));
-          });
-        }}
-        onTest={() => undefined}
-      />
+      <p className="form-note">This volume is only for Sound Timers. Redeem alerts, speech, and the chat chime keep their own levels.</p>
     </div>
   );
 }
@@ -172,17 +155,12 @@ function OverlayNote({ url, count }: { url: string; count: number }) {
   return (
     <div data-testid="sound-timer-overlay">
       <p className="form-note">
-        Test and a live timer use this same audio path. With no Sound Timers browser source connected, you hear it in {brand.displayName} on the device above.
-        When that source is open, the sound goes there so OBS can mix it on its own fader. Choosing a device also plays it in {brand.displayName}.
+        A live timer plays on the alerts browser source already in OBS, at the volume above. Test plays here in {brand.displayName} at that same volume, and does not also play on the overlay.
       </p>
       <p className="count">
-        Optional OBS browser source, separate from alerts: <code data-testid="sound-timer-url">{url}</code>
+        Alerts source: <code data-testid="sound-timer-url">{url}</code>
       </p>
-      <p className="form-note">
-        Add it as its own browser source if you want a separate audio fader. Leave the current alerts source in place.
-        Use 1920×1080, turn on Control audio via OBS, and leave custom CSS empty. Redeem sounds stay on /overlay/alerts.
-        {count === 0 ? " No Sound Timers source is connected." : ` ${count} connected.`}
-      </p>
+      {count === 0 ? <p className="form-note">That source is not connected, so a live sound is not heard in OBS. Test still plays here.</p> : null}
     </div>
   );
 }

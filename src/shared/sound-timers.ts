@@ -4,12 +4,11 @@
  * Waits are milliseconds. The window edits them in minutes.
  */
 
-import { sanitizeOutputDeviceId } from "./audio-output";
 import { chooseSoundFile, collectSoundFiles } from "./redeems";
 
-export const SOUND_TIMER_PAGE = "/overlay/sound-timers";
-export const SOUND_TIMER_SOCKET = "/ws/sound-timers";
-export const SOUND_TIMER_MEDIA = "/overlay/sound-timers/media/";
+/** Bytes for a timer clip. The alerts page plays these. This is not a browser source. */
+export const SOUND_TIMER_MEDIA = "/overlay/timer-sound/";
+export const ALERTS_SOCKET = "/ws/alerts";
 
 /** 24 hours. Longer waits are rejected. */
 export const MAX_SOUND_TIMER_MS = 24 * 60 * 60 * 1000;
@@ -30,10 +29,8 @@ export interface SoundTimer {
 
 export interface SoundTimersConfig {
   version: 1;
-  /** 0–1. Redeem, speech, and the chat chime do not read this. */
+  /** 0–1, applied to timer sounds only. Redeem, speech, and the chat chime do not read this. */
   volume: number;
-  /** Empty string is the system default. Only Sound Timers playback uses it. */
-  outputDeviceId: string;
   timers: SoundTimer[];
 }
 
@@ -80,7 +77,7 @@ export interface SoundTimerView {
 
 export interface SoundTimersSnapshot {
   volume: number;
-  outputDeviceId: string;
+  /** The alerts page the desk already serves. Live timer audio uses this source. */
   overlayUrl: string;
   overlayCount: number;
   /** True only when at least one enabled platform is confirmed live. */
@@ -91,13 +88,12 @@ export interface SoundTimersSnapshot {
 }
 
 export function defaultSoundTimersConfig(): SoundTimersConfig {
-  return { version: 1, volume: DEFAULT_SOUND_TIMER_VOLUME, outputDeviceId: "", timers: [] };
+  return { version: 1, volume: DEFAULT_SOUND_TIMER_VOLUME, timers: [] };
 }
 
 export function idleSoundTimersSnapshot(): SoundTimersSnapshot {
   return {
     volume: DEFAULT_SOUND_TIMER_VOLUME,
-    outputDeviceId: "",
     overlayUrl: "",
     overlayCount: 0,
     live: false,
@@ -187,7 +183,6 @@ export function normalizeSoundTimers(raw: unknown): { ok: true; config: SoundTim
   const config: SoundTimersConfig = {
     version: 1,
     volume: clampSoundVolume(row.volume),
-    outputDeviceId: sanitizeOutputDeviceId(typeof row.outputDeviceId === "string" ? row.outputDeviceId : ""),
     timers: timers.map(normalizeTimer).filter((timer): timer is SoundTimer => timer !== null).slice(0, MAX_SOUND_TIMERS),
   };
   return { ok: true, config };

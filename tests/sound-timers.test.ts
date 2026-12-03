@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { buildChimeWav } from "../src/shared/chat-alert";
 import { Logger } from "../src/main/logger";
 import { SoundTimerEngine } from "../src/main/sound-timers/engine";
-import { buildSoundTimerPage } from "../src/main/sound-timers/page";
 import { readSoundTimers, soundTimersFile } from "../src/main/sound-timers/store";
 import { buildAlertsPage } from "../src/main/redeems/overlay-page";
 import { OverlayServer } from "../src/main/server";
@@ -20,8 +19,6 @@ import {
   parseMinutes,
   soundTimerFromInput,
   soundTimersShouldRun,
-  SOUND_TIMER_PAGE,
-  SOUND_TIMER_SOCKET,
   type SoundTimer,
   type SoundTimersSnapshot,
 } from "../src/shared/sound-timers";
@@ -168,6 +165,16 @@ describe("sound timer config", () => {
     expect(read.refused).toBe(false);
     expect(read.config.timers).toEqual([]);
     expect(fs.existsSync(soundTimersFile(dir))).toBe(false);
+    fs.writeFileSync(soundTimersFile(dir), JSON.stringify({
+      version: 1,
+      volume: 0.4,
+      outputDeviceId: "old-device",
+      timers: [],
+    }));
+    const kept = readSoundTimers(dir);
+    expect(kept.refused).toBe(false);
+    expect(kept.config.volume).toBe(0.4);
+    expect(kept.config).not.toHaveProperty("outputDeviceId");
   });
 
   it("rejects a negative wait and a minimum above the maximum", () => {
@@ -200,7 +207,7 @@ describe("sound timer playback", () => {
     while (closers.length > 0) await closers.pop()?.();
   });
 
-  it("plays on the sound-timer socket after the delay and random wait, and not on the alerts socket", async () => {
+  it("plays a live sound on the alerts socket at the timer volume, and not in the app", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-sound-play-"));
     const wav = path.join(dir, "one.wav");
     const missing = path.join(dir, "gone.wav");
@@ -208,7 +215,6 @@ describe("sound timer playback", () => {
     const started = await start(dir);
     closers.push(started.close);
     const alerts = await listen(started.port, "/ws/alerts");
-    const timers = await listen(started.port, SOUND_TIMER_SOCKET);
     const saved = started.engine.saveTimer({
       name: "Farts",
       enabled: true,
@@ -217,26 +223,20 @@ describe("sound timer playback", () => {
       minMinutes: 0.01,
       maxMinutes: 0.01,
     });
-    started.engine.saveAudio({ outputDeviceId: "speakers-1", volume: 0.4 });
+    started.engine.saveAudio({ volume: 0.4 });
     started.engine.setLive(true);
-    expect(started.events.some((event) => event.type === "sound-timer-play")).toBe(false);
-    const body = await timers.nextPlay();
+    const body = await alerts.nextPlay();
     const frame = JSON.parse(body) as { type: string; volume: number; id: string };
     expect(frame.type).toBe("sound-timer-play");
     expect(frame.volume).toBe(0.4);
-    expect(alerts.plays).toEqual([]);
-    const local = started.events.filter((event) => event.type === "sound-timer-play");
-    expect(local).toHaveLength(1);
-    if (local[0]?.type !== "sound-timer-play") throw new Error("missing local play");
-    expect(local[0].deviceId).toBe("speakers-1");
-    expect(local[0].volume).toBe(0.4);
-    expect(local[0].mime).toBe("audio/wav");
-    const media = await fetch(`http://127.0.0.1:${started.port}/overlay/sound-timers/media/${frame.id}`);
+    expect(started.events.some((event) => event.type === "sound-timer-play")).toBe(false);
+    const media = await fetch(`http://127.0.0.1:${started.port}/overlay/timer-sound/${frame.id}`);
     expect(media.status).toBe(200);
     expect(media.headers.get("content-type")).toBe("audio/wav");
     expect(started.log.lines.join("\n")).not.toContain(wav);
     expect(started.log.lines.join("\n")).not.toContain("secret");
     expect(saved.timers[0]?.playable).toBe(true);
+    expect(saved.overlayUrl).toBe(`http://127.0.0.1:${started.port}/overlay/alerts`);
     started.engine.setLive(false);
   });
 
@@ -246,7 +246,7 @@ describe("sound timer playback", () => {
     fs.writeFileSync(wav, buildChimeWav());
     const started = await start(dir);
     closers.push(started.close);
-    const timers = await listen(started.port, SOUND_TIMER_SOCKET);
+    const timers = await listen(started.port, "/ws/alerts");
     started.engine.saveTimer({
       name: "Late",
       enabled: true,
@@ -282,7 +282,7 @@ describe("sound timer playback", () => {
     });
     engine = started.engine;
     closers.push(started.close);
-    const timers = await listen(started.port, SOUND_TIMER_SOCKET);
+    const timers = await listen(started.port, "/ws/alerts");
     started.engine.saveTimer({
       name: "Hold",
       enabled: true,
@@ -299,13 +299,13 @@ describe("sound timer playback", () => {
     expect(started.engine.snapshot().live).toBe(false);
   });
 
-  it("does not play when every file is missing, and Test uses the same socket", async () => {
+  it("does not play when every file is missing, and Test stays in the app", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-sound-missing-"));
     const wav = path.join(dir, "one.wav");
     fs.writeFileSync(wav, buildChimeWav());
     const started = await start(dir);
     closers.push(started.close);
-    const timers = await listen(started.port, SOUND_TIMER_SOCKET);
+    const timers = await listen(started.port, "/ws/alerts");
     const saved = started.engine.saveTimer({
       name: "Empty",
       enabled: true,
@@ -329,19 +329,25 @@ describe("sound timer playback", () => {
       minMinutes: 1,
       maxMinutes: 5,
     });
-    const played = started.engine.test(withFile.timers[0]?.id ?? "");
-    const body = await timers.nextPlay();
-    await played;
-    expect(JSON.parse(body).type).toBe("sound-timer-play");
+    const before = timers.plays.length;
+    await started.engine.test(withFile.timers[0]?.id ?? "");
+    const local = started.events.filter((event) => event.type === "sound-timer-play");
+    expect(local).toHaveLength(1);
+    if (local[0]?.type !== "sound-timer-play") throw new Error("missing test play");
+    expect(local[0].volume).toBe(0.7);
+    expect(local[0].mime).toBe("audio/wav");
+    expect(timers.plays.length).toBe(before);
   });
 
-  it("plays in the window when no browser source is connected", async () => {
+  it("plays Test in the app and does not send it to the alerts overlay", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-sound-local-"));
     const wav = path.join(dir, "one.wav");
     fs.writeFileSync(wav, buildChimeWav());
     const started = await start(dir);
     closers.push(started.close);
-    const saved = started.engine.saveTimer({
+    const alerts = await listen(started.port, "/ws/alerts");
+    const saved = started.engine.saveAudio({ volume: 0.25 });
+    const row = started.engine.saveTimer({
       name: "Local",
       enabled: true,
       filePaths: [wav],
@@ -349,23 +355,29 @@ describe("sound timer playback", () => {
       minMinutes: 1,
       maxMinutes: 1,
     });
-    await started.engine.test(saved.timers[0]?.id ?? "");
-    expect(started.events.some((event) => event.type === "sound-timer-play")).toBe(true);
+    await started.engine.test(row.timers[0]?.id ?? "");
+    const local = started.events.filter((event) => event.type === "sound-timer-play");
+    expect(local).toHaveLength(1);
+    if (local[0]?.type !== "sound-timer-play") throw new Error("missing test play");
+    expect(local[0].volume).toBe(0.25);
+    expect(saved.volume).toBe(0.25);
+    await delay(30);
+    expect(alerts.plays).toEqual([]);
   });
 
-  it("keeps the alerts page off the sound-timer socket", () => {
+  it("adds timer playback to the alerts page without a second overlay", () => {
     const alerts = buildAlertsPage("0.18.0").html;
-    const page = buildSoundTimerPage("0.18.0").html;
-    expect(alerts).not.toContain(SOUND_TIMER_SOCKET);
-    expect(alerts).not.toContain(SOUND_TIMER_PAGE);
-    expect(page).toContain(SOUND_TIMER_SOCKET);
-    expect(page).not.toContain("/ws/alerts");
-    expect(page).not.toContain("/overlay/alerts");
+    expect(alerts).toContain('if (message.type === "sound-timer-play") playTimerAudio(message);');
+    expect(alerts).toContain('"/overlay/timer-sound/"');
+    expect(alerts).toContain('if (message.type === "alert-play" && message.job) play(message.job);');
+    expect(alerts).toContain('if (message.type === "action-sound") playActionSound(message);');
+    expect(alerts).not.toContain("/overlay/sound-timers");
+    expect(alerts).not.toContain("/ws/sound-timers");
   });
 });
 
 describe("sound timer tab", () => {
-  it("shows the pool, the waits, a missing-file warning, and the separate overlay URL", () => {
+  it("shows the pool, the waits, a missing-file warning, and the alerts source", () => {
     const html = renderToStaticMarkup(createElement(SoundTimersView, { state: sample(), onChange: () => undefined }));
     expect(html).toContain("Sound Timers");
     expect(html).toContain('data-testid="sound-timer-live"');
@@ -380,11 +392,14 @@ describe("sound timer tab", () => {
     expect(html).toContain("Random wait minimum");
     expect(html).toContain("Random wait maximum");
     expect(html).toContain("Sounds are 6 to 10 minutes apart.");
-    expect(html).toContain("http://127.0.0.1:4777/overlay/sound-timers");
-    expect(html).toContain("separate from alerts");
-    expect(html).toContain("/overlay/alerts");
-    expect(html).toContain("do not change redeem alerts, speech, or the chat chime");
+    expect(html).toContain("http://127.0.0.1:4777/overlay/alerts");
+    expect(html).not.toContain("/overlay/sound-timers");
+    expect(html).not.toContain("browser source, separate");
+    expect(html).toContain("alerts browser source already in OBS");
+    expect(html).toContain("Test plays here");
+    expect(html).toContain("Redeem alerts, speech, and the chat chime keep their own levels.");
     expect(html).toContain('data-testid="sound-timer-volume"');
+    expect(html).not.toContain("Output device");
     expect(html).toContain("On");
     const off = renderToStaticMarkup(createElement(SoundTimersView, {
       state: { ...sample(), live: true, timers: [{ ...sample().timers[0]!, enabled: false, playable: true, files: [{ path: "/sounds/a.wav", exists: true }] }] },
@@ -398,8 +413,7 @@ describe("sound timer tab", () => {
 function sample(): SoundTimersSnapshot {
   return {
     volume: 0.7,
-    outputDeviceId: "",
-    overlayUrl: "http://127.0.0.1:4777/overlay/sound-timers",
+    overlayUrl: "http://127.0.0.1:4777/overlay/alerts",
     overlayCount: 0,
     live: false,
     refused: false,
@@ -430,7 +444,6 @@ async function start(dir: string, extra: { readFile?: (filePath: string) => Prom
     emit: (event) => {
       events.push(event);
     },
-    version: "0.18.0",
     random: () => 0,
     readFile: extra.readFile,
   });

@@ -10,7 +10,7 @@ let generation = 0;
  * Plays a Sound Timers clip in this window.
  * The chat chime and speech playback do not call this, and this does not call them.
  */
-export async function playSoundTimerClip(input: { audioBase64: string; mime: string; volume: number; deviceId: string }): Promise<void> {
+export async function playSoundTimerClip(input: { audioBase64: string; mime: string; volume: number; deviceId?: string }): Promise<void> {
   const mine = ++generation;
   stopElement();
   const bytes = Uint8Array.from(atob(input.audioBase64), (char) => char.charCodeAt(0));
@@ -28,7 +28,7 @@ export async function playSoundTimerClip(input: { audioBase64: string; mime: str
   };
   audio.addEventListener("ended", release, { once: true });
   try {
-    await routeElement(audio, sanitizeOutputDeviceId(input.deviceId));
+    await routeElement(audio, sanitizeOutputDeviceId(input.deviceId ?? ""));
     if (mine !== generation) {
       release();
       return;

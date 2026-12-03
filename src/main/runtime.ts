@@ -256,7 +256,7 @@ export class Runtime extends RuntimeBot {
     return engine.deleteTimer(id);
   }
 
-  saveSoundTimerAudio(patch: { volume?: unknown; outputDeviceId?: unknown }): SoundTimersSnapshot {
+  saveSoundTimerAudio(patch: { volume?: unknown }): SoundTimersSnapshot {
     const engine = this.host.soundTimers;
     if (!engine) throw new Error("Sound timers are still starting.");
     return engine.saveAudio(patch);

@@ -84,7 +84,7 @@ export interface StreamClericApi {
   soundTimersState(): Promise<SoundTimersSnapshot>;
   saveSoundTimer(input: SoundTimerInput): Promise<SoundTimersSnapshot>;
   deleteSoundTimer(id: string): Promise<SoundTimersSnapshot>;
-  saveSoundTimerAudio(patch: { volume?: number; outputDeviceId?: string }): Promise<SoundTimersSnapshot>;
+  saveSoundTimerAudio(patch: { volume?: number }): Promise<SoundTimersSnapshot>;
   testSoundTimer(id: string): Promise<void>;
   skipAlert(): Promise<RedeemSnapshot>;
   clearAlerts(): Promise<RedeemSnapshot>;

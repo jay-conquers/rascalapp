@@ -10,7 +10,6 @@ export const soundTimersStage: StageModule = {
       server: ctx.server,
       log: ctx.log,
       emit: ctx.emit,
-      version: ctx.version,
       media: ctx.host.media,
       guard: ctx.host.files,
     });
