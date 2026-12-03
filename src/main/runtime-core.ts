@@ -23,6 +23,7 @@ import { OverlayServer } from "./server";
 import { SettingsStore } from "./settings";
 import type { RedeemSnapshot } from "../shared/redeems";
 import { overlayEndpoint } from "../shared/overlay-address";
+import { deskLiveSignals, soundTimersShouldRun } from "../shared/sound-timers";
 import { DeskHost } from "./desk-host";
 import { defaultChatOverlayFile } from "../shared/chat-overlay";
 import { TokenStore } from "./tokens";
@@ -117,6 +118,7 @@ export class RuntimeCore {
       log: (level, message) => this.log[level](message),
       onChat: (line) => this.acceptChat(kickChatMessage(line)),
       onModeration: (line) => this.pushKickMod(line),
+      onLive: () => this.noteSoundTimers(),
       onStatus: (state, detail) => this.publishKick(state, detail),
       onLoginUrl: (url) => {
         if (deps.openExternal) void deps.openExternal(url);
@@ -237,6 +239,7 @@ export class RuntimeCore {
           title: youtube.title,
           videoId: youtube.videoId,
         });
+        this.noteSoundTimers();
       },
       log: this.log,
       fetchImpl: deps.fetchImpl,
@@ -483,7 +486,28 @@ export class RuntimeCore {
       },
     };
     this.emit({ type: "status", status: this.status });
+    this.noteSoundTimers();
   }
+
+  /**
+   * Sound timers use the live flags the desk already keeps.
+   * Twitch is Helix stream info, YouTube is the page reader, and Kick is the channel identity.
+   * Unknown stays off, so a timer cannot play before a check has answered.
+   */
+  protected noteSoundTimers(): void {
+    const kick = this.kick.snapshot();
+    const live = soundTimersShouldRun(deskLiveSignals({
+      twitchEnabled: this.twitchOn(),
+      twitchStream: this.stream ? { live: this.stream.live } : null,
+      youtubeEnabled: this.youtubeOn(),
+      youtubeState: this.status.youtube.state,
+      kickEnabled: this.kickOn(),
+      kickLiveKnown: kick.liveKnown,
+      kickLive: kick.live,
+    }));
+    this.host.soundTimers?.setLive(live);
+  }
+
   protected applyTwitchChannel(): void {}
   protected loadTwitchEmotes(_id: string): Promise<void> { return Promise.resolve(); }
   protected noteScope(_text: string): void {}

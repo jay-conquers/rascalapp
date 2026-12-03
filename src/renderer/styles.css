@@ -618,7 +618,7 @@ img { max-width: 100%; }
 .live-pill.on { color: var(--on-ok); background: var(--ok); border-color: transparent; font-weight: 700; }
 .panel-lock { color: var(--muted); }
 .stream-form, .settings form, .settings section { display: grid; gap: 10px; }
-.stream-page label, .settings label, .tag-field { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+.stream-page label, .settings label, .sound-timers label, .tag-field { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
 .hits { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .hits button {
   width: 100%;
@@ -831,6 +831,21 @@ code {
 .file-row { display: flex; gap: 8px; align-items: center; }
 .file-row input { flex: 1; }
 .file-row button { flex: none; }
+.sound-timers {
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 14px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sound-timers .live-pill { display: inline-flex; margin-top: 6px; }
+.timer-times {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
 .sound-files { display: grid; gap: 8px; }
 .sound-files .form-note { margin: 0; }
 .sound-files .file-row { flex-wrap: wrap; }
@@ -856,6 +871,7 @@ code {
 .tts-page label.check-row,
 .bot-page label.check-row,
 .redeems label.check-row,
+.sound-timers label.check-row,
 label.check-row {
   display: flex;
   grid-template-columns: none;
@@ -870,7 +886,8 @@ label.check-row {
 .stream-page input[type="checkbox"],
 .tts-page input[type="checkbox"],
 .bot-page input[type="checkbox"],
-.redeems input[type="checkbox"] {
+.redeems input[type="checkbox"],
+.sound-timers input[type="checkbox"] {
   width: 16px;
   height: 16px;
   min-width: 16px;
@@ -1142,7 +1159,8 @@ label.check-row {
   .settings-nav ul { display: flex; overflow-x: auto; }
   .settings-nav a { white-space: nowrap; }
   .overlay-layout, .tts-columns, .tts-address { grid-template-columns: 1fr; }
-  .redeems { overflow: auto; }
+  .redeems, .sound-timers { overflow: auto; }
+  .timer-times { grid-template-columns: 1fr; }
   .redeem-grid { grid-template-columns: minmax(0, 1fr); }
   .reward-list { max-height: 280px; flex: none; }
   .reward-editor { overflow: visible; }

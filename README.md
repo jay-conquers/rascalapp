@@ -139,6 +139,8 @@ Add a browser source. The pages are loopback only. Use 1920×1080, leave custom 
 
 `/overlay` draws chat and alerts in one browser source. Alert sound stays in that page, so Control audio via OBS still works. `?preset=vertical` on `/overlay` uses the vertical chat box. `/overlay/alerts` and `/overlay/chat` stay as they are for sources you already added. A page counts as connected when it can show alerts, and the count drops when that page closes.
 
+Sound Timers are a separate tab. Each timer plays one of its files at random, only while Twitch, YouTube, or Kick is confirmed live. The wait after a sound, and the random wait after that, are set in minutes (0.5 is 30 seconds). Live sounds play on the alerts browser source you already have (`/overlay/alerts`), at the volume set on the Sound Timers tab. That volume does not change redeem alerts, speech, or the chat chime. Test plays in Stream Cleric at the same volume and does not also play on the overlay. The timers are saved in `sound-timers.json`. An older install with no such file loads with none.
+
 ## Build from source
 
 Node.js 22 and Python 3. Python's standard library resizes the PNGs in `build/brand` during the build. No image library is required. The first package step needs network access so Electron can download.
