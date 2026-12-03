@@ -45,7 +45,7 @@ export class KickConnection {
 
   constructor(private readonly deps: KickConnectionDeps) {}
 
-  snapshot(): { detail: string; state: KickConnection["state"]; account: string | null; userId: string | null; live: boolean; viewers: number | null; title: string; category: string; categoryId: string } {
+  snapshot(): { detail: string; state: KickConnection["state"]; account: string | null; userId: string | null; live: boolean; liveKnown: boolean; viewers: number | null; title: string; category: string; categoryId: string } {
     const tokens = this.deps.tokens();
     return {
       detail: this.detail,
@@ -53,6 +53,8 @@ export class KickConnection {
       account: tokens ? tokens.login || tokens.slug || null : null,
       userId: tokens?.userId || this.identity?.userId || null,
       live: this.identity?.live === true,
+      /** False until the channel identity has been read. That read is the live check. */
+      liveKnown: this.identity !== null,
       viewers: this.identity?.viewers ?? null,
       title: this.identity?.title ?? "",
       category: this.identity?.category ?? "",

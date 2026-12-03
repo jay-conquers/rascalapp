@@ -190,6 +190,8 @@ export class RuntimeChat extends RuntimeCore {
     } catch (err) {
       this.log.error("stream info failed", { message: redactError(err) });
       if (!quiet) throw err;
+    } finally {
+      this.noteSoundTimers();
     }
   }
 
@@ -710,6 +712,7 @@ export class RuntimeChat extends RuntimeCore {
     this.disarmStreamPoll();
     this.stream = null;
     this.emit({ type: "stream", stream: null });
+    this.noteSoundTimers();
   }
 
 
@@ -788,6 +791,7 @@ export class RuntimeChat extends RuntimeCore {
     }
     this.host.redeems?.setPlatformEnabled(twitch);
     this.host.chat?.refresh();
+    this.noteSoundTimers();
   }
 
   private moderationContext(): ModerationContext {

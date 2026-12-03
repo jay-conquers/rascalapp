@@ -34,6 +34,7 @@ function pageTemplate(prefix: string): string {
   const mediaPath = overlayAsset(prefix, "/overlay/media/");
   const clipPath = overlayAsset(prefix, "/overlay/action-clip/");
   const soundPath = overlayAsset(prefix, "/overlay/action-sound/");
+  const timerSoundPath = overlayAsset(prefix, "/overlay/timer-sound/");
   const socketPath = overlayAsset(prefix, "/ws/alerts");
   return `<!doctype html>
 <html lang="en">
@@ -69,7 +70,8 @@ function pageTemplate(prefix: string): string {
     actionVideo.playsInline = true;
     const actionCaption = document.createElement("div");
     actionCaption.className = "action-caption";
-    document.body.append(video, image, audio, actionAudio, actionImage, actionVideo, actionCaption);
+    const timerAudio = document.createElement("audio");
+    document.body.append(video, image, audio, actionAudio, actionImage, actionVideo, actionCaption, timerAudio);
     let jobId = "";
     let cutoff = 0;
     let reloading = false;
@@ -283,9 +285,55 @@ function pageTemplate(prefix: string): string {
           clearActionClip();
           actionBusy = false;
         }
+        if (message.type === "sound-timer-stop") stopTimerAudio();
+        if (message.type === "sound-timer-play") playTimerAudio(message);
       };
       socket.onclose = function () { if (!reloading) setTimeout(connect, 1000); };
     }
+
+    var timerQueue = [];
+    var timerBusy = false;
+    var timerToken = 0;
+
+    function stopTimerAudio() {
+      timerToken += 1;
+      timerQueue = [];
+      timerBusy = false;
+      timerAudio.pause();
+      timerAudio.removeAttribute("src");
+      timerAudio.load();
+    }
+
+    function playTimerAudio(message) {
+      if (!message || typeof message.id !== "string" || !/^[a-f0-9]{32}$/.test(message.id)) return;
+      if (timerQueue.length >= 8) timerQueue.shift();
+      timerQueue.push(message);
+      if (!timerBusy) nextTimerAudio();
+    }
+
+    function nextTimerAudio() {
+      var message = timerQueue.shift();
+      timerToken += 1;
+      var mine = timerToken;
+      if (!message) {
+        timerBusy = false;
+        timerAudio.removeAttribute("src");
+        return;
+      }
+      timerBusy = true;
+      var advance = function () {
+        if (mine === timerToken) nextTimerAudio();
+      };
+      timerAudio.onended = null;
+      timerAudio.onerror = null;
+      timerAudio.pause();
+      timerAudio.volume = Math.max(0, Math.min(1, Number(message.volume) || 0));
+      timerAudio.src = "${timerSoundPath}" + message.id;
+      timerAudio.onended = advance;
+      timerAudio.onerror = advance;
+      timerAudio.play().catch(advance);
+    }
+
     connect();
   </script>
 </body>

@@ -2,9 +2,12 @@ import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import {
   alertStallMs,
+  chooseSoundFile,
+  firstExistingSound,
   normalizePlacement,
   placementBox,
   planRewardImport,
+  redeemSoundFiles,
   sameTitle,
   type ImportedMapping,
   type RedeemMapping,
@@ -43,8 +46,14 @@ export class RedeemEngine {
   private removeText: (() => void) | null = null;
   private readonly overlay: { html: string; hash: string };
   private staleOverlay = false;
+  /** Files chosen for recent plays. The overlay asks again by job id after the queue has moved on. */
+  private readonly playedFiles = new Map<string, { rewardId: string; filePath: string; files: string[] }>();
+  private playSeq = 0;
 
-  constructor(private readonly ctx: AppContext) {
+  constructor(
+    private readonly ctx: AppContext,
+    private readonly random: () => number = Math.random,
+  ) {
     this.overlay = buildAlertsPage(ctx.version);
     this.file = path.join(path.dirname(ctx.settings.file), "redeems.json");
     this.data = loadRedeemFile(this.file, defaultSoundFolder(), ctx.host.files);
@@ -104,7 +113,9 @@ export class RedeemEngine {
       res.end();
     });
     server.registerPrefix("GET", "/overlay/media/", (req, res, url) => {
-      this.serveMedia(req, res, decodeURIComponent(url.pathname.slice("/overlay/media/".length)));
+      const rewardId = decodeURIComponent(url.pathname.slice("/overlay/media/".length));
+      // The page already sends ?job=. That id is the play that chose a file. The path stays /overlay/media/<rewardId>.
+      this.serveMedia(req, res, rewardId, url.searchParams.get("job") ?? "");
     });
     this.removeSocket = server.onSocketOpen((pathname) => {
       if (pathname !== "/ws/alerts") return;
@@ -312,20 +323,27 @@ export class RedeemEngine {
       void this.ctx.host.chat?.inject({ platform: "twitch", user: "test", text: "This is a test of the reward." });
       return;
     }
-    if (!mapping.filePath) throw new Error("Choose a file first. Sounds can stay empty until you add them.");
-    if (!this.ctx.host.media.exists(mapping.filePath)) throw new Error("That file is not on disk.");
-    this.enqueue({
-      id: `test-${Date.now()}`,
-      rewardId: mapping.rewardId || rewardId,
-      title: mapping.title,
-      action: mapping.action,
-      filePath: mapping.filePath,
-      volume: mapping.volume,
-      maxDurationMs: mapping.maxDurationMs,
-      placement: mapping.placement,
-      owned: false,
-      userName: "test",
-    });
+    const files = redeemSoundFiles(mapping);
+    const filePath = chooseSoundFile(files, (file) => this.ctx.host.media.exists(file), this.random);
+    if (!filePath) {
+      if (files.length === 0) throw new Error("Choose a file first. Sounds can stay empty until you add them.");
+      throw new Error("That file is not on disk.");
+    }
+    this.enqueue(
+      {
+        id: `test-${Date.now()}-${this.playSeq++}`,
+        rewardId: mapping.rewardId || rewardId,
+        title: mapping.title,
+        action: mapping.action,
+        filePath,
+        volume: mapping.volume,
+        maxDurationMs: mapping.maxDurationMs,
+        placement: mapping.placement,
+        owned: false,
+        userName: "test",
+      },
+      files,
+    );
   }
 
   skip(): RedeemSnapshot {
@@ -437,7 +455,9 @@ export class RedeemEngine {
       if (owned) void this.fulfill(redemption.rewardId, redemption.redemptionId);
       return;
     }
-    if (!mapping.filePath || !this.ctx.host.media.exists(mapping.filePath)) {
+    const files = redeemSoundFiles(mapping);
+    const filePath = chooseSoundFile(files, (file) => this.ctx.host.media.exists(file), this.random);
+    if (!filePath) {
       this.emit({
         type: "toast",
         tone: "error",
@@ -445,22 +465,26 @@ export class RedeemEngine {
       });
       return;
     }
-    this.enqueue({
-      id: `redeem-${redemption.redemptionId}`,
-      rewardId: redemption.rewardId,
-      title: reward?.title || mapping.title,
-      action: mapping.action,
-      filePath: mapping.filePath,
-      volume: mapping.volume,
-      maxDurationMs: mapping.maxDurationMs,
-      placement: mapping.placement,
-      redemptionId: redemption.redemptionId,
-      owned,
-      userName: redemption.userName,
-    });
+    this.enqueue(
+      {
+        id: `redeem-${redemption.redemptionId}`,
+        rewardId: redemption.rewardId,
+        title: reward?.title || mapping.title,
+        action: mapping.action,
+        filePath,
+        volume: mapping.volume,
+        maxDurationMs: mapping.maxDurationMs,
+        placement: mapping.placement,
+        redemptionId: redemption.redemptionId,
+        owned,
+        userName: redemption.userName,
+      },
+      files,
+    );
   }
 
-  private enqueue(job: AlertJob): void {
+  private enqueue(job: AlertJob, files: readonly string[]): void {
+    this.rememberPlay(job, files);
     const started = this.queue.enqueue(job);
     if (started && this.overlayCount() > 0) this.begin(job);
     else this.publish();
@@ -522,30 +546,25 @@ export class RedeemEngine {
     }
   }
 
-  private serveMedia(req: IncomingMessage, res: ServerResponse, rewardId: string): void {
+  private serveMedia(req: IncomingMessage, res: ServerResponse, rewardId: string, jobId: string): void {
     if (!REWARD_ID.test(rewardId)) {
       res.writeHead(404);
       res.end();
       return;
     }
-    const mapping = this.data.mappings.find((item) => item.rewardId === rewardId);
-    if (!mapping?.filePath) {
+    const filePath = this.fileForMedia(rewardId, jobId);
+    if (!filePath) {
       res.writeHead(404);
       res.end();
       return;
     }
-    const stat = this.ctx.host.media.stat(mapping.filePath);
-    if (!stat) {
+    const stat = this.ctx.host.media.stat(filePath);
+    if (!stat?.isFile) {
       res.writeHead(404);
       res.end();
       return;
     }
-    if (!stat.isFile) {
-      res.writeHead(404);
-      res.end();
-      return;
-    }
-    const type = mime(mapping.filePath);
+    const type = mime(filePath);
     const range = req.headers.range;
     if (range) {
       const match = /bytes=(\d+)-(\d*)/.exec(range);
@@ -563,7 +582,7 @@ export class RedeemEngine {
         "Content-Length": end - start + 1,
         "Cache-Control": "no-store",
       });
-      this.ctx.host.media.stream(mapping.filePath, { start, end }).pipe(res);
+      this.ctx.host.media.stream(filePath, { start, end }).pipe(res);
       return;
     }
     res.writeHead(200, {
@@ -572,7 +591,49 @@ export class RedeemEngine {
       "Accept-Ranges": "bytes",
       "Cache-Control": "no-store",
     });
-    this.ctx.host.media.stream(mapping.filePath).pipe(res);
+    this.ctx.host.media.stream(filePath).pipe(res);
+  }
+
+  /**
+   * A request with `?job=` plays the file chosen for that redeem.
+   * Without a job id, the stored `filePath` is served, which is what an older overlay asks for.
+   * A missing chosen file falls back to another file in that play's pool.
+   */
+  private fileForMedia(rewardId: string, jobId: string): string | null {
+    const mapping = this.data.mappings.find((item) => item.rewardId === rewardId);
+    const played = jobId ? this.playedFiles.get(jobId) : undefined;
+    const job = jobId ? this.queue.find(jobId) : null;
+    const chosen = job?.rewardId === rewardId ? job : played?.rewardId === rewardId ? played : null;
+    if (chosen) {
+      if (this.isFile(chosen.filePath)) return chosen.filePath;
+      const pool = played?.rewardId === rewardId ? played.files : mapping ? redeemSoundFiles(mapping) : [];
+      return firstExistingSound(
+        pool.filter((file) => file !== chosen.filePath),
+        (file) => this.isFile(file),
+      );
+    }
+    if (!mapping) return null;
+    if (mapping.filePath && this.isFile(mapping.filePath)) return mapping.filePath;
+    if (mapping.action !== "sound") return null;
+    return firstExistingSound(
+      redeemSoundFiles(mapping).filter((file) => file !== mapping.filePath),
+      (file) => this.isFile(file),
+    );
+  }
+
+  private isFile(filePath: string): boolean {
+    if (!filePath) return false;
+    const stat = this.ctx.host.media.stat(filePath);
+    return !!stat?.isFile;
+  }
+
+  private rememberPlay(job: AlertJob, files: readonly string[]): void {
+    this.playedFiles.set(job.id, { rewardId: job.rewardId, filePath: job.filePath, files: [...files] });
+    while (this.playedFiles.size > 40) {
+      const oldest = this.playedFiles.keys().next().value;
+      if (oldest === undefined) break;
+      this.playedFiles.delete(oldest);
+    }
   }
 
   private hiddenList(): { id: string; title: string }[] {

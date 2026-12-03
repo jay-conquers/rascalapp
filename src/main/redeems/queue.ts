@@ -24,6 +24,12 @@ export class AlertQueue {
   current: AlertJob | null = null;
   readonly pending: AlertJob[] = [];
 
+  find(id: string): AlertJob | null {
+    if (!id) return null;
+    if (this.current?.id === id) return this.current;
+    return this.pending.find((job) => job.id === id) ?? null;
+  }
+
   enqueue(job: AlertJob): boolean {
     const started = this.current === null;
     if (started) this.current = job;

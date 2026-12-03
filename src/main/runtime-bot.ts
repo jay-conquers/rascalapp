@@ -46,6 +46,7 @@ export class RuntimeBot extends RuntimeChat {
       this.emit({ type: "status", status: this.status });
       const redeems = this.host.redeems?.snapshot();
       if (redeems) this.emit({ type: "redeems", redeems });
+      this.host.soundTimers?.publish();
     }
     if (next.alwaysOnTop !== prev.alwaysOnTop) this.hooks.alwaysOnTop?.(next.alwaysOnTop);
     if (next.appearance !== prev.appearance) this.hooks.appearance?.(next.appearance);

@@ -15,6 +15,7 @@ import { normalizePlacement, type RedeemMapping } from "../shared/redeems";
 import type { PlatformStreamDraft, StreamEditRequest } from "../shared/stream-edit";
 import type { StreamUpdate } from "../shared/types";
 import { asRecord } from "../shared/record";
+import type { SoundTimerInput } from "../shared/sound-timers";
 import type { Appearance } from "../shared/appearance";
 import { applyDesktopShell } from "./desktop-shell";
 import { themeSourceFor, windowBackground } from "./appearance";
@@ -289,6 +290,21 @@ function registerIpc(runtime: Runtime): void {
   on("app:actions-skip", () => runtime.actionsSkip());
   on("app:actions-clear", () => runtime.actionsClear());
   on("app:redeems-refresh", () => runtime.refreshRedeems());
+  on("app:sound-timers-state", () => runtime.soundTimersState());
+  ipcMain.handle("app:sound-timers-save", (_event, input: unknown) => guard(() => runtime.saveSoundTimer(asSoundTimerInput(input))));
+  ipcMain.handle("app:sound-timers-delete", (_event, id: unknown) =>
+    guard(() => {
+      if (typeof id !== "string") throw new Error("Missing timer.");
+      return runtime.deleteSoundTimer(id);
+    }),
+  );
+  ipcMain.handle("app:sound-timers-audio", (_event, patch: unknown) => guard(() => runtime.saveSoundTimerAudio(asSoundTimerAudio(patch))));
+  ipcMain.handle("app:sound-timers-test", (_event, id: unknown) =>
+    guard(() => {
+      if (typeof id !== "string") throw new Error("Missing timer.");
+      return runtime.testSoundTimer(id);
+    }),
+  );
   ipcMain.handle("app:redeems-save", (_event, mapping: unknown) =>
     guard(() => runtime.saveRedeem(asMapping(mapping))),
   );
@@ -526,6 +542,26 @@ function asStreamUpdate(value: unknown): StreamUpdate {
   return { title: row.title, gameId: row.gameId, tags: row.tags };
 }
 
+function asSoundTimerInput(value: unknown): SoundTimerInput {
+  const row = asRecord(value);
+  if (!row) throw new Error("That timer is incomplete.");
+  return {
+    id: typeof row.id === "string" ? row.id : undefined,
+    name: typeof row.name === "string" ? row.name : undefined,
+    enabled: typeof row.enabled === "boolean" ? row.enabled : undefined,
+    filePaths: Array.isArray(row.filePaths) ? row.filePaths : undefined,
+    delayMinutes: row.delayMinutes,
+    minMinutes: row.minMinutes,
+    maxMinutes: row.maxMinutes,
+  };
+}
+
+function asSoundTimerAudio(value: unknown): { volume?: number } {
+  const row = asRecord(value);
+  if (!row) throw new Error("Sound timer audio is incomplete.");
+  return { volume: typeof row.volume === "number" ? row.volume : undefined };
+}
+
 function asMapping(value: unknown): RedeemMapping {
   const row = asRecord(value);
   if (!row || typeof row.title !== "string") throw new Error("That mapping is incomplete.");
@@ -535,6 +571,7 @@ function asMapping(value: unknown): RedeemMapping {
     title: row.title,
     action,
     filePath: typeof row.filePath === "string" ? row.filePath : "",
+    ...(Array.isArray(row.filePaths) ? { filePaths: row.filePaths.filter((item): item is string => typeof item === "string") } : {}),
     volume: typeof row.volume === "number" ? row.volume : 100,
     maxDurationMs: typeof row.maxDurationMs === "number" ? row.maxDurationMs : null,
     enabled: row.enabled !== false,
