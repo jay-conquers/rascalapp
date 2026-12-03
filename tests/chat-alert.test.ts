@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { SettingsStore } from "../src/main/settings";
 import { readChatSoundFile } from "../src/main/chat-sound-file";
@@ -139,7 +140,56 @@ describe("chat alert", () => {
     expect(() => readChatSoundFile(text)).toThrow(/audio/);
     expect(() => readChatSoundFile("https://example.com/beep.wav")).toThrow(/local audio/);
   });
+
+  it("accepts an MP3 that starts with an ID3v2 tag", () => {
+    // ffmpeg loudnorm writes this shape: "ID3" plus a version byte, not the four characters "ID3".
+    const tagged = Uint8Array.from([
+      0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x54, 0x58, 0x58, 0x58,
+    ]);
+    expect(ascii(tagged, 0, 4)).toBe("ID3\u0004");
+    expect(sniffAudio(tagged)).toBe("audio/mpeg");
+    const v23 = Uint8Array.from(tagged);
+    v23[3] = 0x03;
+    expect(sniffAudio(v23)).toBe("audio/mpeg");
+
+    const frame = new Uint8Array(12);
+    frame[0] = 0xff;
+    frame[1] = 0xfb;
+    expect(sniffAudio(frame)).toBe("audio/mpeg");
+    expect(sniffAudio(magic("OggS"))).toBe("audio/ogg");
+    expect(sniffAudio(magic("fLaC"))).toBe("audio/flac");
+    const mp4 = new Uint8Array(12);
+    mp4.set([0x66, 0x74, 0x79, 0x70], 4);
+    expect(sniffAudio(mp4)).toBe("audio/mp4");
+    const adts = new Uint8Array(12);
+    adts[0] = 0xff;
+    adts[1] = 0xf1;
+    expect(sniffAudio(adts)).toBe("audio/mpeg");
+
+    expect(sniffAudio(new Uint8Array(11))).toBeNull();
+    expect(sniffAudio(new TextEncoder().encode("ID3 not audio!"))).toBeNull();
+    const badSize = Uint8Array.from(tagged);
+    badSize[6] = 0x80;
+    expect(sniffAudio(badSize)).toBeNull();
+
+    const dir = path.dirname(fileURLToPath(import.meta.url));
+    const id3File = path.join(dir, "fixtures", "audio", "id3v2.mp3");
+    const plainFile = path.join(dir, "fixtures", "audio", "mpeg-frame.mp3");
+    expect(readChatSoundFile(id3File).mime).toBe("audio/mpeg");
+    expect(readChatSoundFile(plainFile).mime).toBe("audio/mpeg");
+    const notes = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "cleric-mp3-")), "notes.mp3");
+    fs.writeFileSync(notes, "not really an mp3 file!!!");
+    expect(() => readChatSoundFile(notes)).toThrow(/audio/);
+    expect(() => readChatSoundFile("/tmp/../secret.mp3")).toThrow(/local audio/);
+    expect(() => readChatSoundFile("https://example.com/beep.mp3")).toThrow(/local audio/);
+  });
 });
+
+function magic(text: string): Uint8Array {
+  const bytes = new Uint8Array(12);
+  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+  return bytes;
+}
 
 function ascii(bytes: Uint8Array, start: number, end: number): string {
   return String.fromCharCode(...bytes.slice(start, end));

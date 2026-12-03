@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
@@ -337,6 +338,45 @@ describe("sound timer playback", () => {
     expect(local[0].volume).toBe(0.7);
     expect(local[0].mime).toBe("audio/wav");
     expect(timers.plays.length).toBe(before);
+  });
+
+  it("plays an ID3v2 MP3 from Test in the app and from a live timer on the alerts overlay", async () => {
+    const file = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "audio", "id3v2.mp3");
+    const bytes = fs.readFileSync(file);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-sound-id3-"));
+    const started = await start(dir);
+    closers.push(started.close);
+    const alerts = await listen(started.port, "/ws/alerts");
+    started.engine.saveAudio({ volume: 0.35 });
+    const saved = started.engine.saveTimer({
+      name: "Tagged",
+      enabled: true,
+      filePaths: [file],
+      delayMinutes: 0.01,
+      minMinutes: 0.01,
+      maxMinutes: 0.01,
+    });
+    expect(saved.timers[0]?.playable).toBe(true);
+    expect(saved.overlayUrl).toBe(`http://127.0.0.1:${started.port}/overlay/alerts`);
+    await started.engine.test(saved.timers[0]?.id ?? "");
+    const local = started.events.filter((event) => event.type === "sound-timer-play");
+    expect(local).toHaveLength(1);
+    if (local[0]?.type !== "sound-timer-play") throw new Error("missing test play");
+    expect(local[0].mime).toBe("audio/mpeg");
+    expect(local[0].volume).toBe(0.35);
+    expect(Buffer.from(local[0].audioBase64, "base64")).toEqual(bytes);
+    expect(alerts.plays).toEqual([]);
+
+    started.engine.setLive(true);
+    const body = await alerts.nextPlay();
+    const frame = JSON.parse(body) as { type: string; volume: number; id: string };
+    expect(frame.type).toBe("sound-timer-play");
+    expect(frame.volume).toBe(0.35);
+    const media = await fetch(`http://127.0.0.1:${started.port}/overlay/timer-sound/${frame.id}`);
+    expect(media.status).toBe(200);
+    expect(media.headers.get("content-type")).toBe("audio/mpeg");
+    expect(Buffer.from(await media.arrayBuffer())).toEqual(bytes);
+    started.engine.setLive(false);
   });
 
   it("plays Test in the app and does not send it to the alerts overlay", async () => {
