@@ -11,6 +11,7 @@ import type { BuiltinTtsSettings } from "../shared/tts-builtin";
 import type { ShortcutHooks } from "./stages/chat";
 import { startStages, stopStages } from "./stages";
 import { overlayEndpoint } from "../shared/overlay-address";
+import { idleSoundTimersSnapshot, type SoundTimerInput, type SoundTimersSnapshot } from "../shared/sound-timers";
 import { RuntimeBot } from "./runtime-bot";
 
 export class Runtime extends RuntimeBot {
@@ -38,6 +39,7 @@ export class Runtime extends RuntimeBot {
     }
     await this.syncBotPlatforms();
     this.syncTips();
+    this.noteSoundTimers();
     this.log.info(`${brand.slug} started`, {
       version: this.version,
       overlayPort: port,
@@ -237,6 +239,34 @@ export class Runtime extends RuntimeBot {
     this.host.chat?.applyShortcuts();
   }
 
+
+  soundTimersState(): SoundTimersSnapshot {
+    return this.host.soundTimers?.snapshot() ?? idleSoundTimersSnapshot();
+  }
+
+  saveSoundTimer(input: SoundTimerInput): SoundTimersSnapshot {
+    const engine = this.host.soundTimers;
+    if (!engine) throw new Error("Sound timers are still starting.");
+    return engine.saveTimer(input);
+  }
+
+  deleteSoundTimer(id: string): SoundTimersSnapshot {
+    const engine = this.host.soundTimers;
+    if (!engine) throw new Error("Sound timers are still starting.");
+    return engine.deleteTimer(id);
+  }
+
+  saveSoundTimerAudio(patch: { volume?: unknown; outputDeviceId?: unknown }): SoundTimersSnapshot {
+    const engine = this.host.soundTimers;
+    if (!engine) throw new Error("Sound timers are still starting.");
+    return engine.saveAudio(patch);
+  }
+
+  testSoundTimer(id: string): Promise<void> {
+    const engine = this.host.soundTimers;
+    if (!engine) throw new Error("Sound timers are still starting.");
+    return engine.test(id);
+  }
 
   protected engine() {
     const engine = this.host.redeems;

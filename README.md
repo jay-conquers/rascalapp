@@ -134,10 +134,13 @@ Add a browser source. The pages are loopback only. Use 1920×1080, leave custom 
 | Chat only, on that page | `http://127.0.0.1:4777/overlay?layer=chat` |
 | Alerts only, on that page | `http://127.0.0.1:4777/overlay?layer=alerts` |
 | Alerts | `http://127.0.0.1:4777/overlay/alerts` |
+| Sound Timers | `http://127.0.0.1:4777/overlay/sound-timers` |
 | Chat | `http://127.0.0.1:4777/overlay/chat` |
 | Vertical chat | `http://127.0.0.1:4777/overlay/chat?preset=vertical` |
 
 `/overlay` draws chat and alerts in one browser source. Alert sound stays in that page, so Control audio via OBS still works. `?preset=vertical` on `/overlay` uses the vertical chat box. `/overlay/alerts` and `/overlay/chat` stay as they are for sources you already added. A page counts as connected when it can show alerts, and the count drops when that page closes.
+
+Sound Timers are a separate tab. Each timer plays one of its files at random, only while Twitch, YouTube, or Kick is confirmed live. The wait after a sound, and the random wait after that, are set in minutes (0.5 is 30 seconds). Volume and the output device on that tab do not change redeem alerts, speech, or the chat chime. Live playback and Test use the same path. Add `http://127.0.0.1:4777/overlay/sound-timers` as its own browser source when you want an OBS fader that is not the alerts source. Leave the alerts source you already have. Use 1920×1080, turn on Control audio via OBS, and leave custom CSS empty. The timers are saved in `sound-timers.json`. An older install with no such file loads with none.
 
 ## Build from source
 

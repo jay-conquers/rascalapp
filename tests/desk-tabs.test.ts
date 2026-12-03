@@ -48,11 +48,12 @@ function sourceFiles(dir: string): string[] {
 
 describe("desk tab rules", () => {
   it("lists Chat first and locks it, then the panels that can be hidden", () => {
-    expect(DESK_TABS.map((tab) => tab.id)).toEqual(["chat", "redeems", "stream", "overlay", "tts", "bot", "actions"]);
+    expect(DESK_TABS.map((tab) => tab.id)).toEqual(["chat", "redeems", "sound-timers", "stream", "overlay", "tts", "bot", "actions"]);
     expect(tabInBar(defaultTabs(), BOTH, "actions")).toBe(false);
     expect(tabInBar(defaultTabs(), BOTH, "actions", { actions: true })).toBe(true);
     expect(DESK_TABS[0]).toMatchObject({ label: "Chat", view: "desk", locked: true });
     expect(DESK_TABS.find((tab) => tab.id === "redeems")).toMatchObject({ label: "Redeems", view: "redeems", platform: "twitch" });
+    expect(DESK_TABS.find((tab) => tab.id === "sound-timers")).toMatchObject({ label: "Sound Timers", view: "sound-timers", locked: false });
     expect(DESK_TABS.find((tab) => tab.id === "overlay")).toMatchObject({ label: "Chat overlay", view: "chat" });
     expect(defaultTabs()).toEqual({ hidden: [] });
     expect(TABS_SUMMARY).toMatch(/Chat always stays/);
@@ -190,6 +191,9 @@ describe("desk tab window", () => {
     expect(html.indexOf('data-testid="desk-tab-chat"')).toBeLessThan(html.indexOf('data-testid="desk-tab-redeems"'));
     expect(html).toMatch(/data-testid="desk-tab-chat"[^>]*class="text-button on"/);
     expect(html).toContain('data-testid="desk-tab-redeems"');
+    expect(html.indexOf('data-testid="desk-tab-redeems"')).toBeLessThan(html.indexOf('data-testid="desk-tab-sound-timers"'));
+    expect(html).toContain('data-testid="desk-tab-sound-timers"');
+    expect(html).toContain("Sound Timers");
     expect(html).toContain('data-testid="desk-tab-stream"');
     expect(html).toContain('data-testid="desk-tab-overlay"');
     expect(html).toContain('data-testid="desk-tab-tts"');
@@ -219,7 +223,7 @@ describe("desk tab window", () => {
     const hidden = renderToStaticMarkup(
       createElement(DeskTabs, {
         view: "bot",
-        tabs: { hidden: ["tts", "bot"] },
+        tabs: { hidden: ["tts", "bot", "sound-timers"] },
         platforms: BOTH,
         onOpen: () => undefined,
         onHide: () => undefined,
@@ -227,6 +231,7 @@ describe("desk tab window", () => {
     );
     expect(hidden).not.toContain('data-testid="desk-tab-tts"');
     expect(hidden).not.toContain('data-testid="desk-tab-bot"');
+    expect(hidden).not.toContain('data-testid="desk-tab-sound-timers"');
     expect(hidden).toContain('data-testid="desk-tab-redeems"');
     expect(hidden).toContain('data-testid="desk-tab-stream"');
     expect(hidden).toContain('data-testid="desk-tab-chat"');
@@ -270,6 +275,8 @@ describe("desk tab window", () => {
     expect(html).toMatch(/id="tab-chat"[^>]*checked/);
     expect(html).toMatch(/id="tab-chat"[^>]*disabled/);
     expect(html).toContain('id="tab-redeems"');
+    expect(html).toContain('id="tab-sound-timers"');
+    expect(html).toContain("Sound Timers");
     expect(html).toContain('id="tab-stream"');
     expect(html).toContain('id="tab-overlay"');
     expect(html).toContain('id="tab-tts"');

@@ -7,6 +7,7 @@ import type { RedeemSnapshot } from "../shared/redeems";
 import type { KickDeskState } from "../shared/kick/desk-state";
 import type { YoutubeDeskState } from "../shared/youtube/desk-state";
 import type { ActionsScreen } from "../shared/api";
+import type { SoundTimersSnapshot } from "../shared/sound-timers";
 import type { AppEvent, AuthState, ChatMessage, ConnectionStatus, LoginPrompt, ModAction, Settings, StreamInfo } from "../shared/types";
 import { ChatFeed } from "./components/ChatFeed";
 import { ModLogPanel } from "./components/ModLogPanel";
@@ -28,6 +29,8 @@ import { twitchLoginMissesReadScopes } from "../shared/scopes";
 import { kickLink, twitchLink, youtubeLink, type SendTargets } from "../shared/send-targets";
 import { defaultChatAlert } from "../shared/chat-alert";
 import { playChatChime } from "./chat-sound";
+import { playSoundTimerClip, stopSoundTimerClip } from "./sound-timer-audio";
+import { SoundTimersView } from "./components/SoundTimersView";
 import { BrandMark, Wordmark, GearIcon, PinIcon } from "./components/icons";
 import { StatusPill } from "./components/StatusPill";
 import { DeskTabs } from "./components/DeskTabs";
@@ -74,6 +77,7 @@ export function App() {
   const [version, setVersion] = useState("");
   const [fileNotices, setFileNotices] = useState<string[]>([]);
   const [actions, setActions] = useState<ActionsScreen | null>(null);
+  const [soundTimers, setSoundTimers] = useState<SoundTimersSnapshot | null>(null);
   const [modLog, setModLog] = useState<ModAction[]>([]);
   const [modOpen, setModOpen] = useState(false);
   const sendSeq = useRef(0);
@@ -127,6 +131,9 @@ export function App() {
       else if (event.type === "redeems") setRedeems(event.redeems);
       else if (event.type === "toast") setToast({ tone: event.tone, text: event.text });
       else if (event.type === "tts-play-local") void playLocalWav(event.wavBase64, event.deviceId);
+      else if (event.type === "sound-timers") setSoundTimers(event.soundTimers);
+      else if (event.type === "sound-timer-play") void playSoundTimerClip(event);
+      else if (event.type === "sound-timer-stop") stopSoundTimerClip();
     };
     const unsubscribe = bridge.onEvent((event) => {
       if (!live) queued.push(event);
@@ -167,6 +174,11 @@ export function App() {
   useEffect(() => {
     if (view !== "settings") return;
     void api()?.actionsState?.().then(setActions).catch(() => undefined);
+  }, [view]);
+
+  useEffect(() => {
+    if (view !== "sound-timers") return;
+    void api()?.soundTimersState?.().then(setSoundTimers).catch(() => undefined);
   }, [view]);
 
   useEffect(() => {
@@ -417,6 +429,8 @@ export function App() {
         />
       ) : shownView === "tts" ? (
         <TtsView enabledIds={enabledIds} />
+      ) : shownView === "sound-timers" ? (
+        <SoundTimersView state={soundTimers} onChange={setSoundTimers} />
       ) : shownView === "bot" ? (
         <BotView enabledIds={enabledIds} />
       ) : shownView === "stream" ? (

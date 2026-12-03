@@ -3,6 +3,7 @@ import type { FeedToggles, NoticeKind } from "./feed-toggles";
 import type { SendTargets } from "./send-targets";
 import type { ChatAlertSettings } from "./chat-alert";
 import type { TabSettings } from "./desk-tabs";
+import type { SoundTimersSnapshot } from "./sound-timers";
 import type { PlatformSelection } from "./platform/selection";
 
 export type { FeedToggles, NoticeKind } from "./feed-toggles";
@@ -226,7 +227,10 @@ export type AppEvent =
   | { seq: number; type: "mod-log-clear" }
   | { seq: number; type: "toast"; tone: "error" | "ok"; text: string }
   | { seq: number; type: "tts-play-local"; deviceId: string; wavBase64: string }
-  | { seq: number; type: "chat-alert" };
+  | { seq: number; type: "chat-alert" }
+  | { seq: number; type: "sound-timers"; soundTimers: SoundTimersSnapshot }
+  | { seq: number; type: "sound-timer-play"; volume: number; deviceId: string; mime: string; audioBase64: string }
+  | { seq: number; type: "sound-timer-stop" };
 
 export interface AppSnapshot {
   seq: number;

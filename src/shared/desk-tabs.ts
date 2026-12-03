@@ -17,7 +17,7 @@
 
 import { isPlatformEnabled, platformLabel, type PlatformSelection } from "./platform/selection";
 
-export type DeskView = "desk" | "settings" | "redeems" | "stream" | "chat" | "tts" | "bot" | "actions";
+export type DeskView = "desk" | "settings" | "redeems" | "sound-timers" | "stream" | "chat" | "tts" | "bot" | "actions";
 
 export interface DeskTab {
   id: string;
@@ -36,6 +36,7 @@ export interface DeskTab {
 export const DESK_TABS: readonly DeskTab[] = [
   { id: "chat", label: "Chat", view: "desk", locked: true },
   { id: "redeems", label: "Redeems", view: "redeems", locked: false, platform: "twitch" },
+  { id: "sound-timers", label: "Sound Timers", view: "sound-timers", locked: false },
   { id: "stream", label: "Stream info", view: "stream", locked: false },
   { id: "overlay", label: "Chat overlay", view: "chat", locked: false },
   { id: "tts", label: "TTS", view: "tts", locked: false },

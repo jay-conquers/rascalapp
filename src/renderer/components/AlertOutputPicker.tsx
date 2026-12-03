@@ -10,10 +10,17 @@ export function AlertOutputPicker({
   deviceId,
   onDeviceId,
   onTest,
+  help = HELP,
+  showTest = true,
+  fieldId = "settings-alert-output",
 }: {
   deviceId: string;
   onDeviceId: (deviceId: string) => void;
   onTest: (deviceId: string) => void;
+  /** Replaces the chat-chime explanation when another feature uses this picker. */
+  help?: string;
+  showTest?: boolean;
+  fieldId?: string;
 }) {
   const [list, setList] = useState<OutputDeviceList | null>(null);
   const [supported, setSupported] = useState<boolean | null>(null);
@@ -45,10 +52,10 @@ export function AlertOutputPicker({
 
   return (
     <div className="output-device" data-testid="alert-output">
-      <label htmlFor="settings-alert-output">Output device</label>
+      <label htmlFor={fieldId}>Output device</label>
       <div className="output-device-row">
         <select
-          id="settings-alert-output"
+          id={fieldId}
           data-setting="chatAlert.outputDeviceId"
           data-testid="alert-output-device"
           value={shown}
@@ -69,11 +76,13 @@ export function AlertOutputPicker({
         }}>
           Refresh devices
         </button>
-        <button type="button" className="ghost" data-testid="alert-test-sound" onClick={() => onTest(shown)}>
-          Test sound
-        </button>
+        {showTest ? (
+          <button type="button" className="ghost" data-testid="alert-test-sound" onClick={() => onTest(shown)}>
+            Test sound
+          </button>
+        ) : null}
       </div>
-      <p className="count" data-testid="alert-output-help">{HELP}</p>
+      <p className="count" data-testid="alert-output-help">{help}</p>
       {!canRoute ? (
         <p className="count" data-testid="alert-output-unsupported">
           This system plays the chime on the default output. Choosing another device is not available here.

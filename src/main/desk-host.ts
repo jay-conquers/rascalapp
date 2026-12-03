@@ -4,6 +4,7 @@ import { localAlertMedia, type AlertMedia } from "./alert-media";
 import { ActionClips } from "./actions/overlay-sound";
 import type { ChatOverlayEngine, ShortcutHooks } from "./stages/chat";
 import type { RedeemEngine } from "./redeems/engine";
+import type { SoundTimerEngine } from "./sound-timers/engine";
 import type { AppContext } from "./stages/types";
 
 /**
@@ -21,6 +22,7 @@ export class DeskHost {
   bot: BotHandle | null = null;
   chat: ChatOverlayEngine | null = null;
   redeems: RedeemEngine | null = null;
+  soundTimers: SoundTimerEngine | null = null;
   shortcuts: ShortcutHooks | null = null;
   /** The context the embedded bot was started with. */
   botContext: AppContext | null = null;
