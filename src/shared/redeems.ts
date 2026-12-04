@@ -174,6 +174,8 @@ export interface RedeemSnapshot {
   /** Rewards kept off the list. Show again removes an id from this list. */
   hidden: HiddenReward[];
   queue: { current: AlertView | null; pending: AlertView[] };
+  /** 0–1 master for redeem and action audio on the overlay. 1 keeps each item's own level. */
+  alertVolume: number;
 }
 
 /** How long a playing alert may run before the queue moves on without an overlay ack. */

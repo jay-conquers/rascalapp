@@ -17,6 +17,24 @@ export interface BuiltinTtsSettings {
   sentenceSilence: number;
   /** A .ttf, .otf, or .woff2 file for the on-stream text card. Empty uses the system font. */
   cardFontPath: string;
+  /** Image used as the speech card. Empty keeps the plain text line. */
+  cardImagePath: string;
+  /** Horizontal anchor of the card on the 1920×1080 overlay. 50 is centered. */
+  cardX: number;
+  /** Top of the card, as a percent of the overlay height. */
+  cardY: number;
+  /** Card width as a percent of the overlay width. */
+  cardWidth: number;
+  /** Text size in pixels. */
+  cardFontSize: number;
+  /** Text color. `#ffffff` is the plain white line. */
+  cardColor: string;
+  cardAlign: "left" | "center" | "right";
+  /** Text anchor on a custom card image, as a percent of that image. */
+  cardTextX: number;
+  cardTextY: number;
+  /** Text width as a percent of the card image. */
+  cardTextWidth: number;
   /** Desktop playback device. Empty plays only through the overlay browser source. */
   outputDeviceId: string;
   pronunciations: Pronunciation[];
@@ -104,6 +122,16 @@ export const DEFAULT_BUILTIN_TTS: BuiltinTtsSettings = {
   noiseW: 0.3,
   sentenceSilence: 0.3,
   cardFontPath: "",
+  cardImagePath: "",
+  cardX: 50,
+  cardY: 8,
+  cardWidth: 70,
+  cardFontSize: 42,
+  cardColor: "#ffffff",
+  cardAlign: "center",
+  cardTextX: 50,
+  cardTextY: 50,
+  cardTextWidth: 90,
   outputDeviceId: "",
   pronunciations: [],
   maxChars: 200,
@@ -146,6 +174,16 @@ export function normalizeBuiltinTts(value: unknown): BuiltinTtsSettings {
     noiseW: clampNum(row.noiseW, 0, 1, DEFAULT_BUILTIN_TTS.noiseW),
     sentenceSilence: clampNum(row.sentenceSilence, 0, 2, DEFAULT_BUILTIN_TTS.sentenceSilence),
     cardFontPath: cleanPath(row.cardFontPath),
+    cardImagePath: cleanPath(row.cardImagePath),
+    cardX: clampInt(row.cardX, 0, 100, DEFAULT_BUILTIN_TTS.cardX),
+    cardY: clampInt(row.cardY, 0, 90, DEFAULT_BUILTIN_TTS.cardY),
+    cardWidth: clampInt(row.cardWidth, 10, 100, DEFAULT_BUILTIN_TTS.cardWidth),
+    cardFontSize: clampInt(row.cardFontSize, 12, 160, DEFAULT_BUILTIN_TTS.cardFontSize),
+    cardColor: cleanColor(row.cardColor),
+    cardAlign: row.cardAlign === "left" || row.cardAlign === "right" ? row.cardAlign : "center",
+    cardTextX: clampInt(row.cardTextX, 0, 100, DEFAULT_BUILTIN_TTS.cardTextX),
+    cardTextY: clampInt(row.cardTextY, 0, 100, DEFAULT_BUILTIN_TTS.cardTextY),
+    cardTextWidth: clampInt(row.cardTextWidth, 10, 100, DEFAULT_BUILTIN_TTS.cardTextWidth),
     outputDeviceId: cleanLabel(row.outputDeviceId, 200),
     pronunciations: readPronunciations(row.pronunciations),
     maxChars: clampInt(row.maxChars, 20, 1000, DEFAULT_BUILTIN_TTS.maxChars),
@@ -424,6 +462,14 @@ function cleanLabel(value: unknown, max: number): string {
   return value.replace(/\s+/g, " ").trim().slice(0, max);
 }
 
+function cleanColor(value: unknown): string {
+  if (typeof value !== "string") return DEFAULT_BUILTIN_TTS.cardColor;
+  const text = value.trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(text)) return text;
+  if (/^#[0-9a-f]{3}$/.test(text)) return `#${text[1]}${text[1]}${text[2]}${text[2]}${text[3]}${text[3]}`;
+  return DEFAULT_BUILTIN_TTS.cardColor;
+}
+
 function clampNum(value: unknown, min: number, max: number, fallback: number): number {
   const numeric = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(numeric)) return fallback;
@@ -434,6 +480,107 @@ function clampInt(value: unknown, min: number, max: number, fallback: number): n
   const numeric = typeof value === "number" ? value : Number(value);
   if (!Number.isInteger(numeric)) return fallback;
   return Math.max(min, Math.min(max, numeric));
+}
+
+/** Level written onto the overlay speech element. Gain is applied, then clamped to the element range. */
+export function ttsOverlayVolume(settings: Pick<BuiltinTtsSettings, "volume" | "gainDb">): number {
+  const gain = Math.pow(10, (Number.isFinite(settings.gainDb) ? settings.gainDb : 0) / 20);
+  const level = (settings.volume / 100) * gain;
+  if (!Number.isFinite(level)) return 0;
+  return Math.max(0, Math.min(1, level));
+}
+
+export interface TtsCardLayout {
+  /** True when the page should keep the original plain text line. */
+  legacy: boolean;
+  image: boolean;
+  x: number;
+  y: number;
+  width: number;
+  fontSize: number;
+  color: string;
+  align: "left" | "center" | "right";
+  textX: number;
+  textY: number;
+  textWidth: number;
+}
+
+/** `imageReady` is true only when a card file is on disk and safe to serve. */
+export function ttsCardLayout(settings: BuiltinTtsSettings, imageReady: boolean): TtsCardLayout {
+  const image = imageReady && settings.cardImagePath.length > 0;
+  const layout: TtsCardLayout = {
+    legacy: false,
+    image,
+    x: settings.cardX,
+    y: settings.cardY,
+    width: settings.cardWidth,
+    fontSize: settings.cardFontSize,
+    color: settings.cardColor,
+    align: settings.cardAlign,
+    textX: settings.cardTextX,
+    textY: settings.cardTextY,
+    textWidth: settings.cardTextWidth,
+  };
+  layout.legacy =
+    !image &&
+    layout.x === DEFAULT_BUILTIN_TTS.cardX &&
+    layout.y === DEFAULT_BUILTIN_TTS.cardY &&
+    layout.width === DEFAULT_BUILTIN_TTS.cardWidth &&
+    layout.fontSize === DEFAULT_BUILTIN_TTS.cardFontSize &&
+    layout.color === DEFAULT_BUILTIN_TTS.cardColor &&
+    layout.align === DEFAULT_BUILTIN_TTS.cardAlign;
+  return layout;
+}
+
+/**
+ * Fields the TTS form must not write unless the person changed them.
+ * An empty box that was never cleared stays as it was saved.
+ */
+const TTS_TOUCH_KEYS = new Set<string>([
+  "piperBin",
+  "modelPath",
+  "speakerName",
+  "cardFontPath",
+  "cardImagePath",
+  "outputDeviceId",
+  "cardX",
+  "cardY",
+  "cardWidth",
+  "cardFontSize",
+  "cardColor",
+  "cardAlign",
+  "cardTextX",
+  "cardTextY",
+  "cardTextWidth",
+  "pronunciations",
+  "blockedWords",
+  "templates",
+  "lengthScale",
+  "noiseScale",
+  "noiseW",
+  "sentenceSilence",
+  "volume",
+  "gainDb",
+  "bitsMin",
+  "superChatMin",
+  "giftWindowSec",
+  "raidDelaySec",
+]);
+
+export function ttsSavePatch(form: Partial<BuiltinTtsSettings>, edited: readonly string[]): Partial<BuiltinTtsSettings> {
+  const touched = new Set(edited);
+  const patch: Partial<BuiltinTtsSettings> = {};
+  if (form.mode === "builtin" || form.mode === "external") patch.mode = form.mode;
+  for (const [key, value] of Object.entries(form) as [keyof BuiltinTtsSettings, BuiltinTtsSettings[keyof BuiltinTtsSettings]][]) {
+    if (key === "mode") continue;
+    if (TTS_TOUCH_KEYS.has(key) && !touched.has(key)) continue;
+    if (typeof value === "number" && !Number.isFinite(value)) continue;
+    patch[key] = value as never;
+  }
+  if (touched.has("lengthScale") || touched.has("noiseScale") || touched.has("noiseW") || touched.has("sentenceSilence")) {
+    patch.scalesCustom = true;
+  }
+  return patch;
 }
 
 export const EVENT_TEMPLATES: Record<string, string> = {

@@ -6,9 +6,19 @@ The TTS tab has two modes.
 
 ## One overlay
 
-Add `http://127.0.0.1:4777/overlay` in OBS. That page plays chat, alerts, speech audio, and the speech text card. `/overlay/tts` is an optional extra page. It is not required.
+Add one OBS browser source: `http://127.0.0.1:4777/overlay`. That page plays chat, alerts, speech audio, and the speech text card. OBS keeps that source's fader. Do not add a second browser source for speech, redeem alerts, or Sound Timers. Set those levels with the sliders in the app.
 
-Set the text card font to a `.ttf`, `.otf`, or `.woff2` file on this computer. Leave it empty to use the system font.
+`/overlay/chat` and `/overlay/alerts` still work if a source already uses them. `/overlay/tts` is an optional extra page. It is not required.
+
+### Speech volume
+
+The TTS tab slider **Overlay speech volume** is the built-in speech level on `/overlay`. Gain is added on top of that slider, then the page clamps the level. Leave the output device empty and speech plays only through the overlay. If an output device is selected, that device also plays the line at full level. The overlay slider does not change the device.
+
+Redeem sounds, redeem videos that have audio, and action sounds share the **Alert volume** slider on Channel points and on Actions. 100% keeps each reward or action at its own level. Sound Timers have their own slider. The chat chime stays in the app and is not on the overlay. Shoutout clips are not played on the overlay.
+
+### Text card
+
+With no card image and the placement left as it is, the speech line is the same plain white text near the top as before. Upload a card image to put the line on your own art. Remove image clears the art. Reset card clears the art and puts the line back where it started. The font file can be a `.ttf`, `.otf`, or `.woff2` on this computer. Leave it empty to use the system font. Text size, color, align, where the card sits, and where the words sit on the image are on the TTS tab. **Save built-in voice** writes the fields you changed. An empty Piper program, voice file, speaker, or font that you did not clear is left as it was.
 
 ## An existing Piper voice
 

@@ -624,7 +624,7 @@ export function SettingsView({
             <SettingsSection id="alerts">
               <h4>Message sound</h4>
               <p className="count">
-                A short chime for new viewer messages. It stays off until you turn it on, and it still plays while this window is in the background. Your own messages, the bot, notices, and chat history do not play it.
+                A short chime for new viewer messages. It stays off until you turn it on, and it still plays while this window is in the background. Your own messages, the bot, notices, and chat history do not play it. This chime stays in the app. It is not played on the overlay.
               </p>
               <CheckRow
                 id="settings-alert-enabled"
@@ -887,6 +887,9 @@ export function SettingsView({
 
               <div className="settings-block">
                 <h4>Overlay</h4>
+                <p className="count">
+                  Add one OBS browser source for http://127.0.0.1:{port || "4777"}/overlay. Speech, alerts, and Sound Timers each have a volume slider in the app. OBS keeps that source's fader. /overlay/chat and /overlay/alerts keep working for sources you already added.
+                </p>
                 <Field
                   id="settings-overlay-port"
                   label="Overlay port"

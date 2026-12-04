@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { readSpeakerMap, type BuiltinTtsSettings } from "../../shared/tts-builtin";
+import { readSpeakerMap, ttsOverlayVolume, type BuiltinTtsSettings } from "../../shared/tts-builtin";
+import { layoutFor } from "./card";
 import type { TtsState } from "../../shared/tts";
 import { BuiltinQueue, type SpokenLine } from "./builtin-queue";
 import { loadTtsSettings, saveTtsSettings, ttsSettingsPath } from "./settings-file";
@@ -34,7 +35,12 @@ export class BuiltinSpeech {
   }
 
   save(patch: Partial<BuiltinTtsSettings>): BuiltinTtsSettings {
-    this.settings = saveTtsSettings(ttsSettingsPath(this.dir), { ...this.settings, ...patch });
+    const next = { ...this.settings };
+    for (const [key, value] of Object.entries(patch) as [keyof BuiltinTtsSettings, BuiltinTtsSettings[keyof BuiltinTtsSettings]][]) {
+      if (value === undefined) continue;
+      next[key] = value as never;
+    }
+    this.settings = saveTtsSettings(ttsSettingsPath(this.dir), next);
     return this.settings;
   }
 
@@ -117,16 +123,17 @@ export class BuiltinSpeech {
       return;
     }
     this.playback.holdWav(line.id, result.wav);
-    const gain = Math.pow(10, this.settings.gainDb / 20);
+    const rev = Date.now();
+    if (this.settings.cardFontPath) this.playback.broadcast({ type: "tts-font", url: true, rev });
     this.playback.broadcast({
       type: "tts-show",
       id: line.id,
       user: line.user,
       text: line.display,
       audio: this.playback.audioPath(line.id),
-      volume: Math.max(0, Math.min(1, (this.settings.volume / 100) * gain)),
+      volume: ttsOverlayVolume(this.settings),
+      card: { ...layoutFor(this.settings), rev },
     });
-    if (this.settings.cardFontPath) this.playback.broadcast({ type: "tts-font", url: true });
     if (this.settings.outputDeviceId) this.playback.playLocal(this.settings.outputDeviceId, result.wav);
     setTimeout(() => this.done(line.id), this.settings.maxPlaySec * 1000);
     if (this.playback.overlayCount() === 0 && !this.settings.outputDeviceId) {

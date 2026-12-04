@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { brand } from "../../shared/brand";
 import { allows, api } from "../api";
+import { AlertVolumeControl } from "./AlertVolumeControl";
 import { CheckRow } from "./CheckRow";
 import { overlayLinks } from "../../shared/overlay-address";
 import {
@@ -58,6 +59,7 @@ export function RedeemsView({
           </button>
         </div>
       </header>
+      <AlertVolumeControl volume={state.alertVolume} />
       {state.staleOverlay && (
         <div className="banner">
           <p>An overlay is still on an older build. It should reload itself. If the video still fills the screen, refresh the OBS browser source.</p>

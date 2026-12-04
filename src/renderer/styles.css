@@ -936,6 +936,18 @@ label.check-row {
   border-radius: 8px;
   overflow: hidden;
 }
+.tts-card-settings { display: grid; gap: 8px; }
+.tts-card-settings h3 { margin: 8px 0 0; }
+.tts-card-preview {
+  width: min(100%, 480px);
+  aspect-ratio: 16 / 9;
+  position: relative;
+  background: var(--stage);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.tts-card-preview img { display: block; width: 100%; height: auto; }
 .placement-video { position: absolute; background: var(--accent); border-radius: 2px; }
 
 .overlay-page, .tts-page, .bot-page {

@@ -220,6 +220,68 @@ describe("chat overlay socket", () => {
     expect(frames.some((frame) => frame.type === "hello" && frame.overlayHash === engine.overlayHash)).toBe(true);
     ws.close();
   });
+
+  it("serves a custom speech card and tells a new overlay the plain line is still the default", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-tts-card-"));
+    dirs.push(dir);
+    const png = path.join(dir, "card.png");
+    fs.writeFileSync(png, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"));
+    const bus = new ChatBus();
+    const server = new OverlayServer(() => bus.messages, new Logger(null));
+    servers.push(server);
+    const port = await server.start(0);
+    const engine = new ChatOverlayEngine(fakeContext(dir, bus, server));
+    engines.push(engine);
+    await engine.start();
+
+    const missing = await fetch(`http://127.0.0.1:${port}/overlay/tts-card`);
+    expect(missing.status).toBe(404);
+
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/tts`);
+    const frames: { type?: string; legacy?: boolean; image?: boolean; volume?: number }[] = [];
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("speech socket timed out")), 4000);
+      ws.addEventListener("message", (event) => {
+        frames.push(JSON.parse(String(event.data)) as { type?: string; legacy?: boolean });
+        const card = frames.some((frame) => frame.type === "tts-card" && frame.legacy === true);
+        const level = frames.some((frame) => frame.type === "tts-volume" && frame.volume === 1);
+        if (card && level) {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+      ws.addEventListener("error", () => reject(new Error("speech socket failed")));
+    });
+    expect(frames.some((frame) => frame.type === "tts-volume" && frame.volume === 1)).toBe(true);
+    ws.close();
+
+    engine.saveTts({ mode: "builtin", cardImagePath: png, cardX: 40, cardY: 12 });
+    const image = await fetch(`http://127.0.0.1:${port}/overlay/tts-card`);
+    expect(image.status).toBe(200);
+    expect(image.headers.get("content-type")).toBe("image/png");
+    expect(image.headers.get("cache-control")).toBe("no-store");
+    expect(Buffer.from(await image.arrayBuffer()).byteLength).toBeGreaterThan(8);
+    engine.saveTts({ cardImagePath: path.join(dir, "notes.txt") });
+    expect((await fetch(`http://127.0.0.1:${port}/overlay/tts-card`)).status).toBe(404);
+    expect(engine.readTts().piperBin).toBe("");
+    engine.saveTts({ piperBin: "/opt/piper/piper", modelPath: "/voices/a.onnx", speakerName: "Calm", cardFontPath: "/fonts/card.ttf" });
+    engine.saveTts({
+      mode: "builtin",
+      piperBin: undefined,
+      modelPath: undefined,
+      speakerName: undefined,
+      cardFontPath: undefined,
+      cardImagePath: undefined,
+    });
+    expect(engine.readTts().piperBin).toBe("/opt/piper/piper");
+    expect(engine.readTts().modelPath).toBe("/voices/a.onnx");
+    expect(engine.readTts().speakerName).toBe("Calm");
+    expect(engine.readTts().cardFontPath).toBe("/fonts/card.ttf");
+    engine.saveTts({ cardFontPath: "" });
+    expect(engine.readTts().cardFontPath).toBe("");
+    expect(engine.readTts().piperBin).toBe("/opt/piper/piper");
+    expect(engine.readTts().cardX).toBe(40);
+  });
 });
 
 function fakeContext(dir: string, chat: ChatBus, server: OverlayServer): AppContext {

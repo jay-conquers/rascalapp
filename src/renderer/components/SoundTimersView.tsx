@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { brand } from "../../shared/brand";
 import { MAX_SOUND_FILES } from "../../shared/redeems";
+import { overlayLinks } from "../../shared/overlay-address";
 import { formatMinutes, gapText, parseMinutes, type SoundTimerInput, type SoundTimersSnapshot, type SoundTimerView } from "../../shared/sound-timers";
 import { allows, api } from "../api";
 import { CheckRow } from "./CheckRow";
@@ -152,13 +153,17 @@ function AudioControls({
 }
 
 function OverlayNote({ url, count }: { url: string; count: number }) {
+  const links = overlayLinks(url);
   return (
     <div data-testid="sound-timer-overlay">
       <p className="form-note">
-        A live timer plays on the alerts browser source already in OBS, at the volume above. Test plays here in {brand.displayName} at that same volume, and does not also play on the overlay.
+        A live timer plays through the one OBS browser source at /overlay, at the volume above. /overlay/alerts still plays it if that source is already in OBS. Test plays here in {brand.displayName} at that same volume, and does not also play on the overlay. OBS keeps that source's fader.
       </p>
       <p className="count">
-        Alerts source: <code data-testid="sound-timer-url">{url}</code>
+        Overlay: <code>{links.combined}</code>
+      </p>
+      <p className="count">
+        Alerts only: <code data-testid="sound-timer-url">{links.alerts}</code>
       </p>
       {count === 0 ? <p className="form-note">That source is not connected, so a live sound is not heard in OBS. Test still plays here.</p> : null}
     </div>

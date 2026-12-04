@@ -299,6 +299,14 @@ function registerIpc(runtime: Runtime): void {
     }),
   );
   ipcMain.handle("app:sound-timers-audio", (_event, patch: unknown) => guard(() => runtime.saveSoundTimerAudio(asSoundTimerAudio(patch))));
+  ipcMain.handle("app:alert-volume", (_event, volume: unknown) => guard(() => runtime.saveAlertVolume(volume)));
+  ipcMain.handle("app:tts-card-image", () =>
+    guard(() => {
+      const image = runtime.ttsCardImage();
+      if (!image) return null;
+      return { mime: image.mime, bytes: image.bytes };
+    }),
+  );
   ipcMain.handle("app:sound-timers-test", (_event, id: unknown) =>
     guard(() => {
       if (typeof id !== "string") throw new Error("Missing timer.");
