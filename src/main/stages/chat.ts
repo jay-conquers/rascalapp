@@ -72,7 +72,7 @@ export class ChatOverlayEngine {
       },
       playLocal: (deviceId, wav) => this.ctx.emit({ type: "tts-play-local", deviceId, wavBase64: wav.toString("base64") }),
       audioPath: (id) => overlayAsset("", `/overlay/tts-audio/${id}`),
-    });
+    }, () => Date.now(), ctx.log);
   }
 
   get overlayHash(): string {

@@ -2,7 +2,7 @@
 
 The TTS tab has two modes.
 
-**Built-in** speaks with a Piper program and a `.onnx` voice on this computer. If that program is missing, espeak is used. **External service** uses an external TTS service over HTTP.
+**Built-in** speaks with a Piper program and a `.onnx` voice on this computer. A successful Piper run is what plays. espeak is used only when Piper is not selected or did not write audio. The app log records `speech line` with `engine` `piper` or `fallback` for each line that played. **External service** uses an external TTS service over HTTP.
 
 ## One overlay
 
@@ -18,7 +18,17 @@ Redeem sounds, redeem videos that have audio, and action sounds share the **Aler
 
 ### Text card
 
-With no card image and the placement left as it is, the speech line is the same plain white text near the top as before. Upload a card image to put the line on your own art. Remove image clears the art. Reset card clears the art and puts the line back where it started. The font file can be a `.ttf`, `.otf`, or `.woff2` on this computer. Leave it empty to use the system font. Text size, color, align, where the card sits, and where the words sit on the image are on the TTS tab. **Save built-in voice** writes the fields you changed. An empty Piper program, voice file, speaker, or font that you did not clear is left as it was.
+The same card is used for `!tts` and for thank-you lines that are read aloud. It is drawn on the one `/overlay` source. Chat chime audio stays in the app.
+
+With no image, a neutral dark plate holds the line. The plate also shows through a transparent image. Fill, border, border width, and padding are on the TTS tab. Upload an empty frame if you want your own art. Don't paint the name, the platform badge, or the progress bar into the image. The app draws those.
+
+Show the card is on by default. Turning it off hides the card and still plays the audio. The name can sit above the message, in front of it as "Name: message", or be left off. Name color and name size start from the body color and size. The name stays on one line and ends in an ellipsis. The message wraps. On an image, text width is the text-width control. On the plate, max width starts at 560 pixels.
+
+The platform badge is on by default and sits to the left of the name. The labels are TW, YT, Kick, and TEST. Each platform has its own color: Twitch purple, YouTube red, Kick green, and a neutral gray for TEST. The progress bar is on by default. It follows this line's audio from left to right, starts over for the next line, and hides with the card when the line ends. Fill, track, and thickness are on the TTS tab. The card fades and slides for about a quarter of a second when it appears and when it hides. That motion is on by default.
+
+The 16:9 preview shows a sample TEST badge and a half-full bar so those can be placed on the art. The preview does not load the font file.
+
+Remove image clears the art. Reset card clears the art and puts the card back to the neutral defaults, including the plate, badge, bar, and motion. The font file can be a `.ttf`, `.otf`, or `.woff2` on this computer. Leave it empty to use the system font. Text size, color, align, where the card sits, and where the words sit on the image are on the TTS tab. **Save built-in voice** writes the fields you changed. An empty Piper program, voice file, speaker, or font that you did not clear is left as it was. Changing a card control updates `/overlay` while it is open.
 
 ## An existing Piper voice
 

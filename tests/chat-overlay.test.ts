@@ -221,7 +221,7 @@ describe("chat overlay socket", () => {
     ws.close();
   });
 
-  it("serves a custom speech card and tells a new overlay the plain line is still the default", async () => {
+  it("serves a custom speech card and tells a new overlay the neutral plate is the default", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cleric-tts-card-"));
     dirs.push(dir);
     const png = path.join(dir, "card.png");
@@ -238,12 +238,12 @@ describe("chat overlay socket", () => {
     expect(missing.status).toBe(404);
 
     const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/tts`);
-    const frames: { type?: string; legacy?: boolean; image?: boolean; volume?: number }[] = [];
+    const frames: { type?: string; legacy?: boolean; image?: boolean; volume?: number; plate?: boolean; show?: boolean; badge?: boolean; progress?: boolean; plateFill?: string; motion?: boolean }[] = [];
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error("speech socket timed out")), 4000);
       ws.addEventListener("message", (event) => {
-        frames.push(JSON.parse(String(event.data)) as { type?: string; legacy?: boolean });
-        const card = frames.some((frame) => frame.type === "tts-card" && frame.legacy === true);
+        frames.push(JSON.parse(String(event.data)) as { type?: string; legacy?: boolean; plate?: boolean; show?: boolean; badge?: boolean; progress?: boolean });
+        const card = frames.some((frame) => frame.type === "tts-card" && frame.legacy === false && frame.plate === true && frame.show === true && frame.badge === true && frame.progress === true && frame.motion === true);
         const level = frames.some((frame) => frame.type === "tts-volume" && frame.volume === 1);
         if (card && level) {
           clearTimeout(timer);
@@ -251,6 +251,24 @@ describe("chat overlay socket", () => {
         }
       });
       ws.addEventListener("error", () => reject(new Error("speech socket failed")));
+    });
+    engine.saveTts({ cardPlateFill: "#112233" });
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("speech card update timed out")), 4000);
+      const seen = () => frames.some((frame) => frame.type === "tts-card" && frame.plateFill === "#112233");
+      const onMessage = (event: { data: unknown }) => {
+        frames.push(JSON.parse(String(event.data)) as { type?: string; plateFill?: string });
+        if (!seen()) return;
+        clearTimeout(timer);
+        ws.removeEventListener("message", onMessage);
+        resolve();
+      };
+      ws.addEventListener("message", onMessage);
+      if (seen()) {
+        clearTimeout(timer);
+        ws.removeEventListener("message", onMessage);
+        resolve();
+      }
     });
     expect(frames.some((frame) => frame.type === "tts-volume" && frame.volume === 1)).toBe(true);
     ws.close();
@@ -281,6 +299,10 @@ describe("chat overlay socket", () => {
     expect(engine.readTts().cardFontPath).toBe("");
     expect(engine.readTts().piperBin).toBe("/opt/piper/piper");
     expect(engine.readTts().cardX).toBe(40);
+    expect(engine.readTts().cardPlateFill).toBe("#112233");
+    expect(engine.readTts().piperBin).toBe("/opt/piper/piper");
+    expect(engine.readTts().modelPath).toBe("/voices/a.onnx");
+    expect(engine.readTts().speakerName).toBe("Calm");
   });
 });
 

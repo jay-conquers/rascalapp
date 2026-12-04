@@ -64,13 +64,50 @@ function ttsLayerMarkup(prefix: string): string {
   const ttsClip = document.getElementById("tts-clip");
   const ttsArt = document.createElement("img");
   const ttsText = document.createElement("div");
+  const ttsHeader = document.createElement("div");
+  const ttsBadge = document.createElement("span");
+  const ttsName = document.createElement("span");
+  const ttsMessage = document.createElement("div");
+  const ttsTrack = document.createElement("div");
+  const ttsFill = document.createElement("div");
   ttsArt.id = "tts-card-art";
   ttsArt.alt = "";
   ttsText.id = "tts-card-text";
+  ttsBadge.id = "tts-card-badge";
+  ttsName.id = "tts-card-name";
+  ttsMessage.id = "tts-card-message";
+  ttsTrack.id = "tts-card-progress";
+  ttsFill.id = "tts-card-progress-fill";
+  ttsHeader.append(ttsBadge, ttsName);
+  ttsTrack.append(ttsFill);
+  ttsText.append(ttsHeader, ttsMessage, ttsTrack);
+  ttsBadge.style.color = "#111111";
+  ttsBadge.style.fontWeight = "700";
+  ttsBadge.style.fontSize = "12px";
+  ttsBadge.style.lineHeight = "1.2";
+  ttsBadge.style.padding = "2px 6px";
+  ttsBadge.style.borderRadius = "4px";
+  ttsBadge.style.flex = "0 0 auto";
+  ttsName.style.overflow = "hidden";
+  ttsName.style.textOverflow = "ellipsis";
+  ttsName.style.whiteSpace = "nowrap";
+  ttsName.style.minWidth = "0";
+  ttsName.style.maxWidth = "100%";
+  ttsMessage.style.whiteSpace = "pre-wrap";
+  ttsMessage.style.overflowWrap = "anywhere";
+  ttsTrack.style.width = "100%";
+  ttsTrack.style.marginTop = "8px";
+  ttsTrack.style.overflow = "hidden";
+  ttsFill.style.height = "100%";
+  ttsFill.style.width = "0%";
   document.body.append(ttsAudio);
   var ttsLegacyStyle = "display:none;position:absolute;left:50%;top:8%;transform:translateX(-50%);max-width:70%;color:#fff;font:600 42px var(--tts-font, system-ui, sans-serif);text-align:center;text-shadow:0 2px 6px #000";
   var ttsCustom = false;
   var ttsCardStyle = null;
+  var ttsPlaying = false;
+  var ttsToken = 0;
+  var ttsLine = { user: "", text: "", platform: "" };
+  var ttsMount = "";
 
   function ttsNum(value, fallback, min, max) {
     var numeric = Number(value);
@@ -82,45 +119,53 @@ function ttsLayerMarkup(prefix: string): string {
     return value === "left" || value === "right" ? value : "center";
   }
 
-  function ttsColor(value) {
-    return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : "#ffffff";
+  function ttsColor(value, fallback) {
+    return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : (fallback || "#ffffff");
   }
 
-  function applyTtsCard(card) {
-    var shown = ttsCard.style.display === "block";
-    ttsCardStyle = card || null;
-    if (!card || card.legacy) {
-      ttsCustom = false;
-      if (ttsArt.parentNode) ttsArt.remove();
-      if (ttsText.parentNode) ttsText.remove();
-      ttsArt.removeAttribute("src");
-      ttsCard.setAttribute("style", ttsLegacyStyle);
-      if (shown) ttsCard.style.display = "block";
-      return;
-    }
-    ttsCustom = true;
-    var x = ttsNum(card.x, 50, 0, 100);
-    var y = ttsNum(card.y, 8, 0, 90);
+  function ttsShift(card) {
+    return "translateX(" + (-ttsNum(card && card.x, 50, 0, 100)) + "%)";
+  }
+
+  function ttsBadgeLabel(platform) {
+    var key = String(platform || "").trim().toLowerCase();
+    if (key === "twitch") return "TW";
+    if (key === "youtube") return "YT";
+    if (key === "kick") return "Kick";
+    if (key === "test") return "TEST";
+    return "";
+  }
+
+  function ttsBadgeColor(card, platform) {
+    var key = String(platform || "").trim().toLowerCase();
+    if (key === "twitch") return ttsColor(card.badgeTwitch, "#9146ff");
+    if (key === "youtube") return ttsColor(card.badgeYoutube, "#ff0000");
+    if (key === "kick") return ttsColor(card.badgeKick, "#53fc18");
+    return ttsColor(card.badgeTest, "#7a7a80");
+  }
+
+  function ttsNameLayout(card) {
+    return card && (card.nameLayout === "name-above" || card.nameLayout === "message") ? card.nameLayout : "name-message";
+  }
+
+  function mountTtsBody(card) {
+    var mode = card.image ? "image" : "plate";
     var align = ttsAlign(card.align);
-    ttsCard.style.position = "absolute";
-    ttsCard.style.left = x + "%";
-    ttsCard.style.top = y + "%";
-    ttsCard.style.width = ttsNum(card.width, 70, 10, 100) + "%";
-    ttsCard.style.maxWidth = "none";
-    ttsCard.style.transform = "translateX(" + (-x) + "%)";
-    ttsCard.style.margin = "0";
-    ttsCard.style.color = ttsColor(card.color);
-    ttsCard.style.font = "600 " + ttsNum(card.fontSize, 42, 12, 160) + "px var(--tts-font, system-ui, sans-serif)";
-    ttsCard.style.textAlign = align;
-    ttsCard.style.textShadow = "0 2px 6px #000";
-    ttsCard.style.lineHeight = "1.2";
-    if (card.image) {
+    if (ttsMount !== mode) {
       ttsCard.textContent = "";
-      ttsArt.style.display = "block";
-      ttsArt.style.width = "100%";
-      ttsArt.style.height = "auto";
+      if (card.image) {
+        ttsArt.style.display = "block";
+        ttsArt.style.width = "100%";
+        ttsArt.style.height = "auto";
+        ttsCard.append(ttsArt);
+      } else {
+        ttsArt.removeAttribute("src");
+      }
+      ttsCard.append(ttsText);
+      ttsMount = mode;
+    }
+    if (card.image) {
       ttsArt.src = "${cardPath}?v=" + encodeURIComponent(card.rev || "");
-      ttsCard.append(ttsArt);
       var textX = ttsNum(card.textX, 50, 0, 100);
       var textY = ttsNum(card.textY, 50, 0, 100);
       ttsText.style.position = "absolute";
@@ -128,20 +173,162 @@ function ttsLayerMarkup(prefix: string): string {
       ttsText.style.top = textY + "%";
       ttsText.style.width = ttsNum(card.textWidth, 90, 10, 100) + "%";
       ttsText.style.transform = "translate(" + (-textX) + "%, " + (-textY) + "%)";
-      ttsText.style.textAlign = align;
-      ttsText.style.textShadow = "0 2px 6px #000";
-      if (!ttsText.parentNode) ttsCard.append(ttsText);
     } else {
-      if (ttsArt.parentNode) ttsArt.remove();
-      if (ttsText.parentNode) ttsText.remove();
+      ttsText.style.position = "relative";
+      ttsText.style.left = "0";
+      ttsText.style.top = "0";
+      ttsText.style.width = "100%";
+      ttsText.style.transform = "none";
+    }
+    ttsText.style.textAlign = align;
+    var layout = ttsNameLayout(card);
+    ttsHeader.style.display = "flex";
+    ttsHeader.style.alignItems = "center";
+    ttsHeader.style.gap = "8px";
+    ttsHeader.style.maxWidth = "100%";
+    ttsHeader.style.width = "100%";
+    ttsHeader.style.justifyContent = align === "right" ? "flex-end" : align === "center" ? "center" : "flex-start";
+    ttsHeader.style.flexWrap = layout === "name-message" ? "wrap" : "nowrap";
+    if (layout === "name-message") {
+      if (ttsMessage.parentNode !== ttsHeader) ttsHeader.append(ttsMessage);
+      ttsMessage.style.flex = "1 1 12em";
+      ttsMessage.style.marginTop = "0";
+    } else if (ttsMessage.parentNode !== ttsText) {
+      ttsText.append(ttsMessage);
+      ttsText.append(ttsTrack);
+      ttsMessage.style.flex = "none";
+      ttsMessage.style.marginTop = "4px";
+    }
+    var bodySize = ttsNum(card.fontSize, 42, 12, 160);
+    ttsName.style.flex = "0 1 auto";
+    ttsName.style.fontSize = ttsNum(card.nameSize, bodySize, 12, 160) + "px";
+    ttsName.style.color = ttsColor(card.nameColor, ttsColor(card.color));
+    ttsMessage.style.fontSize = bodySize + "px";
+    ttsMessage.style.color = ttsColor(card.color);
+    ttsTrack.style.display = card.progress ? "block" : "none";
+    ttsTrack.style.height = ttsNum(card.progressHeight, 6, 2, 24) + "px";
+    ttsTrack.style.background = ttsColor(card.progressTrack, "#4a4a52");
+    ttsFill.style.background = ttsColor(card.progressFill, "#e6e6e6");
+  }
+
+  function applyTtsCard(card) {
+    var shown = ttsCard.style.display === "block";
+    ttsCardStyle = card || null;
+    if (!card || card.legacy) {
+      ttsCustom = false;
+      ttsMount = "";
+      ttsCard.textContent = "";
       ttsArt.removeAttribute("src");
+      ttsCard.setAttribute("style", ttsLegacyStyle);
+      if (card && card.show === false) ttsCard.style.display = "none";
+      else if (shown || ttsPlaying) ttsCard.style.display = "block";
+      paintTtsLine(ttsLine.user, ttsLine.text, ttsLine.platform);
+      return;
+    }
+    ttsCustom = true;
+    var x = ttsNum(card.x, 50, 0, 100);
+    var y = ttsNum(card.y, 8, 0, 90);
+    ttsCard.style.position = "absolute";
+    ttsCard.style.left = x + "%";
+    ttsCard.style.top = y + "%";
+    ttsCard.style.width = ttsNum(card.width, 70, 10, 100) + "%";
+    ttsCard.style.maxWidth = card.image ? "none" : (ttsNum(card.plateMaxWidth, 560, 160, 1600) + "px");
+    ttsCard.style.margin = "0";
+    ttsCard.style.boxSizing = "border-box";
+    ttsCard.style.fontFamily = "var(--tts-font, system-ui, sans-serif)";
+    ttsCard.style.fontWeight = "600";
+    ttsCard.style.fontSize = ttsNum(card.fontSize, 42, 12, 160) + "px";
+    ttsCard.style.textAlign = ttsAlign(card.align);
+    ttsCard.style.textShadow = "0 2px 6px #000";
+    ttsCard.style.lineHeight = "1.25";
+    if (card.plate) {
+      ttsCard.style.background = ttsColor(card.plateFill, "#1c1c1f");
+      ttsCard.style.border = ttsNum(card.plateBorderWidth, 2, 0, 24) + "px solid " + ttsColor(card.plateBorder, "#3a3a40");
+      ttsCard.style.padding = ttsNum(card.platePadding, 16, 0, 80) + "px";
+      ttsCard.style.borderRadius = "8px";
+    } else {
+      ttsCard.style.background = "transparent";
+      ttsCard.style.border = "0";
+      ttsCard.style.padding = "0";
+      ttsCard.style.borderRadius = "0";
+    }
+    if (!ttsPlaying || ttsCard.style.opacity !== "0") ttsCard.style.transform = ttsShift(card);
+    mountTtsBody(card);
+    paintTtsLine(ttsLine.user, ttsLine.text, ttsLine.platform);
+    if (card.show === false) ttsCard.style.display = "none";
+    else if (shown || ttsPlaying) ttsCard.style.display = "block";
+  }
+
+  function paintTtsLine(user, text, platform) {
+    ttsLine = { user: user || "", text: text || "", platform: platform || "" };
+    if (!ttsCustom || !ttsCardStyle || ttsCardStyle.legacy) {
+      if (!ttsCustom) ttsCard.textContent = ttsLine.user ? ttsLine.user + ": " + ttsLine.text : ttsLine.text;
+      return;
+    }
+    var card = ttsCardStyle;
+    var layout = ttsNameLayout(card);
+    var label = ttsBadgeLabel(ttsLine.platform);
+    var showBadge = !!card.badge && !!label;
+    ttsBadge.textContent = label;
+    ttsBadge.style.display = showBadge ? "inline-block" : "none";
+    ttsBadge.style.background = ttsBadgeColor(card, ttsLine.platform);
+    var name = layout === "message" ? "" : ttsLine.user;
+    ttsName.textContent = name;
+    ttsName.style.display = name ? "block" : "none";
+    ttsMessage.textContent = layout === "name-message" && name ? (ttsLine.text ? ": " + ttsLine.text : "") : ttsLine.text;
+    ttsHeader.style.display = showBadge || name || layout === "name-message" ? "flex" : "none";
+  }
+
+  function showTtsCard(card) {
+    if (!card || card.show === false) {
+      ttsCard.style.display = "none";
+      return;
+    }
+    ttsCard.style.display = "block";
+    var shift = ttsShift(card);
+    if (card.motion && !card.legacy) {
+      ttsCard.style.transition = "none";
+      ttsCard.style.opacity = "0";
+      ttsCard.style.transform = shift + " translateY(-10px)";
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          ttsCard.style.transition = "opacity 0.25s ease, transform 0.25s ease";
+          ttsCard.style.opacity = "1";
+          ttsCard.style.transform = shift + " translateY(0px)";
+        });
+      });
+    } else {
+      ttsCard.style.transition = "none";
+      ttsCard.style.opacity = "1";
+      ttsCard.style.transform = card.legacy ? "translateX(-50%)" : shift;
     }
   }
 
-  function paintTtsLine(line) {
-    if (ttsCustom && ttsCardStyle && ttsCardStyle.image) ttsText.textContent = line;
-    else ttsCard.textContent = line;
+  function hideTtsCard(token, done) {
+    var card = ttsCardStyle;
+    var motion = !!(card && card.motion && card.show !== false && !card.legacy);
+    var finish = function () {
+      if (token !== ttsToken) return;
+      ttsCard.style.display = "none";
+      ttsFill.style.width = "0%";
+      done();
+    };
+    if (!motion) {
+      finish();
+      return;
+    }
+    ttsCard.style.transition = "opacity 0.25s ease, transform 0.25s ease";
+    ttsCard.style.opacity = "0";
+    ttsCard.style.transform = ttsShift(card) + " translateY(-10px)";
+    setTimeout(finish, 250);
   }
+
+  ttsAudio.ontimeupdate = function () {
+    var duration = ttsAudio.duration;
+    if (!duration || !isFinite(duration)) return;
+    var ratio = Math.max(0, Math.min(1, ttsAudio.currentTime / duration));
+    ttsFill.style.width = (ratio * 100) + "%";
+  };
 
   const ttsSocket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "${socketPath}");
   ttsSocket.onmessage = function (event) {
@@ -170,14 +357,20 @@ function ttsLayerMarkup(prefix: string): string {
       return;
     }
     if (message.type === "tts-show") {
+      var token = ++ttsToken;
       if (message.card) applyTtsCard(message.card);
-      paintTtsLine(message.user ? message.user + ": " + message.text : message.text);
-      ttsCard.style.display = "block";
+      paintTtsLine(message.user || "", message.text || "", message.platform || "");
+      ttsFill.style.width = "0%";
+      ttsPlaying = true;
+      showTtsCard(ttsCardStyle);
       ttsAudio.volume = typeof message.volume === "number" ? Math.max(0, Math.min(1, message.volume)) : 1;
       ttsAudio.src = message.audio || "";
-      const done = function () {
-        ttsCard.style.display = "none";
-        if (ttsSocket.readyState === 1) ttsSocket.send(JSON.stringify({ type: "tts-done", id: message.id || "" }));
+      var done = function () {
+        if (token !== ttsToken) return;
+        ttsPlaying = false;
+        hideTtsCard(token, function () {
+          if (ttsSocket.readyState === 1) ttsSocket.send(JSON.stringify({ type: "tts-done", id: message.id || "" }));
+        });
       };
       ttsAudio.onended = done;
       ttsAudio.onerror = done;

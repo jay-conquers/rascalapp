@@ -28,11 +28,11 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
   const [baseUrl, setBaseUrl] = useState(EMPTY.baseUrl);
   const [testUser, setTestUser] = useState("viewer");
   const [testText, setTestText] = useState(`This is a test line from ${brand.displayName}.`);
-  const [platform, setPlatform] = useState<"twitch" | "youtube">("twitch");
+  const [platform, setPlatform] = useState<"twitch" | "youtube" | "kick" | "test">("twitch");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (enabled.includes(platform)) return;
+    if (platform === "test" || enabled.includes(platform)) return;
     setPlatform(enabled.includes("youtube") ? "youtube" : "twitch");
   }, [enabled, platform]);
 
@@ -251,9 +251,17 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
             <div className="custom-offset">
               <label>
                 Platform
-                <select value={enabled.includes(platform) ? platform : enabled[0] === "youtube" ? "youtube" : "twitch"} onChange={(event) => setPlatform(event.target.value === "youtube" ? "youtube" : "twitch")}>
+                <select
+                  value={platform === "test" || enabled.includes(platform) ? platform : enabled.includes("youtube") ? "youtube" : "twitch"}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setPlatform(value === "youtube" || value === "kick" || value === "test" ? value : "twitch");
+                  }}
+                >
                   {enabled.includes("twitch") ? <option value="twitch">Twitch</option> : null}
                   {enabled.includes("youtube") ? <option value="youtube">YouTube</option> : null}
+                  {enabled.includes("kick") ? <option value="kick">Kick</option> : null}
+                  <option value="test">Test</option>
                 </select>
               </label>
               <label>
@@ -330,6 +338,11 @@ function BuiltinFields({
   const [cardTextX, setCardTextX] = useState(String(saved.cardTextX));
   const [cardTextY, setCardTextY] = useState(String(saved.cardTextY));
   const [cardTextWidth, setCardTextWidth] = useState(String(saved.cardTextWidth));
+  const [cardNameSize, setCardNameSize] = useState(String(saved.cardNameSize));
+  const [cardPlateBorderWidth, setCardPlateBorderWidth] = useState(String(saved.cardPlateBorderWidth));
+  const [cardPlatePadding, setCardPlatePadding] = useState(String(saved.cardPlatePadding));
+  const [cardPlateMaxWidth, setCardPlateMaxWidth] = useState(String(saved.cardPlateMaxWidth));
+  const [cardProgressHeight, setCardProgressHeight] = useState(String(saved.cardProgressHeight));
   const [cardPreview, setCardPreview] = useState("");
   const [outputDeviceId, setOutputDeviceId] = useState(saved.outputDeviceId);
   const edited = useRef(new Set<string>());
@@ -373,6 +386,11 @@ function BuiltinFields({
     if (!skip.has("cardTextX")) setCardTextX(String(saved.cardTextX));
     if (!skip.has("cardTextY")) setCardTextY(String(saved.cardTextY));
     if (!skip.has("cardTextWidth")) setCardTextWidth(String(saved.cardTextWidth));
+    if (!skip.has("cardNameSize")) setCardNameSize(String(saved.cardNameSize));
+    if (!skip.has("cardPlateBorderWidth")) setCardPlateBorderWidth(String(saved.cardPlateBorderWidth));
+    if (!skip.has("cardPlatePadding")) setCardPlatePadding(String(saved.cardPlatePadding));
+    if (!skip.has("cardPlateMaxWidth")) setCardPlateMaxWidth(String(saved.cardPlateMaxWidth));
+    if (!skip.has("cardProgressHeight")) setCardProgressHeight(String(saved.cardProgressHeight));
     if (!skip.has("outputDeviceId")) setOutputDeviceId(saved.outputDeviceId);
     if (!skip.has("volume")) setVolume(String(saved.volume));
     if (!skip.has("gainDb")) setGainDb(String(saved.gainDb));
@@ -445,6 +463,11 @@ function BuiltinFields({
           cardTextX: Number(cardTextX),
           cardTextY: Number(cardTextY),
           cardTextWidth: Number(cardTextWidth),
+          cardNameSize: Number(cardNameSize),
+          cardPlateBorderWidth: Number(cardPlateBorderWidth),
+          cardPlatePadding: Number(cardPlatePadding),
+          cardPlateMaxWidth: Number(cardPlateMaxWidth),
+          cardProgressHeight: Number(cardProgressHeight),
           outputDeviceId,
           pronunciations,
           blockedWords: blocked.split(",").map((item) => item.trim()).filter(Boolean),
@@ -551,7 +574,10 @@ function BuiltinFields({
       ) : null}
       <section className="tts-card-settings" data-testid="tts-card-settings">
         <h3>Text card</h3>
-        <p className="form-note">Shown on the one /overlay browser source while speech plays. With no image and the placement left as it is, the line stays plain white text near the top. Reset card returns to that line. The font file is separate.</p>
+        <p className="form-note">Shown on the one /overlay browser source while a !tts line or a thank-you line is speaking. Audio still plays if the card is hidden. Upload an empty frame. Don't paint the name, the platform badge, or the progress bar into the image. The app draws those. Reset card clears the image and returns the card to the neutral defaults. The font file is separate.</p>
+        <CheckRow checked={saved.cardShow} disabled={busy} onChange={(cardShow) => void run(() => api()!.saveTtsSettings({ cardShow }))}>
+          Show the card
+        </CheckRow>
         <PathField
           label="Card image"
           value={cardImagePath}
@@ -576,18 +602,43 @@ function BuiltinFields({
               setCardTextX("50");
               setCardTextY("50");
               setCardTextWidth("90");
-              for (const key of ["cardImagePath", "cardX", "cardY", "cardWidth", "cardFontSize", "cardColor", "cardAlign", "cardTextX", "cardTextY", "cardTextWidth"]) touch(key);
+              setCardNameSize(String(DEFAULT_BUILTIN_TTS.cardNameSize));
+              setCardPlateBorderWidth(String(DEFAULT_BUILTIN_TTS.cardPlateBorderWidth));
+              setCardPlatePadding(String(DEFAULT_BUILTIN_TTS.cardPlatePadding));
+              setCardPlateMaxWidth(String(DEFAULT_BUILTIN_TTS.cardPlateMaxWidth));
+              setCardProgressHeight(String(DEFAULT_BUILTIN_TTS.cardProgressHeight));
+              for (const key of ["cardImagePath", "cardX", "cardY", "cardWidth", "cardFontSize", "cardColor", "cardAlign", "cardTextX", "cardTextY", "cardTextWidth", "cardNameSize", "cardPlateBorderWidth", "cardPlatePadding", "cardPlateMaxWidth", "cardProgressHeight"]) touch(key);
               void run(() => api()!.saveTtsSettings({
                 cardImagePath: "",
-                cardX: 50,
-                cardY: 8,
-                cardWidth: 70,
-                cardFontSize: 42,
-                cardColor: "#ffffff",
-                cardAlign: "center",
-                cardTextX: 50,
-                cardTextY: 50,
-                cardTextWidth: 90,
+                cardX: DEFAULT_BUILTIN_TTS.cardX,
+                cardY: DEFAULT_BUILTIN_TTS.cardY,
+                cardWidth: DEFAULT_BUILTIN_TTS.cardWidth,
+                cardFontSize: DEFAULT_BUILTIN_TTS.cardFontSize,
+                cardColor: DEFAULT_BUILTIN_TTS.cardColor,
+                cardAlign: DEFAULT_BUILTIN_TTS.cardAlign,
+                cardTextX: DEFAULT_BUILTIN_TTS.cardTextX,
+                cardTextY: DEFAULT_BUILTIN_TTS.cardTextY,
+                cardTextWidth: DEFAULT_BUILTIN_TTS.cardTextWidth,
+                cardShow: DEFAULT_BUILTIN_TTS.cardShow,
+                cardNameLayout: DEFAULT_BUILTIN_TTS.cardNameLayout,
+                cardNameColor: DEFAULT_BUILTIN_TTS.cardNameColor,
+                cardNameSize: DEFAULT_BUILTIN_TTS.cardNameSize,
+                cardPlate: DEFAULT_BUILTIN_TTS.cardPlate,
+                cardPlateFill: DEFAULT_BUILTIN_TTS.cardPlateFill,
+                cardPlateBorder: DEFAULT_BUILTIN_TTS.cardPlateBorder,
+                cardPlateBorderWidth: DEFAULT_BUILTIN_TTS.cardPlateBorderWidth,
+                cardPlatePadding: DEFAULT_BUILTIN_TTS.cardPlatePadding,
+                cardPlateMaxWidth: DEFAULT_BUILTIN_TTS.cardPlateMaxWidth,
+                cardBadge: DEFAULT_BUILTIN_TTS.cardBadge,
+                cardBadgeTwitch: DEFAULT_BUILTIN_TTS.cardBadgeTwitch,
+                cardBadgeYoutube: DEFAULT_BUILTIN_TTS.cardBadgeYoutube,
+                cardBadgeKick: DEFAULT_BUILTIN_TTS.cardBadgeKick,
+                cardBadgeTest: DEFAULT_BUILTIN_TTS.cardBadgeTest,
+                cardProgress: DEFAULT_BUILTIN_TTS.cardProgress,
+                cardProgressFill: DEFAULT_BUILTIN_TTS.cardProgressFill,
+                cardProgressTrack: DEFAULT_BUILTIN_TTS.cardProgressTrack,
+                cardProgressHeight: DEFAULT_BUILTIN_TTS.cardProgressHeight,
+                cardMotion: DEFAULT_BUILTIN_TTS.cardMotion,
               }));
             }}
           >
@@ -632,6 +683,59 @@ function BuiltinFields({
           <label>Text width<input type="range" min="10" max="100" step="1" value={cardTextWidth} onChange={(event) => { touch("cardTextWidth"); setCardTextWidth(event.target.value); }} onPointerUp={(event) => commit({ cardTextWidth: Number(event.currentTarget.value) }, "cardTextWidth")} onKeyUp={(event) => commit({ cardTextWidth: Number(event.currentTarget.value) }, "cardTextWidth")} />{cardTextWidth}</label>
         </div>
         <label>
+          Name and message
+          <select
+            value={saved.cardNameLayout}
+            onChange={(event) => {
+              const cardNameLayout = event.target.value === "name-above" || event.target.value === "message" ? event.target.value : "name-message";
+              void run(() => api()!.saveTtsSettings({ cardNameLayout }));
+            }}
+          >
+            <option value="name-above">Name above message</option>
+            <option value="name-message">Name: message</option>
+            <option value="message">Message only</option>
+          </select>
+        </label>
+        <div className="custom-offset">
+          <ColorField label="Name color" value={saved.cardNameColor} onChange={(cardNameColor) => void run(() => api()!.saveTtsSettings({ cardNameColor }))} />
+          <label>Name size<input type="range" min="12" max="160" step="1" value={cardNameSize} onChange={(event) => { touch("cardNameSize"); setCardNameSize(event.target.value); }} onPointerUp={(event) => commit({ cardNameSize: Number(event.currentTarget.value) }, "cardNameSize")} onKeyUp={(event) => commit({ cardNameSize: Number(event.currentTarget.value) }, "cardNameSize")} />{cardNameSize}</label>
+        </div>
+        <p className="form-note">The name stays on one line and shortens with an ellipsis. The message wraps. Name color and size start from the body color and size.</p>
+        <CheckRow checked={saved.cardPlate} disabled={busy} onChange={(cardPlate) => void run(() => api()!.saveTtsSettings({ cardPlate }))}>
+          Colored plate
+        </CheckRow>
+        <p className="form-note">The plate is the card when there is no image. It also sits behind a transparent image. Padding is inside the border. Use 0 if the frame should meet the edge.</p>
+        <div className="custom-offset">
+          <ColorField label="Fill" value={saved.cardPlateFill} onChange={(cardPlateFill) => void run(() => api()!.saveTtsSettings({ cardPlateFill }))} />
+          <ColorField label="Border" value={saved.cardPlateBorder} onChange={(cardPlateBorder) => void run(() => api()!.saveTtsSettings({ cardPlateBorder }))} />
+          <label>Border width<input type="range" min="0" max="24" step="1" value={cardPlateBorderWidth} onChange={(event) => { touch("cardPlateBorderWidth"); setCardPlateBorderWidth(event.target.value); }} onPointerUp={(event) => commit({ cardPlateBorderWidth: Number(event.currentTarget.value) }, "cardPlateBorderWidth")} onKeyUp={(event) => commit({ cardPlateBorderWidth: Number(event.currentTarget.value) }, "cardPlateBorderWidth")} />{cardPlateBorderWidth}</label>
+          <label>Padding<input type="range" min="0" max="80" step="1" value={cardPlatePadding} onChange={(event) => { touch("cardPlatePadding"); setCardPlatePadding(event.target.value); }} onPointerUp={(event) => commit({ cardPlatePadding: Number(event.currentTarget.value) }, "cardPlatePadding")} onKeyUp={(event) => commit({ cardPlatePadding: Number(event.currentTarget.value) }, "cardPlatePadding")} />{cardPlatePadding}</label>
+          <label>Plate max width<input type="range" min="160" max="1600" step="1" value={cardPlateMaxWidth} onChange={(event) => { touch("cardPlateMaxWidth"); setCardPlateMaxWidth(event.target.value); }} onPointerUp={(event) => commit({ cardPlateMaxWidth: Number(event.currentTarget.value) }, "cardPlateMaxWidth")} onKeyUp={(event) => commit({ cardPlateMaxWidth: Number(event.currentTarget.value) }, "cardPlateMaxWidth")} />{cardPlateMaxWidth}</label>
+        </div>
+        <CheckRow checked={saved.cardBadge} disabled={busy} onChange={(cardBadge) => void run(() => api()!.saveTtsSettings({ cardBadge }))}>
+          Platform badge
+        </CheckRow>
+        <p className="form-note">A text chip to the left of the name. Twitch is TW, YouTube is YT, Kick is Kick, and a test line is TEST.</p>
+        <div className="custom-offset">
+          <ColorField label="Twitch" value={saved.cardBadgeTwitch} onChange={(cardBadgeTwitch) => void run(() => api()!.saveTtsSettings({ cardBadgeTwitch }))} />
+          <ColorField label="YouTube" value={saved.cardBadgeYoutube} onChange={(cardBadgeYoutube) => void run(() => api()!.saveTtsSettings({ cardBadgeYoutube }))} />
+          <ColorField label="Kick" value={saved.cardBadgeKick} onChange={(cardBadgeKick) => void run(() => api()!.saveTtsSettings({ cardBadgeKick }))} />
+          <ColorField label="Test" value={saved.cardBadgeTest} onChange={(cardBadgeTest) => void run(() => api()!.saveTtsSettings({ cardBadgeTest }))} />
+        </div>
+        <CheckRow checked={saved.cardProgress} disabled={busy} onChange={(cardProgress) => void run(() => api()!.saveTtsSettings({ cardProgress }))}>
+          Progress bar
+        </CheckRow>
+        <p className="form-note">The bar follows this line's audio and starts over for the next line. It hides with the card when the line ends.</p>
+        <div className="custom-offset">
+          <ColorField label="Bar fill" value={saved.cardProgressFill} onChange={(cardProgressFill) => void run(() => api()!.saveTtsSettings({ cardProgressFill }))} />
+          <ColorField label="Bar track" value={saved.cardProgressTrack} onChange={(cardProgressTrack) => void run(() => api()!.saveTtsSettings({ cardProgressTrack }))} />
+          <label>Thickness<input type="range" min="2" max="24" step="1" value={cardProgressHeight} onChange={(event) => { touch("cardProgressHeight"); setCardProgressHeight(event.target.value); }} onPointerUp={(event) => commit({ cardProgressHeight: Number(event.currentTarget.value) }, "cardProgressHeight")} onKeyUp={(event) => commit({ cardProgressHeight: Number(event.currentTarget.value) }, "cardProgressHeight")} />{cardProgressHeight}</label>
+        </div>
+        <CheckRow checked={saved.cardMotion} disabled={busy} onChange={(cardMotion) => void run(() => api()!.saveTtsSettings({ cardMotion }))}>
+          Fade and slide
+        </CheckRow>
+        <p className="form-note">The card fades and slides a short way, about a quarter of a second, when it appears and when it hides.</p>
+        <label>
           Overlay speech volume
           <input type="range" min="0" max="100" step="1" data-testid="tts-overlay-volume" value={volume} onChange={(event) => { touch("volume"); setVolume(event.target.value); }} onPointerUp={(event) => commit({ volume: Number(event.currentTarget.value) }, "volume")} onKeyUp={(event) => commit({ volume: Number(event.currentTarget.value) }, "volume")} />{volume}
         </label>
@@ -647,6 +751,21 @@ function BuiltinFields({
           textY={Number(cardTextY)}
           textWidth={Number(cardTextWidth)}
           imageUrl={cardPreview}
+          nameLayout={saved.cardNameLayout}
+          nameColor={saved.cardNameColor}
+          nameSize={Number(cardNameSize)}
+          plate={saved.cardPlate}
+          plateFill={saved.cardPlateFill}
+          plateBorder={saved.cardPlateBorder}
+          plateBorderWidth={Number(cardPlateBorderWidth)}
+          platePadding={Number(cardPlatePadding)}
+          plateMaxWidth={Number(cardPlateMaxWidth)}
+          badge={saved.cardBadge}
+          badgeColor={saved.cardBadgeTest}
+          progress={saved.cardProgress}
+          progressFill={saved.cardProgressFill}
+          progressTrack={saved.cardProgressTrack}
+          progressHeight={Number(cardProgressHeight)}
         />
       </section>
       <label>
@@ -901,6 +1020,21 @@ function TtsCardPreview({
   textY,
   textWidth,
   imageUrl,
+  nameLayout,
+  nameColor,
+  nameSize,
+  plate,
+  plateFill,
+  plateBorder,
+  plateBorderWidth,
+  platePadding,
+  plateMaxWidth,
+  badge,
+  badgeColor,
+  progress,
+  progressFill,
+  progressTrack,
+  progressHeight,
 }: {
   x: number;
   y: number;
@@ -912,27 +1046,87 @@ function TtsCardPreview({
   textY: number;
   textWidth: number;
   imageUrl: string;
+  nameLayout: "name-above" | "name-message" | "message";
+  nameColor: string;
+  nameSize: number;
+  plate: boolean;
+  plateFill: string;
+  plateBorder: string;
+  plateBorderWidth: number;
+  platePadding: number;
+  plateMaxWidth: number;
+  badge: boolean;
+  badgeColor: string;
+  progress: boolean;
+  progressFill: string;
+  progressTrack: string;
+  progressHeight: number;
 }) {
-  const sample = "Viewer: hello from the overlay";
+  const scale = 0.28;
+  const bodyPx = Math.max(8, Math.round((Number.isFinite(fontSize) ? fontSize : 42) * scale));
+  const namePx = Math.max(8, Math.round((Number.isFinite(nameSize) ? nameSize : bodyPx / scale) * scale));
+  const anchor = Number.isFinite(x) ? x : 50;
   const type = {
-    color,
     fontWeight: 600,
-    fontSize: Math.max(10, Math.round((Number.isFinite(fontSize) ? fontSize : 42) * 0.28)),
     textAlign: align,
     textShadow: "0 2px 6px #000",
-    lineHeight: 1.2,
+    lineHeight: 1.25,
   } as const;
+  const justify = align === "right" ? "flex-end" : align === "center" ? "center" : "flex-start";
+  const sampleName = nameLayout === "message" ? "" : "Viewer";
+  const sampleMessage = nameLayout === "name-message" && sampleName ? ": hello from the overlay" : "hello from the overlay";
+  const words = (
+    <div style={{ ...type, width: "100%" }}>
+      {badge || sampleName ? (
+        <div style={{ display: "flex", alignItems: "center", gap: 4, width: "100%", maxWidth: "100%", flexWrap: nameLayout === "name-message" ? "wrap" : "nowrap", justifyContent: justify }}>
+          {badge ? (
+            <span data-testid="tts-preview-badge" style={{ flex: "0 0 auto", color: "#111", background: badgeColor, fontWeight: 700, fontSize: Math.max(8, Math.round(12 * scale)), lineHeight: 1.2, padding: "1px 4px", borderRadius: 3 }}>
+              TEST
+            </span>
+          ) : null}
+          {sampleName ? (
+            <span style={{ ...type, color: nameColor, fontSize: namePx, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, maxWidth: "100%" }}>
+              {sampleName}
+            </span>
+          ) : null}
+          {nameLayout === "name-message" ? (
+            <span style={{ ...type, color, fontSize: bodyPx, whiteSpace: "normal", overflowWrap: "anywhere" }}>{sampleMessage}</span>
+          ) : null}
+        </div>
+      ) : null}
+      {nameLayout !== "name-message" ? (
+        <div style={{ ...type, color, fontSize: bodyPx, whiteSpace: "normal", overflowWrap: "anywhere", marginTop: sampleName || badge ? 2 : 0 }}>{sampleMessage}</div>
+      ) : null}
+      {progress ? (
+        <div data-testid="tts-preview-progress" style={{ width: "100%", height: Math.max(2, Math.round((Number.isFinite(progressHeight) ? progressHeight : 6) * scale)), background: progressTrack, marginTop: 4, overflow: "hidden" }}>
+          <div style={{ width: "50%", height: "100%", background: progressFill }} />
+        </div>
+      ) : null}
+    </div>
+  );
+  const plateStyle = plate
+    ? {
+        background: plateFill,
+        border: `${Number.isFinite(plateBorderWidth) ? plateBorderWidth : 2}px solid ${plateBorder}`,
+        padding: Math.max(0, Math.round((Number.isFinite(platePadding) ? platePadding : 16) * scale)),
+        borderRadius: 4,
+        boxSizing: "border-box" as const,
+      }
+    : { background: "transparent" };
   return (
     <div>
       <div className="tts-card-preview" data-testid="tts-card-preview" aria-hidden="true">
         <div
           style={{
             position: "absolute",
-            left: `${Number.isFinite(x) ? x : 50}%`,
+            left: `${anchor}%`,
             top: `${Number.isFinite(y) ? y : 8}%`,
             width: `${Number.isFinite(width) ? width : 70}%`,
-            transform: `translateX(-${Number.isFinite(x) ? x : 50}%)`,
+            maxWidth: imageUrl ? "none" : `${((Number.isFinite(plateMaxWidth) ? plateMaxWidth : 560) / 1920) * 100}%`,
+            transform: `translateX(-${anchor}%)`,
+            ...plateStyle,
             ...type,
+            color,
           }}
         >
           {imageUrl ? (
@@ -948,15 +1142,15 @@ function TtsCardPreview({
                   ...type,
                 }}
               >
-                {sample}
+                {words}
               </div>
             </div>
           ) : (
-            sample
+            words
           )}
         </div>
       </div>
-      <p className="form-note">Preview of the 1920×1080 overlay. The stream uses the font file. This box shows size, color, and placement.</p>
+      <p className="form-note">Preview of the 1920×1080 overlay. The stream uses the font file. This box shows size, color, and placement. The TEST badge and the half-full bar are samples so you can place them on the art.</p>
     </div>
   );
 }
