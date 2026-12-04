@@ -395,6 +395,7 @@ export class RuntimeCore {
       rewards: [],
       hidden: [],
       queue: { current: null, pending: [] },
+      alertVolume: 1,
     };
   }
 

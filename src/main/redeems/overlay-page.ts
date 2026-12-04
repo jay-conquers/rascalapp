@@ -75,6 +75,20 @@ function pageTemplate(prefix: string): string {
     let jobId = "";
     let cutoff = 0;
     let reloading = false;
+    var alertMaster = 1;
+
+    function setMixedVolume(el, raw) {
+      var level = Math.max(0, Math.min(1, Number(raw) || 0));
+      el.dataset.raw = String(level);
+      el.volume = Math.max(0, Math.min(1, level * alertMaster));
+    }
+
+    function applyAlertMaster() {
+      [video, audio, actionAudio, actionVideo].forEach(function (el) {
+        if (!el.dataset.raw) return;
+        el.volume = Math.max(0, Math.min(1, Number(el.dataset.raw) * alertMaster));
+      });
+    }
 
     function hide() {
       clearTimeout(cutoff);
@@ -147,7 +161,7 @@ function pageTemplate(prefix: string): string {
         }
       }
       if (el !== image) {
-        el.volume = volume;
+        setMixedVolume(el, volume);
         el.src = url;
         el.play().catch(function () { finish(); });
         el.onended = finish;
@@ -225,7 +239,7 @@ function pageTemplate(prefix: string): string {
       if (media === "video") placeAction(actionVideo, job.box);
       el.onended = advance;
       el.onerror = advance;
-      el.volume = Math.max(0, Math.min(1, Number(job.volume) || 0));
+      setMixedVolume(el, Math.max(0, Math.min(1, Number(job.volume) || 0)));
       el.src = (media === "audio" && job.type === "action-sound" ? "${soundPath}" : "${clipPath}") + clip;
       el.play().catch(advance);
     }
@@ -273,6 +287,11 @@ function pageTemplate(prefix: string): string {
           }
           socket.send(JSON.stringify({ type: "overlay-hello", version: OVERLAY_VERSION, overlayHash: OVERLAY_HASH }));
           return;
+        }
+        if (message.type === "overlay-audio") {
+          var nextMaster = Number(message.alerts);
+          alertMaster = Number.isFinite(nextMaster) ? Math.max(0, Math.min(1, nextMaster)) : 1;
+          applyAlertMaster();
         }
         if (message.type === "alert-stop") hide();
         if (message.type === "alert-play" && message.job) play(message.job);

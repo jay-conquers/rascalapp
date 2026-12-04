@@ -3,6 +3,10 @@ import { checksumMatches } from "../src/shared/piper-release";
 import { BuiltinQueue } from "../src/main/tts/builtin-queue";
 import {
   DEFAULT_BUILTIN_TTS,
+  normalizeBuiltinTts,
+  ttsCardLayout,
+  ttsOverlayVolume,
+  ttsSavePatch,
   addGift,
   applyPronunciations,
   giftLine,
@@ -72,6 +76,54 @@ describe("built-in speech settings", () => {
     expect(parseTtsChatCommand("!tts clear")).toEqual({ kind: "clear" });
     expect(parseTtsChatCommand("!TTS hello there")).toEqual({ kind: "say", text: "hello there" });
     expect(parseTtsChatCommand("hello")).toBeNull();
+  });
+});
+
+describe("speech card and save", () => {
+  it("keeps an older file on the plain text line and does not blank paths the form did not change", () => {
+    const loaded = normalizeBuiltinTts({
+      piperBin: "/opt/piper/piper",
+      modelPath: "/voices/multi.onnx",
+      speakerName: "Calm",
+      cardFontPath: "/fonts/card.ttf",
+    });
+    expect(loaded.piperBin).toBe("/opt/piper/piper");
+    expect(loaded.modelPath).toBe("/voices/multi.onnx");
+    expect(loaded.speakerName).toBe("Calm");
+    expect(loaded.cardFontPath).toBe("/fonts/card.ttf");
+    expect(loaded.cardImagePath).toBe("");
+    expect(loaded.cardX).toBe(50);
+    expect(loaded.cardY).toBe(8);
+    expect(loaded.cardWidth).toBe(70);
+    expect(loaded.cardFontSize).toBe(42);
+    expect(loaded.cardColor).toBe("#ffffff");
+    expect(ttsCardLayout(loaded, false).legacy).toBe(true);
+    expect(ttsCardLayout({ ...loaded, cardImagePath: "/card.png" }, true).legacy).toBe(false);
+    expect(ttsCardLayout({ ...loaded, cardY: 20 }, false).legacy).toBe(false);
+
+    const wiped = ttsSavePatch({
+      mode: "builtin",
+      piperBin: "",
+      modelPath: "",
+      speakerName: "",
+      cardFontPath: "",
+      cardImagePath: "",
+      volume: 0,
+    }, []);
+    expect(wiped).toEqual({ mode: "builtin" });
+    expect(ttsSavePatch({ mode: "builtin", piperBin: "", cardFontPath: "/fonts/card.ttf" }, ["piperBin"])).toEqual({
+      mode: "builtin",
+      piperBin: "",
+    });
+    expect(ttsSavePatch({ mode: "builtin", volume: 40, lengthScale: 1.2 }, ["volume", "lengthScale"])).toMatchObject({
+      mode: "builtin",
+      volume: 40,
+      lengthScale: 1.2,
+      scalesCustom: true,
+    });
+    expect(ttsOverlayVolume({ volume: 100, gainDb: 0 })).toBe(1);
+    expect(ttsOverlayVolume({ volume: 50, gainDb: 0 })).toBe(0.5);
+    expect(ttsOverlayVolume({ volume: 100, gainDb: 6 })).toBe(1);
   });
 });
 

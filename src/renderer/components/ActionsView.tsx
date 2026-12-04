@@ -18,6 +18,7 @@ import {
 } from "../../shared/actions-form";
 import type { ActionsScreen, BotSnapshot } from "../../shared/api";
 import { overlayLinks } from "../../shared/overlay-address";
+import { AlertVolumeControl } from "./AlertVolumeControl";
 import { CheckRow } from "./CheckRow";
 import { PlacementControls } from "./RedeemsView";
 
@@ -26,11 +27,14 @@ export function ActionsView({
   overlayCount,
   overlayUrl,
   onChange,
+  alertVolume = 1,
 }: {
   state: ActionsScreen;
   overlayCount: number;
   overlayUrl: string;
   onChange: (next: ActionsScreen) => void;
+  /** Redeem and action audio on the overlay. Defaults to full when the desk has not published it yet. */
+  alertVolume?: number;
 }) {
   const [rules, setRules] = useState(state.rules);
   const [selected, setSelected] = useState(state.rules[0]?.id ?? "");
@@ -131,6 +135,7 @@ export function ActionsView({
           </button>
         </div>
       </header>
+      <AlertVolumeControl volume={alertVolume} />
       {overlayCount === 0 && (
         <div className="banner" data-testid="actions-overlay-banner">
           <p>

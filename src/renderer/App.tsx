@@ -476,7 +476,7 @@ export function App() {
           }}
         />
       ) : shownView === "actions" && actions ? (
-        <ActionsView state={actions} overlayCount={redeems?.overlayCount ?? 0} overlayUrl={redeems?.overlayUrl || status.overlay.urls.alerts} onChange={setActions} />
+        <ActionsView state={actions} overlayCount={redeems?.overlayCount ?? 0} overlayUrl={redeems?.overlayUrl || status.overlay.urls.alerts} alertVolume={redeems?.alertVolume ?? 1} onChange={setActions} />
       ) : shownView === "redeems" && redeems ? (
         <RedeemsView state={redeems} alertsUrl={status.overlay.urls.alerts} onLogin={() => void loginFlow()} />
       ) : shownView === "settings" ? (

@@ -206,6 +206,16 @@ export class Runtime extends RuntimeBot {
       noiseW: number(row.noiseW),
       sentenceSilence: number(row.sentenceSilence),
       cardFontPath: typeof row.cardFontPath === "string" ? row.cardFontPath : undefined,
+      cardImagePath: typeof row.cardImagePath === "string" ? row.cardImagePath : undefined,
+      cardX: number(row.cardX),
+      cardY: number(row.cardY),
+      cardWidth: number(row.cardWidth),
+      cardFontSize: number(row.cardFontSize),
+      cardColor: typeof row.cardColor === "string" ? row.cardColor : undefined,
+      cardAlign: row.cardAlign === "left" || row.cardAlign === "center" || row.cardAlign === "right" ? row.cardAlign : undefined,
+      cardTextX: number(row.cardTextX),
+      cardTextY: number(row.cardTextY),
+      cardTextWidth: number(row.cardTextWidth),
       outputDeviceId: typeof row.outputDeviceId === "string" ? row.outputDeviceId : undefined,
       pronunciations: Array.isArray(row.pronunciations) ? row.pronunciations as { from: string; to: string }[] : undefined,
       maxChars: number(row.maxChars),
@@ -233,6 +243,10 @@ export class Runtime extends RuntimeBot {
     return this.chat().panel();
   }
 
+  ttsCardImage(): { mime: string; bytes: Buffer } | null {
+    return this.chat().cardImage();
+  }
+
 
   setShortcutHooks(hooks: ShortcutHooks | null): void {
     this.host.shortcuts = hooks;
@@ -254,6 +268,10 @@ export class Runtime extends RuntimeBot {
     const engine = this.host.soundTimers;
     if (!engine) throw new Error("Sound timers are still starting.");
     return engine.deleteTimer(id);
+  }
+
+  saveAlertVolume(volume: unknown): RedeemSnapshot {
+    return this.engine().setAlertVolume(volume);
   }
 
   saveSoundTimerAudio(patch: { volume?: unknown }): SoundTimersSnapshot {

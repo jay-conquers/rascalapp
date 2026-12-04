@@ -85,6 +85,8 @@ export interface StreamClericApi {
   saveSoundTimer(input: SoundTimerInput): Promise<SoundTimersSnapshot>;
   deleteSoundTimer(id: string): Promise<SoundTimersSnapshot>;
   saveSoundTimerAudio(patch: { volume?: number }): Promise<SoundTimersSnapshot>;
+  saveAlertVolume(volume: number): Promise<RedeemSnapshot>;
+  readTtsCardImage(): Promise<{ mime: string; bytes: Uint8Array } | null>;
   testSoundTimer(id: string): Promise<void>;
   skipAlert(): Promise<RedeemSnapshot>;
   clearAlerts(): Promise<RedeemSnapshot>;
@@ -117,6 +119,16 @@ export interface StreamClericApi {
     noiseW?: number;
     sentenceSilence?: number;
     cardFontPath?: string;
+    cardImagePath?: string;
+    cardX?: number;
+    cardY?: number;
+    cardWidth?: number;
+    cardFontSize?: number;
+    cardColor?: string;
+    cardAlign?: "left" | "center" | "right";
+    cardTextX?: number;
+    cardTextY?: number;
+    cardTextWidth?: number;
     outputDeviceId?: string;
     pronunciations?: { from: string; to: string }[];
     maxChars?: number;

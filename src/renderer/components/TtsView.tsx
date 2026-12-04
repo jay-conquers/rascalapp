@@ -1,10 +1,11 @@
 import { allows, api } from "../api";
-import { useEffect, useState } from "react";
 import { platformVisible, visiblePlatforms, type PlatformSelection } from "../../shared/platform/selection";
+import { useEffect, useRef, useState } from "react";
 import { AlertOutputPicker } from "./AlertOutputPicker";
 import { CheckRow } from "./CheckRow";
+import { ColorField } from "./ColorField";
 import { brand } from "../../shared/brand";
-import { DEFAULT_BUILTIN_TTS, DEFAULT_TEMPLATES, type TtsTemplateKey } from "../../shared/tts-builtin";
+import { DEFAULT_BUILTIN_TTS, DEFAULT_TEMPLATES, ttsSavePatch, type TtsTemplateKey } from "../../shared/tts-builtin";
 import type { TtsPanel, TtsVoiceChoice } from "../../shared/tts";
 
 const EMPTY: TtsPanel = {
@@ -93,7 +94,7 @@ export function TtsView({ enabledIds }: { enabledIds?: readonly string[] } = {})
           <h2>Text-to-speech</h2>
           <p>
             {panel.mode === "builtin"
-              ? "Built-in speech. One OBS browser source at /overlay plays the audio and the text card. /overlay/tts is optional."
+              ? "Built-in speech. One OBS browser source at /overlay plays the audio and the text card. Set the card and the overlay speech volume here. /overlay/tts is optional."
               : "Use an external TTS service over HTTP."}
           </p>
         </div>
@@ -319,7 +320,19 @@ function BuiltinFields({
   const [noiseW, setNoiseW] = useState(String(saved.noiseW));
   const [sentenceSilence, setSentenceSilence] = useState(String(saved.sentenceSilence));
   const [cardFontPath, setCardFontPath] = useState(saved.cardFontPath);
+  const [cardImagePath, setCardImagePath] = useState(saved.cardImagePath);
+  const [cardX, setCardX] = useState(String(saved.cardX));
+  const [cardY, setCardY] = useState(String(saved.cardY));
+  const [cardWidth, setCardWidth] = useState(String(saved.cardWidth));
+  const [cardFontSize, setCardFontSize] = useState(String(saved.cardFontSize));
+  const [cardColor, setCardColor] = useState(saved.cardColor);
+  const [cardAlign, setCardAlign] = useState(saved.cardAlign);
+  const [cardTextX, setCardTextX] = useState(String(saved.cardTextX));
+  const [cardTextY, setCardTextY] = useState(String(saved.cardTextY));
+  const [cardTextWidth, setCardTextWidth] = useState(String(saved.cardTextWidth));
+  const [cardPreview, setCardPreview] = useState("");
   const [outputDeviceId, setOutputDeviceId] = useState(saved.outputDeviceId);
+  const edited = useRef(new Set<string>());
   const [words, setWords] = useState(saved.pronunciations.map((item) => `${item.from}=${item.to}`).join("\n"));
   const [blocked, setBlocked] = useState(saved.blockedWords.join(", "));
   const [volume, setVolume] = useState(String(saved.volume));
@@ -341,10 +354,67 @@ function BuiltinFields({
   }, [desktop, saved.engine, saved.piperBin, library.phase]);
 
   useEffect(() => {
-    setLengthScale(String(saved.lengthScale));
-    setNoiseScale(String(saved.noiseScale));
-    setNoiseW(String(saved.noiseW));
-  }, [saved.lengthScale, saved.noiseScale, saved.noiseW]);
+    const skip = edited.current;
+    if (!skip.has("lengthScale")) setLengthScale(String(saved.lengthScale));
+    if (!skip.has("noiseScale")) setNoiseScale(String(saved.noiseScale));
+    if (!skip.has("noiseW")) setNoiseW(String(saved.noiseW));
+    if (!skip.has("sentenceSilence")) setSentenceSilence(String(saved.sentenceSilence));
+    if (!skip.has("piperBin")) setPiperBin(saved.piperBin);
+    if (!skip.has("modelPath")) setModelPath(saved.modelPath);
+    if (!skip.has("speakerName")) setSpeakerName(saved.speakerName);
+    if (!skip.has("cardFontPath")) setCardFontPath(saved.cardFontPath);
+    if (!skip.has("cardImagePath")) setCardImagePath(saved.cardImagePath);
+    if (!skip.has("cardX")) setCardX(String(saved.cardX));
+    if (!skip.has("cardY")) setCardY(String(saved.cardY));
+    if (!skip.has("cardWidth")) setCardWidth(String(saved.cardWidth));
+    if (!skip.has("cardFontSize")) setCardFontSize(String(saved.cardFontSize));
+    if (!skip.has("cardColor")) setCardColor(saved.cardColor);
+    if (!skip.has("cardAlign")) setCardAlign(saved.cardAlign);
+    if (!skip.has("cardTextX")) setCardTextX(String(saved.cardTextX));
+    if (!skip.has("cardTextY")) setCardTextY(String(saved.cardTextY));
+    if (!skip.has("cardTextWidth")) setCardTextWidth(String(saved.cardTextWidth));
+    if (!skip.has("outputDeviceId")) setOutputDeviceId(saved.outputDeviceId);
+    if (!skip.has("volume")) setVolume(String(saved.volume));
+    if (!skip.has("gainDb")) setGainDb(String(saved.gainDb));
+    if (!skip.has("bitsMin")) setBitsMin(String(saved.bitsMin));
+    if (!skip.has("superChatMin")) setSuperChatMin(String(saved.superChatMin));
+    if (!skip.has("giftWindowSec")) setGiftWindowSec(String(saved.giftWindowSec));
+    if (!skip.has("raidDelaySec")) setRaidDelaySec(String(saved.raidDelaySec));
+    if (!skip.has("pronunciations")) setWords(saved.pronunciations.map((item) => `${item.from}=${item.to}`).join("\n"));
+    if (!skip.has("blockedWords")) setBlocked(saved.blockedWords.join(", "));
+    if (!skip.has("templates")) setTemplates(saved.templates);
+  }, [saved]);
+
+  useEffect(() => {
+    if (!saved.cardImagePath) {
+      setCardPreview("");
+      return;
+    }
+    let cancelled = false;
+    void api()?.readTtsCardImage().then((file) => {
+      if (cancelled) return;
+      if (!file) {
+        setCardPreview("");
+        return;
+      }
+      const bytes = file.bytes instanceof Uint8Array ? file.bytes : new Uint8Array();
+      setCardPreview(bytesToDataUrl(bytes, file.mime));
+    }).catch(() => {
+      if (!cancelled) setCardPreview("");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [saved.cardImagePath]);
+
+  function touch(key: string): void {
+    edited.current.add(key);
+  }
+
+  function commit(patch: Parameters<NonNullable<ReturnType<typeof api>>["saveTtsSettings"]>[0], key: string): void {
+    touch(key);
+    void run(() => api()!.saveTtsSettings(patch));
+  }
 
   return (
     <form
@@ -355,7 +425,7 @@ function BuiltinFields({
           const [from, ...rest] = line.split("=");
           return { from: (from ?? "").trim(), to: rest.join("=").trim() };
         }).filter((item) => item.from);
-        void run(() => api()!.saveTtsSettings({
+        const patch = ttsSavePatch({
           mode: "builtin",
           piperBin,
           modelPath,
@@ -365,6 +435,16 @@ function BuiltinFields({
           noiseW: Number(noiseW),
           sentenceSilence: Number(sentenceSilence),
           cardFontPath,
+          cardImagePath,
+          cardX: Number(cardX),
+          cardY: Number(cardY),
+          cardWidth: Number(cardWidth),
+          cardFontSize: Number(cardFontSize),
+          cardColor,
+          cardAlign,
+          cardTextX: Number(cardTextX),
+          cardTextY: Number(cardTextY),
+          cardTextWidth: Number(cardTextWidth),
           outputDeviceId,
           pronunciations,
           blockedWords: blocked.split(",").map((item) => item.trim()).filter(Boolean),
@@ -374,9 +454,10 @@ function BuiltinFields({
           superChatMin: Number(superChatMin),
           giftWindowSec: Number(giftWindowSec),
           raidDelaySec: Number(raidDelaySec),
-          scalesCustom: true,
           templates,
-        }));
+        }, [...edited.current]);
+        if (Object.keys(patch).every((key) => key === "mode")) return;
+        void run(() => api()!.saveTtsSettings(patch));
       }}
     >
       {desktop ? (
@@ -409,8 +490,8 @@ function BuiltinFields({
           />
           <details>
             <summary>Use a voice file…</summary>
-            <PathField label="Piper program" value={piperBin} onChange={setPiperBin} kind="piper" />
-            <PathField label="Voice file" value={modelPath} onChange={setModelPath} kind="voice" />
+            <PathField label="Piper program" value={piperBin} onChange={(value) => { touch("piperBin"); setPiperBin(value); }} kind="piper" />
+            <PathField label="Voice file" value={modelPath} onChange={(value) => { touch("modelPath"); setModelPath(value); }} kind="voice" />
           </details>
         </>
       ) : null}
@@ -419,21 +500,20 @@ function BuiltinFields({
           <label>
             Speaker
             {panel.speakers.length > 0 ? (
-              <select value={speakerName} onChange={(event) => setSpeakerName(event.target.value)}>
+              <select value={speakerName} onChange={(event) => { touch("speakerName"); setSpeakerName(event.target.value); }}>
                 <option value="">Default speaker</option>
                 {panel.speakers.map((name) => <option key={name} value={name}>{name}</option>)}
               </select>
             ) : (
-              <input value={speakerName} onChange={(event) => setSpeakerName(event.target.value)} placeholder="Name from speaker_id_map" />
+              <input value={speakerName} onChange={(event) => { touch("speakerName"); setSpeakerName(event.target.value); }} placeholder="Name from speaker_id_map" />
             )}
           </label>
           <div className="custom-offset">
-            <label>Speed (length_scale)<input type="range" min="0.5" max="2" step="0.05" value={lengthScale} onChange={(event) => setLengthScale(event.target.value)} />{lengthScale}</label>
-            <label>Variation (noise_scale)<input type="range" min="0" max="1" step="0.05" value={noiseScale} onChange={(event) => setNoiseScale(event.target.value)} />{noiseScale}</label>
-            <label>Noise<input type="range" min="0" max="1" step="0.05" value={noiseW} onChange={(event) => setNoiseW(event.target.value)} />{noiseW}</label>
-            <label>Pause between sentences<input type="range" min="0" max="2" step="0.05" value={sentenceSilence} onChange={(event) => setSentenceSilence(event.target.value)} />{sentenceSilence}</label>
-            <label>Volume<input type="range" min="0" max="100" step="1" value={volume} onChange={(event) => setVolume(event.target.value)} />{volume}</label>
-            <label>Gain (dB)<input type="range" min="-20" max="20" step="1" value={gainDb} onChange={(event) => setGainDb(event.target.value)} />{gainDb}</label>
+            <label>Speed (length_scale)<input type="range" min="0.5" max="2" step="0.05" value={lengthScale} onChange={(event) => { touch("lengthScale"); setLengthScale(event.target.value); }} />{lengthScale}</label>
+            <label>Variation (noise_scale)<input type="range" min="0" max="1" step="0.05" value={noiseScale} onChange={(event) => { touch("noiseScale"); setNoiseScale(event.target.value); }} />{noiseScale}</label>
+            <label>Noise<input type="range" min="0" max="1" step="0.05" value={noiseW} onChange={(event) => { touch("noiseW"); setNoiseW(event.target.value); }} />{noiseW}</label>
+            <label>Pause between sentences<input type="range" min="0" max="2" step="0.05" value={sentenceSilence} onChange={(event) => { touch("sentenceSilence"); setSentenceSilence(event.target.value); }} />{sentenceSilence}</label>
+            <label>Gain (dB)<input type="range" min="-20" max="20" step="1" value={gainDb} onChange={(event) => { touch("gainDb"); setGainDb(event.target.value); }} onPointerUp={(event) => commit({ gainDb: Number(event.currentTarget.value) }, "gainDb")} onKeyUp={(event) => commit({ gainDb: Number(event.currentTarget.value) }, "gainDb")} />{gainDb}</label>
           </div>
           <button
             type="button"
@@ -446,10 +526,12 @@ function BuiltinFields({
           <AlertOutputPicker
             deviceId={outputDeviceId}
             onDeviceId={(id) => {
+              touch("outputDeviceId");
               setOutputDeviceId(id);
               void run(() => api()!.saveTtsSettings({ outputDeviceId: id }));
             }}
             onTest={(id) => {
+              touch("outputDeviceId");
               setOutputDeviceId(id);
               void run(() => api()!.saveTtsSettings({ outputDeviceId: id }));
             }}
@@ -467,14 +549,113 @@ function BuiltinFields({
           </label>
         </>
       ) : null}
-      <PathField label="Text card font" value={cardFontPath} onChange={setCardFontPath} kind="font" />
+      <section className="tts-card-settings" data-testid="tts-card-settings">
+        <h3>Text card</h3>
+        <p className="form-note">Shown on the one /overlay browser source while speech plays. With no image and the placement left as it is, the line stays plain white text near the top. Reset card returns to that line. The font file is separate.</p>
+        <PathField
+          label="Card image"
+          value={cardImagePath}
+          onChange={(value) => { touch("cardImagePath"); setCardImagePath(value); }}
+          onPicked={(file) => commit({ cardImagePath: file }, "cardImagePath")}
+          kind="image"
+          onClear={cardImagePath ? () => { setCardImagePath(""); commit({ cardImagePath: "" }, "cardImagePath"); } : undefined}
+          clearLabel="Remove image"
+        />
+        <div className="form-actions">
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => {
+              setCardImagePath("");
+              setCardX("50");
+              setCardY("8");
+              setCardWidth("70");
+              setCardFontSize("42");
+              setCardColor("#ffffff");
+              setCardAlign("center");
+              setCardTextX("50");
+              setCardTextY("50");
+              setCardTextWidth("90");
+              for (const key of ["cardImagePath", "cardX", "cardY", "cardWidth", "cardFontSize", "cardColor", "cardAlign", "cardTextX", "cardTextY", "cardTextWidth"]) touch(key);
+              void run(() => api()!.saveTtsSettings({
+                cardImagePath: "",
+                cardX: 50,
+                cardY: 8,
+                cardWidth: 70,
+                cardFontSize: 42,
+                cardColor: "#ffffff",
+                cardAlign: "center",
+                cardTextX: 50,
+                cardTextY: 50,
+                cardTextWidth: 90,
+              }));
+            }}
+          >
+            Reset card
+          </button>
+        </div>
+        <PathField
+          label="Font file"
+          value={cardFontPath}
+          onChange={(value) => { touch("cardFontPath"); setCardFontPath(value); }}
+          onPicked={(file) => commit({ cardFontPath: file }, "cardFontPath")}
+          kind="font"
+          onClear={cardFontPath ? () => { setCardFontPath(""); commit({ cardFontPath: "" }, "cardFontPath"); } : undefined}
+          clearLabel="Use the system font"
+        />
+        <div className="custom-offset">
+          <label>Text size<input type="range" min="12" max="160" step="1" value={cardFontSize} onChange={(event) => { touch("cardFontSize"); setCardFontSize(event.target.value); }} onPointerUp={(event) => commit({ cardFontSize: Number(event.currentTarget.value) }, "cardFontSize")} onKeyUp={(event) => commit({ cardFontSize: Number(event.currentTarget.value) }, "cardFontSize")} />{cardFontSize}</label>
+          <ColorField label="Text color" value={cardColor} onChange={(value) => { setCardColor(value); commit({ cardColor: value }, "cardColor"); }} />
+          <label>
+            Align
+            <select value={cardAlign} onChange={(event) => {
+              const align = event.target.value === "left" || event.target.value === "right" ? event.target.value : "center";
+              setCardAlign(align);
+              commit({ cardAlign: align }, "cardAlign");
+            }}>
+              <option value="left">Left</option>
+              <option value="center">Center</option>
+              <option value="right">Right</option>
+            </select>
+          </label>
+        </div>
+        <p className="form-note">Card on the overlay. Horizontal 50 is the center. Vertical is the distance from the top.</p>
+        <div className="custom-offset">
+          <label>Horizontal<input type="range" min="0" max="100" step="1" data-testid="tts-card-x" value={cardX} onChange={(event) => { touch("cardX"); setCardX(event.target.value); }} onPointerUp={(event) => commit({ cardX: Number(event.currentTarget.value) }, "cardX")} onKeyUp={(event) => commit({ cardX: Number(event.currentTarget.value) }, "cardX")} />{cardX}</label>
+          <label>From top<input type="range" min="0" max="90" step="1" data-testid="tts-card-y" value={cardY} onChange={(event) => { touch("cardY"); setCardY(event.target.value); }} onPointerUp={(event) => commit({ cardY: Number(event.currentTarget.value) }, "cardY")} onKeyUp={(event) => commit({ cardY: Number(event.currentTarget.value) }, "cardY")} />{cardY}</label>
+          <label>Width<input type="range" min="10" max="100" step="1" value={cardWidth} onChange={(event) => { touch("cardWidth"); setCardWidth(event.target.value); }} onPointerUp={(event) => commit({ cardWidth: Number(event.currentTarget.value) }, "cardWidth")} onKeyUp={(event) => commit({ cardWidth: Number(event.currentTarget.value) }, "cardWidth")} />{cardWidth}</label>
+        </div>
+        <p className="form-note">Text on the card image. These sit the words on the art. Without an image, the words are the card.</p>
+        <div className="custom-offset">
+          <label>Text horizontal<input type="range" min="0" max="100" step="1" value={cardTextX} onChange={(event) => { touch("cardTextX"); setCardTextX(event.target.value); }} onPointerUp={(event) => commit({ cardTextX: Number(event.currentTarget.value) }, "cardTextX")} onKeyUp={(event) => commit({ cardTextX: Number(event.currentTarget.value) }, "cardTextX")} />{cardTextX}</label>
+          <label>Text vertical<input type="range" min="0" max="100" step="1" value={cardTextY} onChange={(event) => { touch("cardTextY"); setCardTextY(event.target.value); }} onPointerUp={(event) => commit({ cardTextY: Number(event.currentTarget.value) }, "cardTextY")} onKeyUp={(event) => commit({ cardTextY: Number(event.currentTarget.value) }, "cardTextY")} />{cardTextY}</label>
+          <label>Text width<input type="range" min="10" max="100" step="1" value={cardTextWidth} onChange={(event) => { touch("cardTextWidth"); setCardTextWidth(event.target.value); }} onPointerUp={(event) => commit({ cardTextWidth: Number(event.currentTarget.value) }, "cardTextWidth")} onKeyUp={(event) => commit({ cardTextWidth: Number(event.currentTarget.value) }, "cardTextWidth")} />{cardTextWidth}</label>
+        </div>
+        <label>
+          Overlay speech volume
+          <input type="range" min="0" max="100" step="1" data-testid="tts-overlay-volume" value={volume} onChange={(event) => { touch("volume"); setVolume(event.target.value); }} onPointerUp={(event) => commit({ volume: Number(event.currentTarget.value) }, "volume")} onKeyUp={(event) => commit({ volume: Number(event.currentTarget.value) }, "volume")} />{volume}
+        </label>
+        <p className="form-note">This is how loud built-in speech is on /overlay. Gain above is added on top, then the page clamps the level. Leave the output device empty to play only through the overlay. A chosen device also plays that line at full level and does not use this slider. OBS keeps the one source's fader.</p>
+        <TtsCardPreview
+          x={Number(cardX)}
+          y={Number(cardY)}
+          width={Number(cardWidth)}
+          fontSize={Number(cardFontSize)}
+          color={cardColor}
+          align={cardAlign}
+          textX={Number(cardTextX)}
+          textY={Number(cardTextY)}
+          textWidth={Number(cardTextWidth)}
+          imageUrl={cardPreview}
+        />
+      </section>
       <label>
         Pronunciations
-        <textarea value={words} onChange={(event) => setWords(event.target.value)} placeholder={"word=spoken"} rows={4} />
+        <textarea value={words} onChange={(event) => { touch("pronunciations"); setWords(event.target.value); }} placeholder={"word=spoken"} rows={4} />
       </label>
       <label>
         Skip lines containing
-        <input value={blocked} onChange={(event) => setBlocked(event.target.value)} placeholder="comma separated" />
+        <input value={blocked} onChange={(event) => { touch("blockedWords"); setBlocked(event.target.value); }} placeholder="comma separated" />
       </label>
       <CheckRow
         checked={saved.events}
@@ -523,17 +704,17 @@ function BuiltinFields({
         onChange={(flags) => void run(() => api()!.saveTtsSettings({ triggerPlatforms: { ...saved.triggerPlatforms, command: flags } }))}
       />
       <div className="custom-offset">
-        <label>Bits minimum<input value={bitsMin} onChange={(event) => setBitsMin(event.target.value)} /></label>
-        <label>Super Chat minimum<input value={superChatMin} onChange={(event) => setSuperChatMin(event.target.value)} /></label>
-        <label>Group gifts within seconds<input value={giftWindowSec} onChange={(event) => setGiftWindowSec(event.target.value)} /></label>
-        <label>Raid delay seconds<input value={raidDelaySec} onChange={(event) => setRaidDelaySec(event.target.value)} /></label>
+        <label>Bits minimum<input value={bitsMin} onChange={(event) => { touch("bitsMin"); setBitsMin(event.target.value); }} /></label>
+        <label>Super Chat minimum<input value={superChatMin} onChange={(event) => { touch("superChatMin"); setSuperChatMin(event.target.value); }} /></label>
+        <label>Group gifts within seconds<input value={giftWindowSec} onChange={(event) => { touch("giftWindowSec"); setGiftWindowSec(event.target.value); }} /></label>
+        <label>Raid delay seconds<input value={raidDelaySec} onChange={(event) => { touch("raidDelaySec"); setRaidDelaySec(event.target.value); }} /></label>
       </div>
       {(Object.keys(DEFAULT_TEMPLATES) as TtsTemplateKey[]).map((key) => (
         <label key={key}>
           {key === "subgiftGroup" ? "Grouped gifts" : key}
           <input
             value={templates[key]}
-            onChange={(event) => setTemplates({ ...templates, [key]: event.target.value })}
+            onChange={(event) => { touch("templates"); setTemplates({ ...templates, [key]: event.target.value }); }}
           />
           <button
             type="button"
@@ -557,7 +738,7 @@ function BuiltinFields({
         Read the subscriber's message
       </CheckRow>
       <p className="form-note">Gifted subs from the same person inside the window are one line. A minimum of 0 reads every cheer or Super Chat. A YouTube membership is not a new subscriber and is not read.</p>
-      <p className="form-note">Mods can type !tts skip, !tts clear, or !tts followed by a line. The combined /overlay page plays the audio and shows the card. /overlay/tts is an extra page, not required.</p>
+      <p className="form-note">Mods can type !tts skip, !tts clear, or !tts followed by a line. The combined /overlay page plays the audio and shows the card. /overlay/tts is an extra page, not required. Save keeps a Piper path, voice file, speaker, or font you did not clear.</p>
       <button type="submit" className="primary" disabled={busy}>Save built-in voice</button>
     </form>
   );
@@ -667,11 +848,17 @@ function PathField({
   value,
   onChange,
   kind,
+  onClear,
+  clearLabel,
+  onPicked,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  kind: "piper" | "voice" | "font";
+  kind: "piper" | "voice" | "font" | "image";
+  onClear?: () => void;
+  clearLabel?: string;
+  onPicked?: (file: string) => void;
 }) {
   return (
     <label>
@@ -684,16 +871,101 @@ function PathField({
             className="ghost"
             onClick={() => {
               void api()?.pickMediaFile(kind).then((file) => {
-                if (file) onChange(file);
+                if (!file) return;
+                onChange(file);
+                onPicked?.(file);
               });
             }}
           >
             Browse
           </button>
         ) : null}
+        {onClear ? (
+          <button type="button" className="ghost" onClick={onClear}>
+            {clearLabel || "Remove"}
+          </button>
+        ) : null}
       </span>
     </label>
   );
+}
+
+function TtsCardPreview({
+  x,
+  y,
+  width,
+  fontSize,
+  color,
+  align,
+  textX,
+  textY,
+  textWidth,
+  imageUrl,
+}: {
+  x: number;
+  y: number;
+  width: number;
+  fontSize: number;
+  color: string;
+  align: "left" | "center" | "right";
+  textX: number;
+  textY: number;
+  textWidth: number;
+  imageUrl: string;
+}) {
+  const sample = "Viewer: hello from the overlay";
+  const type = {
+    color,
+    fontWeight: 600,
+    fontSize: Math.max(10, Math.round((Number.isFinite(fontSize) ? fontSize : 42) * 0.28)),
+    textAlign: align,
+    textShadow: "0 2px 6px #000",
+    lineHeight: 1.2,
+  } as const;
+  return (
+    <div>
+      <div className="tts-card-preview" data-testid="tts-card-preview" aria-hidden="true">
+        <div
+          style={{
+            position: "absolute",
+            left: `${Number.isFinite(x) ? x : 50}%`,
+            top: `${Number.isFinite(y) ? y : 8}%`,
+            width: `${Number.isFinite(width) ? width : 70}%`,
+            transform: `translateX(-${Number.isFinite(x) ? x : 50}%)`,
+            ...type,
+          }}
+        >
+          {imageUrl ? (
+            <div style={{ position: "relative" }}>
+              <img src={imageUrl} alt="" />
+              <div
+                style={{
+                  position: "absolute",
+                  left: `${textX}%`,
+                  top: `${textY}%`,
+                  width: `${textWidth}%`,
+                  transform: `translate(-${textX}%, -${textY}%)`,
+                  ...type,
+                }}
+              >
+                {sample}
+              </div>
+            </div>
+          ) : (
+            sample
+          )}
+        </div>
+      </div>
+      <p className="form-note">Preview of the 1920×1080 overlay. The stream uses the font file. This box shows size, color, and placement.</p>
+    </div>
+  );
+}
+
+function bytesToDataUrl(bytes: Uint8Array, mime: string): string {
+  const chunk = 0x8000;
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += chunk) binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  return `data:${mime};base64,${btoa(binary)}`;
 }
 
 function Line({ platform, user, text }: { platform: string; user: string; text: string }) {

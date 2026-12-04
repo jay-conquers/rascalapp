@@ -21,8 +21,9 @@ import { buildChatOverlayPage } from "../chat/page";
 import type { AppContext, StageModule } from "./types";
 import { TtsClient } from "../tts/client";
 import { BuiltinSpeech, fontFileAllowed } from "../tts/builtin";
+import { layoutFor, readCardImage } from "../tts/card";
 import { overlayAsset } from "../../shared/overlay-address";
-import { nextScales, type BuiltinTtsSettings } from "../../shared/tts-builtin";
+import { nextScales, ttsOverlayVolume, type BuiltinTtsSettings } from "../../shared/tts-builtin";
 import { electronUserDataDir } from "../../shared/paths";
 import { readVoiceInference } from "../../shared/piper-voices";
 import { TtsLibrary } from "../tts/delivery";
@@ -116,6 +117,21 @@ export class ChatOverlayEngine {
       res.writeHead(200, { "Content-Type": "audio/wav", "Content-Length": wav.length, "Cache-Control": "no-store" });
       res.end(wav);
     });
+    server.registerRoute("GET", "/overlay/tts-card", (_req, res) => {
+      const image = readCardImage(this.speech.read().cardImagePath);
+      if (!image) {
+        res.writeHead(404, { "Cache-Control": "no-store" });
+        res.end();
+        return;
+      }
+      res.writeHead(200, {
+        "Content-Type": image.mime,
+        "Content-Length": image.bytes.length,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      });
+      res.end(image.bytes);
+    });
     server.registerRoute("GET", "/overlay/tts-font", (_req, res) => {
       const file = this.speech.read().cardFontPath;
       if (!file || !fontFileAllowed(file)) {
@@ -135,6 +151,10 @@ export class ChatOverlayEngine {
       }
     });
     this.removeOpen = server.onSocketOpen((pathname, info) => {
+      if (pathname === "/ws/tts") {
+        this.pushTtsStyle();
+        return;
+      }
       if (pathname !== "/ws/overlay-chat") return;
       this.clients.set(info.id, info.preset);
       server.sendTo(info.id, overlayHelloMessage(this.ctx.version, this.page.hash));
@@ -228,7 +248,24 @@ export class ChatOverlayEngine {
     const saved = this.replace(next);
     this.speech.save(patch);
     this.applyShortcuts();
+    this.pushTtsStyle();
     return saved;
+  }
+
+  cardImage(): { mime: string; bytes: Buffer } | null {
+    return readCardImage(this.speech.read().cardImagePath);
+  }
+
+  private pushTtsStyle(): void {
+    const settings = this.speech.read();
+    const rev = Date.now();
+    if (settings.cardFontPath && fontFileAllowed(settings.cardFontPath)) {
+      this.ctx.server.broadcast({ type: "tts-font", url: true, rev }, "/ws/tts");
+    } else {
+      this.ctx.server.broadcast({ type: "tts-font", url: false }, "/ws/tts");
+    }
+    this.ctx.server.broadcast({ type: "tts-card", ...layoutFor(settings), rev }, "/ws/tts");
+    this.ctx.server.broadcast({ type: "tts-volume", volume: ttsOverlayVolume(settings) }, "/ws/tts");
   }
 
   async panel(): Promise<TtsPanel> {

@@ -364,7 +364,7 @@ async function connect(port: number): Promise<{ socket: WebSocket; next: () => P
   const messages: string[] = [];
   let waiting: ((value: string) => void) | null = null;
   let hello: (() => void) | null = null;
-  const playable = (value: string) => !value.includes('"type":"hello"') && !value.includes('"type":"alert-stop"');
+  const playable = (value: string) => !value.includes('"type":"hello"') && !value.includes('"type":"alert-stop"') && !value.includes('"type":"overlay-audio"');
   socket.addEventListener("message", (event) => {
     const body = String(event.data);
     if (!playable(body)) {
@@ -441,6 +441,7 @@ function render(row: RewardRow): string {
     rewards: [row],
     hidden: [],
     queue: { current: null, pending: [] },
+    alertVolume: 1,
   };
   return renderToStaticMarkup(createElement(RedeemsView, { state, onLogin: () => {} }));
 }

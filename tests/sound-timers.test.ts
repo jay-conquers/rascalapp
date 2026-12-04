@@ -433,9 +433,10 @@ describe("sound timer tab", () => {
     expect(html).toContain("Random wait maximum");
     expect(html).toContain("Sounds are 6 to 10 minutes apart.");
     expect(html).toContain("http://127.0.0.1:4777/overlay/alerts");
+    expect(html).toContain("http://127.0.0.1:4777/overlay");
     expect(html).not.toContain("/overlay/sound-timers");
     expect(html).not.toContain("browser source, separate");
-    expect(html).toContain("alerts browser source already in OBS");
+    expect(html).toContain("one OBS browser source");
     expect(html).toContain("Test plays here");
     expect(html).toContain("Redeem alerts, speech, and the chat chime keep their own levels.");
     expect(html).toContain('data-testid="sound-timer-volume"');

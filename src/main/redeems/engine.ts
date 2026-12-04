@@ -26,6 +26,7 @@ import { EventSubClient, type EventSubRedemption } from "./eventsub";
 import { buildAlertsPage, overlayHelloMessage } from "./overlay-page";
 import { AlertQueue, type AlertJob } from "./queue";
 import { defaultSoundFolder, loadRedeemFile, normalizeMapping, saveRedeemFile, type RedeemFile } from "./store";
+import { OverlayAudio } from "../overlay-audio";
 
 const REWARD_ID = /^[A-Za-z0-9_-]{1,80}$/;
 
@@ -49,13 +50,16 @@ export class RedeemEngine {
   /** Files chosen for recent plays. The overlay asks again by job id after the queue has moved on. */
   private readonly playedFiles = new Map<string, { rewardId: string; filePath: string; files: string[] }>();
   private playSeq = 0;
+  private readonly alertAudio: OverlayAudio;
 
   constructor(
     private readonly ctx: AppContext,
     private readonly random: () => number = Math.random,
   ) {
     this.overlay = buildAlertsPage(ctx.version);
-    this.file = path.join(path.dirname(ctx.settings.file), "redeems.json");
+    const dir = path.dirname(ctx.settings.file);
+    this.alertAudio = new OverlayAudio(dir, (event) => ctx.server.broadcast(event, "/ws/alerts"), ctx.host.files);
+    this.file = path.join(dir, "redeems.json");
     this.data = loadRedeemFile(this.file, defaultSoundFolder(), ctx.host.files);
     this.eventsub = new EventSubClient({
       subscribe: async (sessionId) => {
@@ -120,6 +124,7 @@ export class RedeemEngine {
     this.removeSocket = server.onSocketOpen((pathname) => {
       if (pathname !== "/ws/alerts") return;
       server.broadcast(overlayHelloMessage(this.ctx.version, this.overlay.hash), "/ws/alerts");
+      this.alertAudio.broadcast();
       if (this.queue.current && !this.playing && this.overlayCount() > 0) this.begin(this.queue.current);
       else if (this.playing) this.pushCurrent();
       this.publish();
@@ -196,7 +201,14 @@ export class RedeemEngine {
       rewards: rows,
       hidden: this.hiddenList(),
       queue: this.queue.snapshot(),
+      alertVolume: this.alertAudio.volume(),
     };
+  }
+
+  setAlertVolume(value: unknown): RedeemSnapshot {
+    this.alertAudio.save(value);
+    this.publish();
+    return this.snapshot();
   }
 
   async refresh(): Promise<RedeemSnapshot> {
