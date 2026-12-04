@@ -5,6 +5,8 @@ export interface Pronunciation {
   to: string;
 }
 
+export type TtsNameLayout = "name-above" | "name-message" | "message";
+
 export interface BuiltinTtsSettings {
   mode: "builtin" | "external";
   piperBin: string;
@@ -35,6 +37,33 @@ export interface BuiltinTtsSettings {
   cardTextY: number;
   /** Text width as a percent of the card image. */
   cardTextWidth: number;
+  /** Draw the speech card on /overlay. Audio still plays when this is off. */
+  cardShow: boolean;
+  /** Name above the message, "Name: message", or the message alone. */
+  cardNameLayout: TtsNameLayout;
+  /** A missing saved value starts from the body color so an existing line does not change color. */
+  cardNameColor: string;
+  /** A missing saved value starts from the body size so an existing line does not change size. */
+  cardNameSize: number;
+  /** Colored plate behind the words. Also shows through a transparent card image. */
+  cardPlate: boolean;
+  cardPlateFill: string;
+  cardPlateBorder: string;
+  cardPlateBorderWidth: number;
+  cardPlatePadding: number;
+  /** Max width of the plate, in pixels. About 560 matches a compact top card. */
+  cardPlateMaxWidth: number;
+  cardBadge: boolean;
+  cardBadgeTwitch: string;
+  cardBadgeYoutube: string;
+  cardBadgeKick: string;
+  cardBadgeTest: string;
+  cardProgress: boolean;
+  cardProgressFill: string;
+  cardProgressTrack: string;
+  cardProgressHeight: number;
+  /** Short fade and slide when the card appears and hides. */
+  cardMotion: boolean;
   /** Desktop playback device. Empty plays only through the overlay browser source. */
   outputDeviceId: string;
   pronunciations: Pronunciation[];
@@ -132,6 +161,26 @@ export const DEFAULT_BUILTIN_TTS: BuiltinTtsSettings = {
   cardTextX: 50,
   cardTextY: 50,
   cardTextWidth: 90,
+  cardShow: true,
+  cardNameLayout: "name-message",
+  cardNameColor: "#ffffff",
+  cardNameSize: 42,
+  cardPlate: true,
+  cardPlateFill: "#1c1c1f",
+  cardPlateBorder: "#3a3a40",
+  cardPlateBorderWidth: 2,
+  cardPlatePadding: 16,
+  cardPlateMaxWidth: 560,
+  cardBadge: true,
+  cardBadgeTwitch: "#9146ff",
+  cardBadgeYoutube: "#ff0000",
+  cardBadgeKick: "#53fc18",
+  cardBadgeTest: "#7a7a80",
+  cardProgress: true,
+  cardProgressFill: "#e6e6e6",
+  cardProgressTrack: "#4a4a52",
+  cardProgressHeight: 6,
+  cardMotion: true,
   outputDeviceId: "",
   pronunciations: [],
   maxChars: 200,
@@ -184,6 +233,26 @@ export function normalizeBuiltinTts(value: unknown): BuiltinTtsSettings {
     cardTextX: clampInt(row.cardTextX, 0, 100, DEFAULT_BUILTIN_TTS.cardTextX),
     cardTextY: clampInt(row.cardTextY, 0, 100, DEFAULT_BUILTIN_TTS.cardTextY),
     cardTextWidth: clampInt(row.cardTextWidth, 10, 100, DEFAULT_BUILTIN_TTS.cardTextWidth),
+    cardShow: row.cardShow !== false,
+    cardNameLayout: row.cardNameLayout === "name-above" || row.cardNameLayout === "message" ? row.cardNameLayout : "name-message",
+    cardNameColor: row.cardNameColor == null || row.cardNameColor === "" ? bodyColor(row) : cleanColor(row.cardNameColor, bodyColor(row)),
+    cardNameSize: row.cardNameSize == null ? bodySize(row) : clampInt(row.cardNameSize, 12, 160, bodySize(row)),
+    cardPlate: row.cardPlate !== false,
+    cardPlateFill: cleanColor(row.cardPlateFill, DEFAULT_BUILTIN_TTS.cardPlateFill),
+    cardPlateBorder: cleanColor(row.cardPlateBorder, DEFAULT_BUILTIN_TTS.cardPlateBorder),
+    cardPlateBorderWidth: clampInt(row.cardPlateBorderWidth, 0, 24, DEFAULT_BUILTIN_TTS.cardPlateBorderWidth),
+    cardPlatePadding: clampInt(row.cardPlatePadding, 0, 80, DEFAULT_BUILTIN_TTS.cardPlatePadding),
+    cardPlateMaxWidth: clampInt(row.cardPlateMaxWidth, 160, 1600, DEFAULT_BUILTIN_TTS.cardPlateMaxWidth),
+    cardBadge: row.cardBadge !== false,
+    cardBadgeTwitch: cleanColor(row.cardBadgeTwitch, DEFAULT_BUILTIN_TTS.cardBadgeTwitch),
+    cardBadgeYoutube: cleanColor(row.cardBadgeYoutube, DEFAULT_BUILTIN_TTS.cardBadgeYoutube),
+    cardBadgeKick: cleanColor(row.cardBadgeKick, DEFAULT_BUILTIN_TTS.cardBadgeKick),
+    cardBadgeTest: cleanColor(row.cardBadgeTest, DEFAULT_BUILTIN_TTS.cardBadgeTest),
+    cardProgress: row.cardProgress !== false,
+    cardProgressFill: cleanColor(row.cardProgressFill, DEFAULT_BUILTIN_TTS.cardProgressFill),
+    cardProgressTrack: cleanColor(row.cardProgressTrack, DEFAULT_BUILTIN_TTS.cardProgressTrack),
+    cardProgressHeight: clampInt(row.cardProgressHeight, 2, 24, DEFAULT_BUILTIN_TTS.cardProgressHeight),
+    cardMotion: row.cardMotion !== false,
     outputDeviceId: cleanLabel(row.outputDeviceId, 200),
     pronunciations: readPronunciations(row.pronunciations),
     maxChars: clampInt(row.maxChars, 20, 1000, DEFAULT_BUILTIN_TTS.maxChars),
@@ -462,12 +531,20 @@ function cleanLabel(value: unknown, max: number): string {
   return value.replace(/\s+/g, " ").trim().slice(0, max);
 }
 
-function cleanColor(value: unknown): string {
-  if (typeof value !== "string") return DEFAULT_BUILTIN_TTS.cardColor;
+function cleanColor(value: unknown, fallback = DEFAULT_BUILTIN_TTS.cardColor): string {
+  if (typeof value !== "string") return fallback;
   const text = value.trim().toLowerCase();
   if (/^#[0-9a-f]{6}$/.test(text)) return text;
   if (/^#[0-9a-f]{3}$/.test(text)) return `#${text[1]}${text[1]}${text[2]}${text[2]}${text[3]}${text[3]}`;
-  return DEFAULT_BUILTIN_TTS.cardColor;
+  return fallback;
+}
+
+function bodyColor(row: Partial<BuiltinTtsSettings>): string {
+  return cleanColor(row.cardColor, DEFAULT_BUILTIN_TTS.cardColor);
+}
+
+function bodySize(row: Partial<BuiltinTtsSettings>): number {
+  return clampInt(row.cardFontSize, 12, 160, DEFAULT_BUILTIN_TTS.cardFontSize);
 }
 
 function clampNum(value: unknown, min: number, max: number, fallback: number): number {
@@ -494,6 +571,7 @@ export interface TtsCardLayout {
   /** True when the page should keep the original plain text line. */
   legacy: boolean;
   image: boolean;
+  show: boolean;
   x: number;
   y: number;
   width: number;
@@ -503,6 +581,25 @@ export interface TtsCardLayout {
   textX: number;
   textY: number;
   textWidth: number;
+  nameLayout: TtsNameLayout;
+  nameColor: string;
+  nameSize: number;
+  plate: boolean;
+  plateFill: string;
+  plateBorder: string;
+  plateBorderWidth: number;
+  platePadding: number;
+  plateMaxWidth: number;
+  badge: boolean;
+  badgeTwitch: string;
+  badgeYoutube: string;
+  badgeKick: string;
+  badgeTest: string;
+  progress: boolean;
+  progressFill: string;
+  progressTrack: string;
+  progressHeight: number;
+  motion: boolean;
 }
 
 /** `imageReady` is true only when a card file is on disk and safe to serve. */
@@ -511,6 +608,7 @@ export function ttsCardLayout(settings: BuiltinTtsSettings, imageReady: boolean)
   const layout: TtsCardLayout = {
     legacy: false,
     image,
+    show: settings.cardShow,
     x: settings.cardX,
     y: settings.cardY,
     width: settings.cardWidth,
@@ -520,9 +618,36 @@ export function ttsCardLayout(settings: BuiltinTtsSettings, imageReady: boolean)
     textX: settings.cardTextX,
     textY: settings.cardTextY,
     textWidth: settings.cardTextWidth,
+    nameLayout: settings.cardNameLayout,
+    nameColor: settings.cardNameColor,
+    nameSize: settings.cardNameSize,
+    plate: settings.cardPlate,
+    plateFill: settings.cardPlateFill,
+    plateBorder: settings.cardPlateBorder,
+    plateBorderWidth: settings.cardPlateBorderWidth,
+    platePadding: settings.cardPlatePadding,
+    plateMaxWidth: settings.cardPlateMaxWidth,
+    badge: settings.cardBadge,
+    badgeTwitch: settings.cardBadgeTwitch,
+    badgeYoutube: settings.cardBadgeYoutube,
+    badgeKick: settings.cardBadgeKick,
+    badgeTest: settings.cardBadgeTest,
+    progress: settings.cardProgress,
+    progressFill: settings.cardProgressFill,
+    progressTrack: settings.cardProgressTrack,
+    progressHeight: settings.cardProgressHeight,
+    motion: settings.cardMotion,
   };
   layout.legacy =
     !image &&
+    !layout.plate &&
+    !layout.badge &&
+    !layout.progress &&
+    !layout.motion &&
+    layout.show &&
+    layout.nameLayout === "name-message" &&
+    layout.nameColor === layout.color &&
+    layout.nameSize === layout.fontSize &&
     layout.x === DEFAULT_BUILTIN_TTS.cardX &&
     layout.y === DEFAULT_BUILTIN_TTS.cardY &&
     layout.width === DEFAULT_BUILTIN_TTS.cardWidth &&
@@ -530,6 +655,35 @@ export function ttsCardLayout(settings: BuiltinTtsSettings, imageReady: boolean)
     layout.color === DEFAULT_BUILTIN_TTS.cardColor &&
     layout.align === DEFAULT_BUILTIN_TTS.cardAlign;
   return layout;
+}
+
+/** Built-in chip labels. Anything else is left off the card. */
+export function ttsBadgeLabel(platform: string): string {
+  switch (platform.trim().toLowerCase()) {
+    case "twitch":
+      return "TW";
+    case "youtube":
+      return "YT";
+    case "kick":
+      return "Kick";
+    case "test":
+      return "TEST";
+    default:
+      return "";
+  }
+}
+
+export function ttsBadgeColor(settings: Pick<BuiltinTtsSettings, "cardBadgeTwitch" | "cardBadgeYoutube" | "cardBadgeKick" | "cardBadgeTest">, platform: string): string {
+  switch (platform.trim().toLowerCase()) {
+    case "twitch":
+      return settings.cardBadgeTwitch;
+    case "youtube":
+      return settings.cardBadgeYoutube;
+    case "kick":
+      return settings.cardBadgeKick;
+    default:
+      return settings.cardBadgeTest;
+  }
 }
 
 /**
@@ -552,6 +706,26 @@ const TTS_TOUCH_KEYS = new Set<string>([
   "cardTextX",
   "cardTextY",
   "cardTextWidth",
+  "cardShow",
+  "cardNameLayout",
+  "cardNameColor",
+  "cardNameSize",
+  "cardPlate",
+  "cardPlateFill",
+  "cardPlateBorder",
+  "cardPlateBorderWidth",
+  "cardPlatePadding",
+  "cardPlateMaxWidth",
+  "cardBadge",
+  "cardBadgeTwitch",
+  "cardBadgeYoutube",
+  "cardBadgeKick",
+  "cardBadgeTest",
+  "cardProgress",
+  "cardProgressFill",
+  "cardProgressTrack",
+  "cardProgressHeight",
+  "cardMotion",
   "pronunciations",
   "blockedWords",
   "templates",

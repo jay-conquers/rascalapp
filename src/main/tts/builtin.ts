@@ -5,7 +5,7 @@ import { layoutFor } from "./card";
 import type { TtsState } from "../../shared/tts";
 import { BuiltinQueue, type SpokenLine } from "./builtin-queue";
 import { loadTtsSettings, saveTtsSettings, ttsSettingsPath } from "./settings-file";
-import { synthesizeLine } from "./speak";
+import { synthesizeLine, type SpeechProducer } from "./speak";
 
 export interface TtsPlayback {
   broadcast(event: unknown): void;
@@ -25,6 +25,8 @@ export class BuiltinSpeech {
     private readonly dir: string,
     private readonly playback: TtsPlayback,
     private readonly now: () => number = () => Date.now(),
+    private readonly log: { info(message: string, extra?: Record<string, unknown>): void; error(message: string, extra?: Record<string, unknown>): void } | null = null,
+    private readonly synthesize: typeof synthesizeLine = synthesizeLine,
   ) {
     this.settings = loadTtsSettings(ttsSettingsPath(dir));
     this.queue = new BuiltinQueue(() => this.settings);
@@ -114,14 +116,16 @@ export class BuiltinSpeech {
   }
 
   private async speak(line: SpokenLine): Promise<void> {
-    const result = await synthesizeLine(line.text, this.settings);
+    const result = await this.synthesize(line.text, this.settings);
     if (this.speakingId !== line.id) return;
     if ("error" in result) {
+      this.log?.error("speech line failed", { engine: this.settings.engine, detail: result.error.slice(0, 200) });
       this.queue.finished(line.id, false);
       this.speakingId = "";
       this.kick();
       return;
     }
+    this.log?.info("speech line", { engine: result.engine satisfies SpeechProducer });
     this.playback.holdWav(line.id, result.wav);
     const rev = Date.now();
     if (this.settings.cardFontPath) this.playback.broadcast({ type: "tts-font", url: true, rev });
@@ -129,13 +133,15 @@ export class BuiltinSpeech {
       type: "tts-show",
       id: line.id,
       user: line.user,
+      platform: line.platform,
       text: line.display,
       audio: this.playback.audioPath(line.id),
       volume: ttsOverlayVolume(this.settings),
       card: { ...layoutFor(this.settings), rev },
     });
     if (this.settings.outputDeviceId) this.playback.playLocal(this.settings.outputDeviceId, result.wav);
-    setTimeout(() => this.done(line.id), this.settings.maxPlaySec * 1000);
+    const timer = setTimeout(() => this.done(line.id), this.settings.maxPlaySec * 1000);
+    timer.unref?.();
     if (this.playback.overlayCount() === 0 && !this.settings.outputDeviceId) {
       this.queue.finished(line.id, true);
       this.speakingId = "";

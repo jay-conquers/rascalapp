@@ -4,6 +4,7 @@ import { BuiltinQueue } from "../src/main/tts/builtin-queue";
 import {
   DEFAULT_BUILTIN_TTS,
   normalizeBuiltinTts,
+  ttsBadgeLabel,
   ttsCardLayout,
   ttsOverlayVolume,
   ttsSavePatch,
@@ -97,9 +98,40 @@ describe("speech card and save", () => {
     expect(loaded.cardWidth).toBe(70);
     expect(loaded.cardFontSize).toBe(42);
     expect(loaded.cardColor).toBe("#ffffff");
-    expect(ttsCardLayout(loaded, false).legacy).toBe(true);
-    expect(ttsCardLayout({ ...loaded, cardImagePath: "/card.png" }, true).legacy).toBe(false);
+    expect(loaded.cardNameColor).toBe("#ffffff");
+    expect(loaded.cardNameSize).toBe(42);
+    expect(loaded.cardShow).toBe(true);
+    expect(loaded.cardPlate).toBe(true);
+    expect(loaded.cardPlateFill).toBe("#1c1c1f");
+    expect(loaded.cardPlateMaxWidth).toBe(560);
+    expect(loaded.cardBadge).toBe(true);
+    expect(loaded.cardBadgeTwitch).toBe("#9146ff");
+    expect(loaded.cardBadgeYoutube).toBe("#ff0000");
+    expect(loaded.cardBadgeKick).toBe("#53fc18");
+    expect(loaded.cardBadgeTest).toBe("#7a7a80");
+    expect(loaded.cardProgress).toBe(true);
+    expect(loaded.cardProgressHeight).toBe(6);
+    expect(loaded.cardMotion).toBe(true);
+    expect(loaded.cardNameLayout).toBe("name-message");
+    expect(ttsCardLayout(loaded, false).legacy).toBe(false);
+    expect(ttsCardLayout(loaded, false).plate).toBe(true);
+    expect(ttsCardLayout(loaded, false).show).toBe(true);
+    expect(ttsCardLayout({ ...loaded, cardImagePath: "/card.png" }, true).image).toBe(true);
     expect(ttsCardLayout({ ...loaded, cardY: 20 }, false).legacy).toBe(false);
+    const plain = normalizeBuiltinTts({ cardPlate: false, cardBadge: false, cardProgress: false, cardMotion: false });
+    expect(ttsCardLayout(plain, false).legacy).toBe(true);
+    const colored = normalizeBuiltinTts({ cardColor: "#112233", cardFontSize: 30 });
+    expect(colored.cardNameColor).toBe("#112233");
+    expect(colored.cardNameSize).toBe(30);
+    expect(normalizeBuiltinTts({ cardColor: "#112233", cardNameColor: "#abcdef", cardNameSize: 18 })).toMatchObject({
+      cardNameColor: "#abcdef",
+      cardNameSize: 18,
+    });
+    expect(ttsBadgeLabel("twitch")).toBe("TW");
+    expect(ttsBadgeLabel("YouTube")).toBe("YT");
+    expect(ttsBadgeLabel("kick")).toBe("Kick");
+    expect(ttsBadgeLabel("test")).toBe("TEST");
+    expect(ttsBadgeLabel("other")).toBe("");
 
     const wiped = ttsSavePatch({
       mode: "builtin",
@@ -114,6 +146,10 @@ describe("speech card and save", () => {
     expect(ttsSavePatch({ mode: "builtin", piperBin: "", cardFontPath: "/fonts/card.ttf" }, ["piperBin"])).toEqual({
       mode: "builtin",
       piperBin: "",
+    });
+    expect(ttsSavePatch({ mode: "builtin", cardPlateFill: "#222222", piperBin: "", cardFontPath: "" }, ["cardPlateFill"])).toEqual({
+      mode: "builtin",
+      cardPlateFill: "#222222",
     });
     expect(ttsSavePatch({ mode: "builtin", volume: 40, lengthScale: 1.2 }, ["volume", "lengthScale"])).toMatchObject({
       mode: "builtin",
